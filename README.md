@@ -11,7 +11,7 @@ sistemas, gráficos 2D e 3D, PDF e cópia como imagem. Livre, gratuito e sem int
   <a href="https://github.com/HeraldoAntunes/mc-livre/releases"><img src="https://img.shields.io/github/v/release/HeraldoAntunes/mc-livre?include_prereleases&label=vers%C3%A3o" alt="Versão"></a>
   <img src="https://img.shields.io/badge/situa%C3%A7%C3%A3o-pr%C3%A9--lan%C3%A7amento%20%2F%20em%20testes-e8590c" alt="Situação: pré-lançamento, em testes">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-blue" alt="Licença MIT"></a>
-  <img src="https://img.shields.io/badge/DOI-em%20breve-lightgrey" alt="DOI: em breve">
+  <a href="https://doi.org/10.5281/zenodo.25613766"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25613766.svg" alt="DOI"></a>
   <a href="https://github.com/HeraldoAntunes/mc-livre/releases"><img src="https://img.shields.io/github/downloads/HeraldoAntunes/mc-livre/total?label=downloads" alt="Downloads"></a>
   <br>
   <a href="#sistemas"><img src="https://img.shields.io/badge/testado%20no-Windows%2011-0078D6" alt="Testado no Windows 11"></a>
@@ -312,7 +312,8 @@ ou de obras.
 
 Se usar o MC Livre num trabalho, artigo ou material didático, cite a versão usada. Os dados estão em
 [CITATION.cff](CITATION.cff); no GitHub, o botão **Cite this repository** gera a referência pronta (APA ou BibTeX).
-O DOI do Zenodo vem em breve, depois da primeira versão arquivada.
+O DOI [10.5281/zenodo.25613766](https://doi.org/10.5281/zenodo.25613766) leva sempre à versão mais nova; o da 1.0.0 é
+[10.5281/zenodo.25613767](https://doi.org/10.5281/zenodo.25613767).
 
 > Antunes, H. (2026). *MC Livre: memória de cálculo livre* (v1.0.0) [Software]. https://github.com/HeraldoAntunes/mc-livre
 
