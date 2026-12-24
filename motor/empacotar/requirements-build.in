@@ -1,4 +1,4 @@
 # MC Livre — dependências do pacote do mc-motor (Python embutido, sem PyInstaller), fixadas. Gerar o .txt com hashes:
 #   uv pip compile --generate-hashes --python-version 3.13 empacotar/requirements-build.in -o empacotar/requirements-build.txt
-sympy==1.13.3
+sympy==1.14.0
 mpmath==1.3.0
