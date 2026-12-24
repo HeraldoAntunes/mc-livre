@@ -1,0 +1,5012 @@
+[
+[
+"função",
+"Im(x; 2)",
+"Im(x;2)"
+],
+[
+"função",
+"J0(x; 2)",
+"J0(x;2)"
+],
+[
+"função",
+"J1(x; 2)",
+"J1(x;2)"
+],
+[
+"função",
+"Jn(x; 2)",
+"Jn(x;2)"
+],
+[
+"função",
+"Re(x; 2)",
+"Re(x;2)"
+],
+[
+"função",
+"Y0(x; 2)",
+"Y0(x;2)"
+],
+[
+"função",
+"Y1(x; 2)",
+"Y1(x;2)"
+],
+[
+"função",
+"Yn(x; 2)",
+"Yn(x;2)"
+],
+[
+"função",
+"abs(x; 2)",
+"abs(x;2)"
+],
+[
+"função",
+"acos(x; 2)",
+"acos(x;2)"
+],
+[
+"função",
+"acosh(x; 2)",
+"acosh(x;2)"
+],
+[
+"função",
+"acot(x; 2)",
+"acot(x;2)"
+],
+[
+"função",
+"acoth(x; 2)",
+"acoth(x;2)"
+],
+[
+"função",
+"acsc(x; 2)",
+"acsc(x;2)"
+],
+[
+"função",
+"acsch(x; 2)",
+"acsch(x;2)"
+],
+[
+"função",
+"ajusteexp(x; 2)",
+"ajusteexp(x;2)"
+],
+[
+"função",
+"ajusteexponencial(x; 2)",
+"ajusteexponencial(x;2)"
+],
+[
+"função",
+"ajusteparabola(x; 2)",
+"ajusteparabola(x;2)"
+],
+[
+"função",
+"ajusteparábola(x; 2)",
+"ajusteparábola(x;2)"
+],
+[
+"função",
+"ajustereta(x; 2)",
+"ajustereta(x;2)"
+],
+[
+"função",
+"ang(x; 2)",
+"ang(x;2)"
+],
+[
+"função",
+"arccos(x; 2)",
+"arccos(x;2)"
+],
+[
+"função",
+"arccosh(x; 2)",
+"arccosh(x;2)"
+],
+[
+"função",
+"arccot(x; 2)",
+"arccot(x;2)"
+],
+[
+"função",
+"arcsen(x; 2)",
+"arcsen(x;2)"
+],
+[
+"função",
+"arcsenh(x; 2)",
+"arcsenh(x;2)"
+],
+[
+"função",
+"arcsin(x; 2)",
+"arcsin(x;2)"
+],
+[
+"função",
+"arcsinh(x; 2)",
+"arcsinh(x;2)"
+],
+[
+"função",
+"arctan(x; 2)",
+"arctan(x;2)"
+],
+[
+"função",
+"arctanh(x; 2)",
+"arctanh(x;2)"
+],
+[
+"função",
+"arctg(x; 2)",
+"arctg(x;2)"
+],
+[
+"função",
+"arctgh(x; 2)",
+"arctgh(x;2)"
+],
+[
+"função",
+"arg(x; 2)",
+"arg(x;2)"
+],
+[
+"função",
+"arranjo(x; 2)",
+"arranjo(x;2)"
+],
+[
+"função",
+"arred(x; 2)",
+"arred(x;2)"
+],
+[
+"função",
+"asec(x; 2)",
+"asec(x;2)"
+],
+[
+"função",
+"asech(x; 2)",
+"asech(x;2)"
+],
+[
+"função",
+"asin(x; 2)",
+"asin(x;2)"
+],
+[
+"função",
+"asinh(x; 2)",
+"asinh(x;2)"
+],
+[
+"função",
+"atan(x; 2)",
+"atan(x;2)"
+],
+[
+"função",
+"atan2(x; 2)",
+"atan2(x;2)"
+],
+[
+"função",
+"atanh(x; 2)",
+"atanh(x;2)"
+],
+[
+"função",
+"augment(x; 2)",
+"augment(x;2)"
+],
+[
+"função",
+"aumentar(x; 2)",
+"aumentar(x;2)"
+],
+[
+"função",
+"autovalores(x; 2)",
+"autovalores(x;2)"
+],
+[
+"função",
+"ceil(x; 2)",
+"ceil(x;2)"
+],
+[
+"função",
+"ceiling(x; 2)",
+"ceiling(x;2)"
+],
+[
+"função",
+"cols(x; 2)",
+"cols(x;2)"
+],
+[
+"função",
+"colunas(x; 2)",
+"colunas(x;2)"
+],
+[
+"função",
+"comb(x; 2)",
+"comb(x;2)"
+],
+[
+"função",
+"comprimento(x; 2)",
+"comprimento(x;2)"
+],
+[
+"função",
+"concat(x; 2)",
+"concat(x;2)"
+],
+[
+"função",
+"concatenar(x; 2)",
+"concatenar(x;2)"
+],
+[
+"função",
+"conj(x; 2)",
+"conj(x;2)"
+],
+[
+"função",
+"conjugado(x; 2)",
+"conjugado(x;2)"
+],
+[
+"função",
+"correl(x; 2)",
+"correl(x;2)"
+],
+[
+"função",
+"correlacao(x; 2)",
+"correlacao(x;2)"
+],
+[
+"função",
+"correlação(x; 2)",
+"correlação(x;2)"
+],
+[
+"função",
+"cos(x; 2)",
+"cos(x;2)"
+],
+[
+"função",
+"cosec(x; 2)",
+"cosec(x;2)"
+],
+[
+"função",
+"cosh(x; 2)",
+"cosh(x;2)"
+],
+[
+"função",
+"cossec(x; 2)",
+"cossec(x;2)"
+],
+[
+"função",
+"cot(x; 2)",
+"cot(x;2)"
+],
+[
+"função",
+"cotg(x; 2)",
+"cotg(x;2)"
+],
+[
+"função",
+"cotgh(x; 2)",
+"cotgh(x;2)"
+],
+[
+"função",
+"coth(x; 2)",
+"coth(x;2)"
+],
+[
+"função",
+"csc(x; 2)",
+"csc(x;2)"
+],
+[
+"função",
+"csch(x; 2)",
+"csch(x;2)"
+],
+[
+"função",
+"derivada(x; 2)",
+"derivada(x;2)"
+],
+[
+"função",
+"desvio(x; 2)",
+"desvio(x;2)"
+],
+[
+"função",
+"desviop(x; 2)",
+"desviop(x;2)"
+],
+[
+"função",
+"desvpad(x; 2)",
+"desvpad(x;2)"
+],
+[
+"função",
+"det(x; 2)",
+"det(x;2)"
+],
+[
+"função",
+"div(x; 2)",
+"div(x;2)"
+],
+[
+"função",
+"dp(x; 2)",
+"dp(x;2)"
+],
+[
+"função",
+"dpp(x; 2)",
+"dpp(x;2)"
+],
+[
+"função",
+"eigenvals(x; 2)",
+"eigenvals(x;2)"
+],
+[
+"função",
+"empilhar(x; 2)",
+"empilhar(x;2)"
+],
+[
+"função",
+"erf(x; 2)",
+"erf(x;2)"
+],
+[
+"função",
+"erfc(x; 2)",
+"erfc(x;2)"
+],
+[
+"função",
+"exp(x; 2)",
+"exp(x;2)"
+],
+[
+"função",
+"expandir(x; 2)",
+"expandir(x;2)"
+],
+[
+"função",
+"eye(x; 2)",
+"eye(x;2)"
+],
+[
+"função",
+"fact(x; 2)",
+"fact(x;2)"
+],
+[
+"função",
+"fatorar(x; 2)",
+"fatorar(x;2)"
+],
+[
+"função",
+"fatorial(x; 2)",
+"fatorial(x;2)"
+],
+[
+"função",
+"floor(x; 2)",
+"floor(x;2)"
+],
+[
+"função",
+"gama(x; 2)",
+"gama(x;2)"
+],
+[
+"função",
+"gamma(x; 2)",
+"gamma(x;2)"
+],
+[
+"função",
+"gcd(x; 2)",
+"gcd(x;2)"
+],
+[
+"função",
+"graus(x; 2)",
+"graus(x;2)"
+],
+[
+"função",
+"hypot(x; 2)",
+"hypot(x;2)"
+],
+[
+"função",
+"identidade(x; 2)",
+"identidade(x;2)"
+],
+[
+"função",
+"if(x; 2)",
+"if(x;2)"
+],
+[
+"função",
+"integral(x; 2)",
+"integral(x;2)"
+],
+[
+"função",
+"inversa(x; 2)",
+"inversa(x;2)"
+],
+[
+"função",
+"isolar(x; 2)",
+"isolar(x;2)"
+],
+[
+"função",
+"juntar(x; 2)",
+"juntar(x;2)"
+],
+[
+"função",
+"lcm(x; 2)",
+"lcm(x;2)"
+],
+[
+"função",
+"lim(x; 2)",
+"lim(x;2)"
+],
+[
+"função",
+"linhas(x; 2)",
+"linhas(x;2)"
+],
+[
+"função",
+"linsolve(x; 2)",
+"linsolve(x;2)"
+],
+[
+"função",
+"ln(x; 2)",
+"ln(x;2)"
+],
+[
+"função",
+"log(x; 2)",
+"log(x;2)"
+],
+[
+"função",
+"log10(x; 2)",
+"log10(x;2)"
+],
+[
+"função",
+"log2(x; 2)",
+"log2(x;2)"
+],
+[
+"função",
+"maiusculas(x; 2)",
+"maiusculas(x;2)"
+],
+[
+"função",
+"maiúsculas(x; 2)",
+"maiúsculas(x;2)"
+],
+[
+"função",
+"matriz(x; 2)",
+"matriz(x;2)"
+],
+[
+"função",
+"max(x; 2)",
+"max(x;2)"
+],
+[
+"função",
+"mdc(x; 2)",
+"mdc(x;2)"
+],
+[
+"função",
+"mean(x; 2)",
+"mean(x;2)"
+],
+[
+"função",
+"media(x; 2)",
+"media(x;2)"
+],
+[
+"função",
+"median(x; 2)",
+"median(x;2)"
+],
+[
+"função",
+"mediana(x; 2)",
+"mediana(x;2)"
+],
+[
+"função",
+"min(x; 2)",
+"min(x;2)"
+],
+[
+"função",
+"minusculas(x; 2)",
+"minusculas(x;2)"
+],
+[
+"função",
+"minúsculas(x; 2)",
+"minúsculas(x;2)"
+],
+[
+"função",
+"mmc(x; 2)",
+"mmc(x;2)"
+],
+[
+"função",
+"mod(x; 2)",
+"mod(x;2)"
+],
+[
+"função",
+"moda(x; 2)",
+"moda(x;2)"
+],
+[
+"função",
+"mode(x; 2)",
+"mode(x;2)"
+],
+[
+"função",
+"mround(x; 2)",
+"mround(x;2)"
+],
+[
+"função",
+"média(x; 2)",
+"média(x;2)"
+],
+[
+"função",
+"nCr(x; 2)",
+"nCr(x;2)"
+],
+[
+"função",
+"nPr(x; 2)",
+"nPr(x;2)"
+],
+[
+"função",
+"norm(x; 2)",
+"norm(x;2)"
+],
+[
+"função",
+"norma(x; 2)",
+"norma(x;2)"
+],
+[
+"função",
+"numero(x; 2)",
+"numero(x;2)"
+],
+[
+"função",
+"número(x; 2)",
+"número(x;2)"
+],
+[
+"função",
+"percentil(x; 2)",
+"percentil(x;2)"
+],
+[
+"função",
+"percentile(x; 2)",
+"percentile(x;2)"
+],
+[
+"função",
+"piso(x; 2)",
+"piso(x;2)"
+],
+[
+"função",
+"polar(x; 2)",
+"polar(x;2)"
+],
+[
+"função",
+"posto(x; 2)",
+"posto(x;2)"
+],
+[
+"função",
+"prod(x; 2)",
+"prod(x;2)"
+],
+[
+"função",
+"quartil(x; 2)",
+"quartil(x;2)"
+],
+[
+"função",
+"quartile(x; 2)",
+"quartile(x;2)"
+],
+[
+"função",
+"rad(x; 2)",
+"rad(x;2)"
+],
+[
+"função",
+"raiz(x)",
+"raiz(x)"
+],
+[
+"função",
+"raizes(x; 2)",
+"raizes(x;2)"
+],
+[
+"função",
+"rank(x; 2)",
+"rank(x;2)"
+],
+[
+"função",
+"raízes(x; 2)",
+"raízes(x;2)"
+],
+[
+"função",
+"regressao(x; 2)",
+"regressao(x;2)"
+],
+[
+"função",
+"regressão(x; 2)",
+"regressão(x;2)"
+],
+[
+"função",
+"resolver(x; 2)",
+"resolver(x;2)"
+],
+[
+"função",
+"resolverlin(x; 2)",
+"resolverlin(x;2)"
+],
+[
+"função",
+"ret(x; 2)",
+"ret(x;2)"
+],
+[
+"função",
+"root(x; 2)",
+"root(x;2)"
+],
+[
+"função",
+"roots(x; 2)",
+"roots(x;2)"
+],
+[
+"função",
+"round(x; 2)",
+"round(x;2)"
+],
+[
+"função",
+"rows(x; 2)",
+"rows(x;2)"
+],
+[
+"função",
+"se(x; 2)",
+"se(x;2)"
+],
+[
+"função",
+"sec(x; 2)",
+"sec(x;2)"
+],
+[
+"função",
+"sech(x; 2)",
+"sech(x;2)"
+],
+[
+"função",
+"sen(x; 2)",
+"sen(x;2)"
+],
+[
+"função",
+"senh(x; 2)",
+"senh(x;2)"
+],
+[
+"função",
+"sgn(x; 2)",
+"sgn(x;2)"
+],
+[
+"função",
+"sign(x; 2)",
+"sign(x;2)"
+],
+[
+"função",
+"simplificar(x; 2)",
+"simplificar(x;2)"
+],
+[
+"função",
+"sin(x; 2)",
+"sin(x;2)"
+],
+[
+"função",
+"sinal(x; 2)",
+"sinal(x;2)"
+],
+[
+"função",
+"sinh(x; 2)",
+"sinh(x;2)"
+],
+[
+"função",
+"soma(x; 2)",
+"soma(x;2)"
+],
+[
+"função",
+"sqrt(x)",
+"sqrt(x)"
+],
+[
+"função",
+"stack(x; 2)",
+"stack(x;2)"
+],
+[
+"função",
+"stdev(x; 2)",
+"stdev(x;2)"
+],
+[
+"função",
+"submatrix(x; 2)",
+"submatrix(x;2)"
+],
+[
+"função",
+"submatriz(x; 2)",
+"submatriz(x;2)"
+],
+[
+"função",
+"sum(x; 2)",
+"sum(x;2)"
+],
+[
+"função",
+"tamanho(x; 2)",
+"tamanho(x;2)"
+],
+[
+"função",
+"tan(x; 2)",
+"tan(x;2)"
+],
+[
+"função",
+"tanh(x; 2)",
+"tanh(x;2)"
+],
+[
+"função",
+"teto(x; 2)",
+"teto(x;2)"
+],
+[
+"função",
+"texto(x; 2)",
+"texto(x;2)"
+],
+[
+"função",
+"tg(x; 2)",
+"tg(x;2)"
+],
+[
+"função",
+"tgh(x; 2)",
+"tgh(x;2)"
+],
+[
+"função",
+"tr(x; 2)",
+"tr(x;2)"
+],
+[
+"função",
+"traco(x; 2)",
+"traco(x;2)"
+],
+[
+"função",
+"transposta(x; 2)",
+"transposta(x;2)"
+],
+[
+"função",
+"traço(x; 2)",
+"traço(x;2)"
+],
+[
+"função",
+"trocar(x; 2)",
+"trocar(x;2)"
+],
+[
+"função",
+"trunc(x; 2)",
+"trunc(x;2)"
+],
+[
+"função",
+"var(x; 2)",
+"var(x;2)"
+],
+[
+"função",
+"variancap(x; 2)",
+"variancap(x;2)"
+],
+[
+"função",
+"variancia(x; 2)",
+"variancia(x;2)"
+],
+[
+"função",
+"variância(x; 2)",
+"variância(x;2)"
+],
+[
+"função",
+"variânciap(x; 2)",
+"variânciap(x;2)"
+],
+[
+"função",
+"varp(x; 2)",
+"varp(x;2)"
+],
+[
+"função",
+"âng(x; 2)",
+"âng(x;2)"
+],
+[
+"constante",
+"2*E_eV",
+"2*E_eV→"
+],
+[
+"constante",
+"2*E_h",
+"2*E_h→"
+],
+[
+"constante",
+"2*F_a",
+"2*F_a→"
+],
+[
+"constante",
+"2*G_N",
+"2*G_N→"
+],
+[
+"constante",
+"2*G_q",
+"2*G_q→"
+],
+[
+"constante",
+"2*K_J",
+"2*K_J→"
+],
+[
+"constante",
+"2*M_Sol",
+"2*M_Sol→"
+],
+[
+"constante",
+"2*M_Terra",
+"2*M_Terra→"
+],
+[
+"constante",
+"2*N_A",
+"2*N_A→"
+],
+[
+"constante",
+"2*R_K",
+"2*R_K→"
+],
+[
+"constante",
+"2*R_Sol",
+"2*R_Sol→"
+],
+[
+"constante",
+"2*R_Terra",
+"2*R_Terra→"
+],
+[
+"constante",
+"2*R_ar",
+"2*R_ar→"
+],
+[
+"constante",
+"2*R_inf",
+"2*R_inf→"
+],
+[
+"constante",
+"2*R_u",
+"2*R_u→"
+],
+[
+"constante",
+"2*T_0",
+"2*T_0→"
+],
+[
+"constante",
+"2*V_m0",
+"2*V_m0→"
+],
+[
+"constante",
+"2*Z_0",
+"2*Z_0→"
+],
+[
+"constante",
+"2*a_0",
+"2*a_0→"
+],
+[
+"constante",
+"2*b_W",
+"2*b_W→"
+],
+[
+"constante",
+"2*c_0",
+"2*c_0→"
+],
+[
+"constante",
+"2*c_agua",
+"2*c_agua→"
+],
+[
+"constante",
+"2*c_ar",
+"2*c_ar→"
+],
+[
+"constante",
+"2*c_r1",
+"2*c_r1→"
+],
+[
+"constante",
+"2*c_r2",
+"2*c_r2→"
+],
+[
+"constante",
+"2*d_UA",
+"2*d_UA→"
+],
+[
+"constante",
+"2*d_al",
+"2*d_al→"
+],
+[
+"constante",
+"2*d_pc",
+"2*d_pc→"
+],
+[
+"constante",
+"2*g_n",
+"2*g_n→"
+],
+[
+"constante",
+"2*h_P",
+"2*h_P→"
+],
+[
+"constante",
+"2*k_B",
+"2*k_B→"
+],
+[
+"constante",
+"2*m_d",
+"2*m_d→"
+],
+[
+"constante",
+"2*m_e",
+"2*m_e→"
+],
+[
+"constante",
+"2*m_n",
+"2*m_n→"
+],
+[
+"constante",
+"2*m_p",
+"2*m_p→"
+],
+[
+"constante",
+"2*m_u",
+"2*m_u→"
+],
+[
+"constante",
+"2*m_α",
+"2*m_a⌃→"
+],
+[
+"constante",
+"2*m_μ",
+"2*m_m⌃→"
+],
+[
+"constante",
+"2*n_L",
+"2*n_L→"
+],
+[
+"constante",
+"2*p_atm",
+"2*p_atm→"
+],
+[
+"constante",
+"2*q_e",
+"2*q_e→"
+],
+[
+"constante",
+"2*q_me",
+"2*q_me→"
+],
+[
+"constante",
+"2*r_e",
+"2*r_e→"
+],
+[
+"constante",
+"2*ħ",
+"2*ħ"
+],
+[
+"constante",
+"2*Φ_0",
+"2*Phi_0→"
+],
+[
+"constante",
+"2*α_f",
+"2*alpha_f→"
+],
+[
+"constante",
+"2*ε_0",
+"2*varepsilon_0→"
+],
+[
+"constante",
+"2*λ_C",
+"2*lambda_C→"
+],
+[
+"constante",
+"2*μ_0",
+"2*mu_0→"
+],
+[
+"constante",
+"2*μ_B",
+"2*mu_B→"
+],
+[
+"constante",
+"2*μ_N",
+"2*mu_N→"
+],
+[
+"constante",
+"2*ρ_agua",
+"2*rho_agua→"
+],
+[
+"constante",
+"2*ρ_ar",
+"2*rho_ar→"
+],
+[
+"constante",
+"2*σ_SB",
+"2*sigma_SB→"
+],
+[
+"unidade",
+"2 [%]",
+"2 [%]"
+],
+[
+"unidade",
+"2 [1/°C]",
+"2 [1/°C]"
+],
+[
+"unidade",
+"2 [A]",
+"2 [A]"
+],
+[
+"unidade",
+"2 [Ah]",
+"2 [Ah]"
+],
+[
+"unidade",
+"2 [Bq]",
+"2 [Bq]"
+],
+[
+"unidade",
+"2 [Btu]",
+"2 [Btu]"
+],
+[
+"unidade",
+"2 [C]",
+"2 [C]"
+],
+[
+"unidade",
+"2 [F]",
+"2 [F]"
+],
+[
+"unidade",
+"2 [GW]",
+"2 [GW]"
+],
+[
+"unidade",
+"2 [Gy]",
+"2 [Gy]"
+],
+[
+"unidade",
+"2 [H]",
+"2 [H]"
+],
+[
+"unidade",
+"2 [Hz]",
+"2 [Hz]"
+],
+[
+"unidade",
+"2 [J]",
+"2 [J]"
+],
+[
+"unidade",
+"2 [J/(g*°C)]",
+"2 [J/(g*°C)]"
+],
+[
+"unidade",
+"2 [K]",
+"2 [K]"
+],
+[
+"unidade",
+"2 [L]",
+"2 [L]"
+],
+[
+"unidade",
+"2 [MHz]",
+"2 [MHz]"
+],
+[
+"unidade",
+"2 [MPa]",
+"2 [MPa]"
+],
+[
+"unidade",
+"2 [N]",
+"2 [N]"
+],
+[
+"unidade",
+"2 [Pa]",
+"2 [Pa]"
+],
+[
+"unidade",
+"2 [S]",
+"2 [S]"
+],
+[
+"unidade",
+"2 [Sv]",
+"2 [Sv]"
+],
+[
+"unidade",
+"2 [T]",
+"2 [T]"
+],
+[
+"unidade",
+"2 [V]",
+"2 [V]"
+],
+[
+"unidade",
+"2 [VA]",
+"2 [VA]"
+],
+[
+"unidade",
+"2 [W]",
+"2 [W]"
+],
+[
+"unidade",
+"2 [W/(m*°C)]",
+"2 [W/(m*°C)]"
+],
+[
+"unidade",
+"2 [Wb]",
+"2 [Wb]"
+],
+[
+"unidade",
+"2 [Wh]",
+"2 [Wh]"
+],
+[
+"unidade",
+"2 [atm]",
+"2 [atm]"
+],
+[
+"unidade",
+"2 [bar]",
+"2 [bar]"
+],
+[
+"unidade",
+"2 [cal]",
+"2 [cal]"
+],
+[
+"unidade",
+"2 [cd]",
+"2 [cd]"
+],
+[
+"unidade",
+"2 [cm]",
+"2 [cm]"
+],
+[
+"unidade",
+"2 [cv]",
+"2 [cv]"
+],
+[
+"unidade",
+"2 [d]",
+"2 [d]"
+],
+[
+"unidade",
+"2 [eV]",
+"2 [eV]"
+],
+[
+"unidade",
+"2 [ft]",
+"2 [ft]"
+],
+[
+"unidade",
+"2 [g]",
+"2 [g]"
+],
+[
+"unidade",
+"2 [h]",
+"2 [h]"
+],
+[
+"unidade",
+"2 [hPa]",
+"2 [hPa]"
+],
+[
+"unidade",
+"2 [ha]",
+"2 [ha]"
+],
+[
+"unidade",
+"2 [hp]",
+"2 [hp]"
+],
+[
+"unidade",
+"2 [in]",
+"2 [in]"
+],
+[
+"unidade",
+"2 [kJ]",
+"2 [kJ]"
+],
+[
+"unidade",
+"2 [kN]",
+"2 [kN]"
+],
+[
+"unidade",
+"2 [kPa]",
+"2 [kPa]"
+],
+[
+"unidade",
+"2 [kat]",
+"2 [kat]"
+],
+[
+"unidade",
+"2 [kg]",
+"2 [kg]"
+],
+[
+"unidade",
+"2 [kgf]",
+"2 [kgf]"
+],
+[
+"unidade",
+"2 [km]",
+"2 [km]"
+],
+[
+"unidade",
+"2 [kΩ]",
+"2 [kOmega]"
+],
+[
+"unidade",
+"2 [l]",
+"2 [l]"
+],
+[
+"unidade",
+"2 [lb]",
+"2 [lb]"
+],
+[
+"unidade",
+"2 [lbf]",
+"2 [lbf]"
+],
+[
+"unidade",
+"2 [lm]",
+"2 [lm]"
+],
+[
+"unidade",
+"2 [lx]",
+"2 [lx]"
+],
+[
+"unidade",
+"2 [m]",
+"2 [m]"
+],
+[
+"unidade",
+"2 [mA]",
+"2 [mA]"
+],
+[
+"unidade",
+"2 [mV]",
+"2 [mV]"
+],
+[
+"unidade",
+"2 [mi]",
+"2 [mi]"
+],
+[
+"unidade",
+"2 [min]",
+"2 [min]"
+],
+[
+"unidade",
+"2 [mm]",
+"2 [mm]"
+],
+[
+"unidade",
+"2 [mmHg]",
+"2 [mmHg]"
+],
+[
+"unidade",
+"2 [mol]",
+"2 [mol]"
+],
+[
+"unidade",
+"2 [nF]",
+"2 [nF]"
+],
+[
+"unidade",
+"2 [psi]",
+"2 [psi]"
+],
+[
+"unidade",
+"2 [rad]",
+"2 [rad]"
+],
+[
+"unidade",
+"2 [s]",
+"2 [s]"
+],
+[
+"unidade",
+"2 [sr]",
+"2 [sr]"
+],
+[
+"unidade",
+"2 [t]",
+"2 [t]"
+],
+[
+"unidade",
+"2 [t/ha]",
+"2 [t/ha]"
+],
+[
+"unidade",
+"2 [var]",
+"2 [var]"
+],
+[
+"unidade",
+"2 [yd]",
+"2 [yd]"
+],
+[
+"unidade",
+"2 [°]",
+"2 [°]"
+],
+[
+"unidade",
+"2 [µF]",
+"2 [muF]"
+],
+[
+"unidade",
+"2 [Δ°C]",
+"2 [Delta°C]"
+],
+[
+"unidade",
+"2 [Δ°F]",
+"2 [Delta°F]"
+],
+[
+"unidade",
+"2 [Ω]",
+"2 [Omega]"
+],
+[
+"dentro",
+"inversa([1; 2 | 2; 4])",
+"inversa([1;2|2;4])"
+],
+[
+"dentro",
+"autovalores([1; 2 | 2; 4])",
+"autovalores([1;2|2;4])"
+],
+[
+"dentro",
+"det([1; 2 | 2; 4])",
+"det([1;2|2;4])"
+],
+[
+"dentro",
+"posto([1; 2 | 2; 4])",
+"posto([1;2|2;4])"
+],
+[
+"dentro",
+"transposta([1; 2 | 2; 4])",
+"transposta([1;2|2;4])"
+],
+[
+"dentro",
+"norma([1; 2 | 2; 4])",
+"norma([1;2|2;4])"
+],
+[
+"dentro",
+"linhas([1; 2 | 2; 4])",
+"linhas([1;2|2;4])"
+],
+[
+"dentro",
+"media([1 | 2 | 3]) =",
+"media([1|2|3])="
+],
+[
+"dentro",
+"raiz(inversa([1; 2 | 3; 4])) =",
+"raiz(inversa([1;2|3;4]))="
+],
+[
+"dentro",
+"max(media([1 | 2]); 3) =",
+"max(media([1|2]);3)="
+],
+[
+"dentro",
+"norma([3; 4])/2 =",
+"norma([3;4])/2→="
+],
+[
+"fração",
+"1/5 =",
+"1/5→="
+],
+[
+"fração",
+"1/12 =",
+"1/12→="
+],
+[
+"fração",
+"12/5 =",
+"12/5→="
+],
+[
+"fração",
+"3/8 =",
+"3/8→="
+],
+[
+"fração",
+"2/10 =",
+"2/10→="
+],
+[
+"fração",
+"1/3+1/5 =",
+"1/3→+1/5→="
+],
+[
+"fração",
+"1/2*3 =",
+"1/2→*3="
+],
+[
+"fração",
+"(1/2)^2 =",
+"(1/2→)^2→="
+],
+[
+"fração",
+"2^(1/3) =",
+"2^(1/3→)→="
+],
+[
+"fração",
+"1/(1/2+1/3) =",
+"1/(1/2→+1/3→)→="
+],
+[
+"fração",
+"x/2+1/x =",
+"x/2→+1/x→="
+],
+[
+"fração",
+"sqrt(1/2) =",
+"sqrt(1/2→)="
+],
+[
+"fração",
+"sqrt(2)+1 =",
+"sqrt(2)+1="
+],
+[
+"fração",
+"sqrt(sqrt(2)+1)*3 =",
+"sqrt(sqrt(2)+1)*3="
+],
+[
+"fração",
+"2 [m]/5 [s] =",
+"(2 [m])/(5 [s])→="
+],
+[
+"fração",
+"9,8 [m/s^2]*2 [s] =",
+"9,8 [m/s^2]*2 [s]="
+],
+[
+"fração",
+"1/2 [1/s] =",
+"1/(2 [1/s])→="
+],
+[
+"nome",
+"valor := 3",
+"valor:3"
+],
+[
+"nome",
+"vetor := 3",
+"vetor:3"
+],
+[
+"nome",
+"motor := 3",
+"motor:3"
+],
+[
+"nome",
+"pino := 3",
+"pino:3"
+],
+[
+"nome",
+"piso := 3",
+"piso:3"
+],
+[
+"nome",
+"muro := 3",
+"muro:3"
+],
+[
+"nome",
+"nuvem := 3",
+"nuvem:3"
+],
+[
+"nome",
+"etapa := 3",
+"etapa:3"
+],
+[
+"nome",
+"sinal := 3",
+"sinal:3"
+],
+[
+"nome",
+"interno := 3",
+"interno:3"
+],
+[
+"nome",
+"andar := 3",
+"andar:3"
+],
+[
+"nome",
+"nota := 3",
+"nota:3"
+],
+[
+"nome",
+"tempo := 3",
+"tempo:3"
+],
+[
+"nome",
+"custo := 3",
+"custo:3"
+],
+[
+"nome",
+"fator := 3",
+"fator:3"
+],
+[
+"nome",
+"massa := 3",
+"massa:3"
+],
+[
+"nome",
+"V_max := 3",
+"V_max→:3"
+],
+[
+"nome",
+"R_1 := 3",
+"R_1→:3"
+],
+[
+"nome",
+"σ_adm := 3",
+"sigma_adm→:3"
+],
+[
+"nome",
+"x_or := 3",
+"x_or→:3"
+],
+[
+"nome",
+"total := 3",
+"total:3"
+],
+[
+"nome",
+"area := 3",
+"area:3"
+],
+[
+"nome",
+"inicio := 3",
+"inicio:3"
+],
+[
+"nome",
+"taxa := 3",
+"taxa:3"
+],
+[
+"nome",
+"limite := 3",
+"limite:3"
+],
+[
+"nome",
+"dx := 3",
+"dx:3"
+],
+[
+"nome",
+"soma := 3",
+"soma:3"
+],
+[
+"nome",
+"chave := 3",
+"chave:3"
+],
+[
+"nome",
+"espessura := 3",
+"espessura:3"
+],
+[
+"guia",
+"Ctrl+T =",
+"Ctrl+T="
+],
+[
+"guia",
+"Ctrl+I =",
+"Ctrl+I="
+],
+[
+"guia",
+"Ctrl+G =",
+"Ctrl+G="
+],
+[
+"guia",
+"a := 2",
+"a:2"
+],
+[
+"guia",
+"a + b =",
+"a+b="
+],
+[
+"guia",
+"Ctrl+Enter =",
+"Ctrl+Enter="
+],
+[
+"guia",
+"Ctrl+Shift+D =",
+"Ctrl+Shift+D="
+],
+[
+"guia",
+"Ctrl+F =",
+"Ctrl+F="
+],
+[
+"guia",
+"Shift+Enter =",
+"Shift+Enter="
+],
+[
+"guia",
+"Ctrl+Z =",
+"Ctrl+Z="
+],
+[
+"guia",
+"Ctrl+M =",
+"Ctrl+M="
+],
+[
+"guia",
+"Ctrl+Shift+P =",
+"Ctrl+Shift+P="
+],
+[
+"guia",
+"f(x) =",
+"f(x)="
+],
+[
+"guia",
+"Ctrl+E =",
+"Ctrl+E="
+],
+[
+"guia",
+"Ctrl+Espaço =",
+"Ctrl+Espaço="
+],
+[
+"guia",
+"Alt+Enter =",
+"Alt+Enter="
+],
+[
+"guia",
+"Alt+Shift+Enter =",
+"Alt+Shift+Enter="
+],
+[
+"guia",
+"Shift+Delete =",
+"Shift+Delete="
+],
+[
+"guia",
+"Shift+Backspace =",
+"Shift+Backspace="
+],
+[
+"guia",
+"5+-3 =",
+"5+-3="
+],
+[
+"guia",
+"2^3=",
+"2^3→="
+],
+[
+"guia",
+"1/2=",
+"1/2→="
+],
+[
+"guia",
+"round(2,675; 2) =",
+"round(2,675;2)="
+],
+[
+"guia",
+"2*3 =",
+"2*3="
+],
+[
+"guia",
+"round(2,5) =",
+"round(2,5)="
+],
+[
+"guia",
+"round(-2,5) =",
+"round(-2,5)="
+],
+[
+"guia",
+"round(0,5) =",
+"round(0,5)="
+],
+[
+"guia",
+"round(1250; -2) =",
+"round(1250;-2)="
+],
+[
+"guia",
+"2,5*x ->",
+"2,5*x->"
+],
+[
+"guia",
+"f(x) := x/3 ->",
+"f(x):x/3→->"
+],
+[
+"guia",
+"x := ln(8)/ln(2)",
+"x:ln(8)/ln(2)→"
+],
+[
+"guia",
+"(x - 3)^2 =",
+"(x-3)^2→="
+],
+[
+"guia",
+"sen(30°) =",
+"sen(30°)="
+],
+[
+"guia",
+"2 + 3 =",
+"2+3="
+],
+[
+"guia",
+"4,186 [J/(g*°C)] =",
+"4,186 [J/(g*°C)]="
+],
+[
+"guia",
+"4,186 [J/(g*K)] =",
+"4,186 [J/(g*K)]="
+],
+[
+"guia",
+"m*c*(T2 - T1) =",
+"m*c*(T2-T1)="
+],
+[
+"guia",
+"m*c*T =",
+"m*c*T="
+],
+[
+"guia",
+"x^2 =",
+"x^2→="
+],
+[
+"guia",
+"sqrt(x) =",
+"sqrt(x)="
+],
+[
+"guia",
+"raiz(x) =",
+"raiz(x)="
+],
+[
+"guia",
+"root(x; n) =",
+"root(x;n)="
+],
+[
+"guia",
+"log(x; b) =",
+"log(x;b)="
+],
+[
+"guia",
+"log(8; 2) =",
+"log(8;2)="
+],
+[
+"guia",
+"log(2; 1/2) =",
+"log(2;1/2→)="
+],
+[
+"guia",
+"b := sin(1)^2 + cos(1)^2",
+"b:sin(1)^2→+cos(1)^2→"
+],
+[
+"guia",
+"se(b == 1; 3; 1/(b-1)) =",
+"se(b==1;3;1/(b-1)→)="
+],
+[
+"guia",
+"1/(b-1) =",
+"1/(b-1)→="
+],
+[
+"guia",
+"atan2(y; x) =",
+"atan2(y;x)="
+],
+[
+"guia",
+"mod(a; b) =",
+"mod(a;b)="
+],
+[
+"guia",
+"mod(-7; 3) =",
+"mod(-7;3)="
+],
+[
+"guia",
+"se(x > 0; 1; -1) =",
+"se(x>0;1;-1)="
+],
+[
+"guia",
+"mdc(12; 18) =",
+"mdc(12;18)="
+],
+[
+"guia",
+"mmc(4; 6) =",
+"mmc(4;6)="
+],
+[
+"guia",
+"div(-7; 2) =",
+"div(-7;2)="
+],
+[
+"guia",
+"nCr(5; 2) =",
+"nCr(5;2)="
+],
+[
+"guia",
+"nPr(5; 2) =",
+"nPr(5;2)="
+],
+[
+"guia",
+"hypot(3; 4) =",
+"hypot(3;4)="
+],
+[
+"guia",
+"mround(17; 5) =",
+"mround(17;5)="
+],
+[
+"guia",
+"log10(1000) =",
+"log10(1000)="
+],
+[
+"guia",
+"log2(8) =",
+"log2(8)="
+],
+[
+"guia",
+"graus(π) =",
+"graus(pi)="
+],
+[
+"guia",
+"gama(5) =",
+"gama(5)="
+],
+[
+"guia",
+"erf(0,5) =",
+"erf(0,5)="
+],
+[
+"guia",
+"J0(0) =",
+"J0(0)="
+],
+[
+"guia",
+"Jn(n; x) =",
+"Jn(n;x)="
+],
+[
+"guia",
+"Yn(n; x) =",
+"Yn(n;x)="
+],
+[
+"guia",
+"se(a > 0 e b > 0; 1; 0) =",
+"se(a>0 e b>0;1;0)="
+],
+[
+"guia",
+"3 + 4i ≡ 3 + 4i =",
+"3+4*i==3+4*i="
+],
+[
+"guia",
+"abs(z) =",
+"abs(z)="
+],
+[
+"guia",
+"Re(z) =",
+"Re(z)="
+],
+[
+"guia",
+"Im(z) =",
+"Im(z)="
+],
+[
+"guia",
+"x := 3",
+"x:3"
+],
+[
+"guia",
+"derivada(x^2; x; x) =",
+"derivada(x^2→;x;x)="
+],
+[
+"guia",
+"sin(t) =",
+"sin(t)="
+],
+[
+"guia",
+"integral(sin(t); t; 0; π) =",
+"integral(sin(t);t;0;pi)="
+],
+[
+"guia",
+"resolver(y^2 = 2; y; 1) ->",
+"resolver(y^2→=2;y;1)->"
+],
+[
+"guia",
+"resolver(4*s^3 = 8*10^(-51); s; 10^(-10)) ->",
+"resolver(4*s^3→=8*10^(-51)→;s;10^(-10)→)->"
+],
+[
+"guia",
+"raizes(p; x) =",
+"raizes(p;x)="
+],
+[
+"guia",
+"derivada(x^3*sen(x); x) ->",
+"derivada(x^3→*sen(x);x)->"
+],
+[
+"guia",
+"integral(sen(x); x; 0; π) =",
+"integral(sen(x);x;0;pi)="
+],
+[
+"guia",
+"integral(e^(-x^2); x; 0; 2) =",
+"integral(e^(-x^2→)→;x;0;2)="
+],
+[
+"guia",
+"derivada(x^3*sen(x); x; 2) =",
+"derivada(x^3→*sen(x);x;2)="
+],
+[
+"guia",
+"integral(q(x); x; 0; L) = [kN]",
+"integral(q(x);x;0;L)=[kN]"
+],
+[
+"guia",
+"ln(x) =",
+"ln(x)="
+],
+[
+"guia",
+"Ctrl+Shift+M =",
+"Ctrl+Shift+M="
+],
+[
+"guia",
+"sin(x)^2 + cos(x)^2 =",
+"sin(x)^2→+cos(x)^2→="
+],
+[
+"guia",
+"R_1 := 4,7 [kΩ]",
+"R_1→:4,7 [kOmega]"
+],
+[
+"guia",
+"g := 9,8 [m/s^2]",
+"g:9,8 [m/s^2]"
+],
+[
+"guia",
+"V_s = [mV]",
+"V_s→=[mV]"
+],
+[
+"guia",
+"5 [m^2] =",
+"5 [m^2]="
+],
+[
+"guia",
+"(5 [m])^2 =",
+"(5 [m])^2→="
+],
+[
+"guia",
+"1250*(1 + 8%) =",
+"1250*(1+8%)="
+],
+[
+"guia",
+"200*(1 - 15%) =",
+"200*(1-15%)="
+],
+[
+"guia",
+"200 + 8% =",
+"200+8%="
+],
+[
+"guia",
+"0,08 = [%]",
+"0,08=[%]"
+],
+[
+"guia",
+"a := 1/2",
+"a:1/2→"
+],
+[
+"guia",
+"1/(x^2-a^2) =",
+"1/(x^2→-a^2→)→="
+],
+[
+"guia",
+"x/(x^2+10^(-26)) =",
+"x/(x^2→+10^(-26)→)→="
+],
+[
+"guia",
+"(1/2)*x =",
+"(1/2→)*x="
+],
+[
+"guia",
+"z(x; y) =",
+"z(x;y)="
+],
+[
+"guia",
+"Ctrl+B =",
+"Ctrl+B="
+],
+[
+"guia",
+"Ctrl+U =",
+"Ctrl+U="
+],
+[
+"guia",
+"Ctrl+Shift+F =",
+"Ctrl+Shift+F="
+],
+[
+"guia",
+"Ctrl+V =",
+"Ctrl+V="
+],
+[
+"guia",
+"Ctrl+clique =",
+"Ctrl+clique="
+],
+[
+"guia",
+"m := 2 [kg]",
+"m:2 [kg]"
+],
+[
+"guia",
+"z := 3 + 4i",
+"z:3+4*i"
+],
+[
+"guia",
+"sqrt(-4) =",
+"sqrt(-4)="
+],
+[
+"guia",
+"polar(r; θ) =",
+"polar(r;theta)="
+],
+[
+"guia",
+"ret(z) =",
+"ret(z)="
+],
+[
+"guia",
+"polar(z) =",
+"polar(z)="
+],
+[
+"guia",
+"V := 10 [V] ∠ 30°",
+"V:10 [V]∠30°"
+],
+[
+"guia",
+"3 + 4i =",
+"3+4*i="
+],
+[
+"guia",
+"se(z ≡ 3 + 4i; 1; 0) =",
+"se(z==3+4*i;1;0)="
+],
+[
+"guia",
+"A := [1; 2 | 3; 4]",
+"A:[1;2|3;4]"
+],
+[
+"guia",
+"[1 | 2 | 3] =",
+"[1|2|3]="
+],
+[
+"guia",
+"A^T =",
+"A^T→="
+],
+[
+"guia",
+"A^-1 =",
+"A^(-1)→="
+],
+[
+"guia",
+"identidade(n) =",
+"identidade(n)="
+],
+[
+"guia",
+"matriz(m; n; f) =",
+"matriz(m;n;f)="
+],
+[
+"guia",
+"submatriz(M; l1; l2; c1; c2) =",
+"submatriz(M;l1;l2;c1;c2)="
+],
+[
+"guia",
+"sin([0 | π/2]) =",
+"sin([0|pi/2→])="
+],
+[
+"guia",
+"[0 | 1] =",
+"[0|1]="
+],
+[
+"guia",
+"f(x) := x^2 + 1",
+"f(x):x^2→+1"
+],
+[
+"guia",
+"y := x^2",
+"y:x^2→"
+],
+[
+"guia",
+"sum(v) =",
+"sum(v)="
+],
+[
+"guia",
+"Tempo (s) =",
+"Tempo(s)="
+],
+[
+"guia",
+"x := (-b ± sqrt(b^2 - 4*a*c)) / (2*a)",
+"x:(-b±sqrt(b^2→-4*a*c))/(2*a)→"
+],
+[
+"guia",
+"sum(n; 1; ∞; 1/n^2) =",
+"sum(n;1;oo;1/(n^2→)→)="
+],
+[
+"guia",
+"e^(-x) =",
+"e^(-x)→="
+],
+[
+"guia",
+"resolverlin([2; 1 | 1; 3]; [3 | 5]) =",
+"resolverlin([2;1|1;3];[3|5])="
+],
+[
+"guia",
+"[0,8 | 1,4] =",
+"[0,8|1,4]="
+],
+[
+"guia",
+"resolver([x + y = 3 | x - y = 1]; [x | y]; [0 | 0]) ->",
+"resolver([x+y=3|x-y=1];[x|y];[0|0])->"
+],
+[
+"guia",
+"[2 | 1] =",
+"[2|1]="
+],
+[
+"guia",
+"raizes(x^2 - 5*x + 6; x) =",
+"raizes(x^2→-5*x+6;x)="
+],
+[
+"guia",
+"[2 | 3] =",
+"[2|3]="
+],
+[
+"guia",
+"quartil(v; q) =",
+"quartil(v;q)="
+],
+[
+"guia",
+"percentil(v; p) =",
+"percentil(v;p)="
+],
+[
+"guia",
+"correlacao(x; y) =",
+"correlacao(x;y)="
+],
+[
+"guia",
+"regressao(x; y) =",
+"regressao(x;y)="
+],
+[
+"guia",
+"ajusteparabola(x; y) =",
+"ajusteparabola(x;y)="
+],
+[
+"guia",
+"ajusteexp(x; y) =",
+"ajusteexp(x;y)="
+],
+[
+"guia",
+"media([1 | 2 | 3 | 4]) =",
+"media([1|2|3|4])="
+],
+[
+"guia",
+"desvio([1 | 2 | 3 | 4]) =",
+"desvio([1|2|3|4])="
+],
+[
+"guia",
+"(a + b)^2 ->",
+"(a+b)^2→->"
+],
+[
+"guia",
+"expandir((a + b)^2) ->",
+"expandir((a+b)^2→)->"
+],
+[
+"guia",
+"integral(exp(-b*x); x; 0; ∞) ->",
+"integral(exp(-b*x);x;0;oo)->"
+],
+[
+"guia",
+"1/b =",
+"1/b→="
+],
+[
+"guia",
+"f(2) =",
+"f(2)="
+],
+[
+"guia",
+"m := 2",
+"m:2"
+],
+[
+"guia",
+"m*a ->",
+"m*a->"
+],
+[
+"guia",
+"2*a =",
+"2*a="
+],
+[
+"guia",
+"isolar(F = m*a; a) ->",
+"isolar(F=m*a;a)->"
+],
+[
+"guia",
+"derivada(expressão; x) =",
+"derivada(expressão;x)="
+],
+[
+"guia",
+"integral(expressão; x) =",
+"integral(expressão;x)="
+],
+[
+"guia",
+"lim(expressão; x; a) =",
+"lim(expressão;x;a)="
+],
+[
+"guia",
+"f(x) := x^2*sin(x) ->",
+"f(x):x^2→*sin(x)->"
+],
+[
+"guia",
+"derivada(x*sen(x); x) ->",
+"derivada(x*sen(x);x)->"
+],
+[
+"guia",
+"isolar(equação; letra) ->",
+"isolar(equação;letra)->"
+],
+[
+"guia",
+"isolar(x^2 = a; x) ->",
+"isolar(x^2→=a;x)->"
+],
+[
+"guia",
+"isolar(a*x^2 + b*x + c = 0; x) ->",
+"isolar(a*x^2→+b*x+c=0;x)->"
+],
+[
+"guia",
+"isolar(sen(x) = c; x) ->",
+"isolar(sen(x)=c;x)->"
+],
+[
+"guia",
+"r := isolar(F = m*a; a)",
+"r:isolar(F=m*a;a)"
+],
+[
+"guia",
+"m := 0",
+"m:0"
+],
+[
+"guia",
+"f(a) := isolar(sqrt(x) = a; x)",
+"f(a):isolar(sqrt(x)=a;x)"
+],
+[
+"guia",
+"f(-2) =",
+"f(-2)="
+],
+[
+"guia",
+"isolar(T = 2*π*sqrt(L/g); g) ->",
+"isolar(T=2*pi*sqrt(L/g→);g)->"
+],
+[
+"guia",
+"isolar([x + y = S | x - y = D]; [x | y]) ->",
+"isolar([x+y=S|x-y=D];[x|y])->"
+],
+[
+"guia",
+"isolar([a*x + b*y = m | c*x + d*y = n]; [x | y]) ->",
+"isolar([a*x+b*y=m|c*x+d*y=n];[x|y])->"
+],
+[
+"guia",
+"a*d ≠ b*c =",
+"a*d<>b*c="
+],
+[
+"guia",
+"x*y =",
+"x*y="
+],
+[
+"guia",
+"1/x =",
+"1/x→="
+],
+[
+"guia",
+"sen(x) =",
+"sen(x)="
+],
+[
+"guia",
+"r := isolar([x + y = S | x - y = D]; [x | y])",
+"r:isolar([x+y=S|x-y=D];[x|y])"
+],
+[
+"guia",
+"t := \"aço 1020\"",
+"t:\"aço 1020\""
+],
+[
+"guia",
+"juntar(a; b) =",
+"juntar(a;b)="
+],
+[
+"guia",
+"comprimento(t) =",
+"comprimento(t)="
+],
+[
+"guia",
+"maiusculas(t) =",
+"maiusculas(t)="
+],
+[
+"guia",
+"minusculas(t) =",
+"minusculas(t)="
+],
+[
+"guia",
+"trocar(t; de; para) =",
+"trocar(t;de;para)="
+],
+[
+"guia",
+"texto(x; casas) =",
+"texto(x;casas)="
+],
+[
+"guia",
+"texto(2,5 [m]; 2) =",
+"texto(2,5 [m];2)="
+],
+[
+"guia",
+"numero(t) =",
+"numero(t)="
+],
+[
+"guia",
+"numero(\"4,7 [kΩ]\") =",
+"numero(\"4,7 [kV]\")="
+],
+[
+"guia",
+"se(t == \"aço 1020\"; 1; 0) =",
+"se(t==\"aço 1020\";1;0)="
+],
+[
+"guia",
+"integral(integral(integral(x*y*z; x; 0; 1); y; 0; 1); z; 0; 1) =",
+"integral(integral(integral(x*y*z;x;0;1);y;0;1);z;0;1)="
+],
+[
+"guia",
+"derivada(derivada(abs(x)^3; x; x); x; 1) =",
+"derivada(derivada(abs(x)^3→;x;x);x;1)="
+],
+[
+"guia",
+"derivada(derivada(x^3; x; x); x; 1) =",
+"derivada(derivada(x^3→;x;x);x;1)="
+],
+[
+"guia",
+"derivada(max(cos(40°)*x^3 - sin(40°)*x; 0); x; 2) =",
+"derivada(max(cos(40°)*x^3→-sin(40°)*x;0);x;2)="
+],
+[
+"guia",
+"derivada(cos(40°)*x^3 - sin(40°)*x; x; 2) =",
+"derivada(cos(40°)*x^3→-sin(40°)*x;x;2)="
+],
+[
+"guia",
+"derivada(derivada(exp(exp(x)); x; x); x; 50) =",
+"derivada(derivada(exp(exp(x));x;x);x;50)="
+],
+[
+"guia",
+"derivada(integral(mod(t; 1); t; 0; x); x; 2,3) =",
+"derivada(integral(mod(t;1);t;0;x);x;2,3)="
+],
+[
+"guia",
+"mod(2,3; 1) =",
+"mod(2,3;1)="
+],
+[
+"guia",
+"0^0 =",
+"0^0→="
+],
+[
+"guia",
+"derivada(integral(0^((t - 1)^2); t; 0; x); x; 1) =",
+"derivada(integral(0^((t-1)^2→)→;t;0;x);x;1)="
+],
+[
+"guia",
+"V(x) := 15 - integral(3; s; 0; x)",
+"V(x):15-integral(3;s;0;x)"
+],
+[
+"guia",
+"M(x) := integral(V(s); s; 0; x)",
+"M(x):integral(V(s);s;0;x)"
+],
+[
+"guia",
+"derivada(M(x); x; 2) =",
+"derivada(M(x);x;2)="
+],
+[
+"guia",
+"V(2) =",
+"V(2)="
+],
+[
+"guia",
+"integral(1000*abs(sen(x)) + 0,0001*abs(sen(2*x)); x; 0; 2*π) ->",
+"integral(1000*abs(sen(x))+0,0001*abs(sen(2*x));x;0;2*pi)->"
+],
+[
+"guia",
+"integral(sign(sen(x)); x; 0; 2*π) =",
+"integral(sign(sen(x));x;0;2*pi)="
+],
+[
+"guia",
+"derivada(acos(x)^2; x; 1) =",
+"derivada(acos(x)^2→;x;1)="
+],
+[
+"guia",
+"1 - 10^(-12) =",
+"1-10^(-12)→="
+],
+[
+"guia",
+"integral(integral(sqrt(x)*y; x; 0; 1); y; 0; 1) =",
+"integral(integral(sqrt(x)*y;x;0;1);y;0;1)="
+],
+[
+"guia",
+"integral(abs(sin(5*x)); x; 0; 10) =",
+"integral(abs(sin(5*x));x;0;10)="
+],
+[
+"guia",
+"integral(abs(sin(x))*exp(-x); x; 0; 10) ->",
+"integral(abs(sin(x))*exp(-x);x;0;10)->"
+],
+[
+"guia",
+"integral(sin(x)/x; x; 0; ∞) =",
+"integral(sin(x)/x→;x;0;oo)="
+],
+[
+"guia",
+"integral(x^(-0,9); x; 0; 1) =",
+"integral(x^(-0,9)→;x;0;1)="
+],
+[
+"guia",
+"F(x) := x^0,1/0,1",
+"F(x):(x^0,1→)/0,1→"
+],
+[
+"guia",
+"F(1)-F(0) =",
+"F(1)-F(0)="
+],
+[
+"guia",
+"integral(1/sqrt(10^10-x); x; 0; 10^10) =",
+"integral(1/sqrt(10^10→-x)→;x;0;10^10→)="
+],
+[
+"guia",
+"integral(floor(x); x; 0; 5) == 10 =",
+"integral(floor(x);x;0;5)==10="
+],
+[
+"guia",
+"round(x; 10) == round(y; 10) =",
+"round(x;10)==round(y;10)="
+],
+[
+"guia",
+"i := (1 + 12%)^(1/12) - 1",
+"i:(1+12%)^(1/12→)→-1"
+],
+[
+"guia",
+"sum(k; 1; 12; PMT/(1 + i)^k) - 1000 =",
+"sum(k;1;12;PMT/((1+i)^k→)→)-1000="
+],
+[
+"guia",
+"1000*(1 + i)^12 - PMT*((1 + i)^12 - 1)/i =",
+"1000*(1+i)^12→-PMT*((1+i)^12→-1)/i→="
+],
+[
+"guia",
+"x := 0",
+"x:0"
+],
+[
+"guia",
+"sum(k; 0; 3; x^k) =",
+"sum(k;0;3;x^k→)="
+],
+[
+"guia",
+"1 + sum(k; 1; 3; x^k) =",
+"1+sum(k;1;3;x^k→)="
+],
+[
+"guia",
+"3^(10^8) =",
+"3^(10^8→)→="
+],
+[
+"guia",
+"10^8*log(3) =",
+"10^8→*log(3)="
+],
+[
+"guia",
+"Tm := (T1 + T2)/2",
+"Tm:(T1+T2)/2→"
+],
+[
+"guia",
+"Tm = [°C]",
+"Tm=[°C]"
+],
+[
+"guia",
+"Tm - 0 [°C] = [Δ°C]",
+"Tm-0 [°C]=[Delta°C]"
+],
+[
+"guia",
+"2*π*n =",
+"2*pi*n="
+],
+[
+"guia",
+"n := 1750 [rpm]",
+"n:1750 [rpm]"
+],
+[
+"guia",
+"ω := (1750*2*π/60) [rad/s]",
+"omega:(1750*2*pi/60→) [rad/s]"
+],
+[
+"guia",
+"f := (1750/60) [Hz]",
+"f:(1750/60→) [Hz]"
+],
+[
+"guia",
+"root(x; 3) =",
+"root(x;3)="
+],
+[
+"guia",
+"derivada(root(x; 3); x) ->",
+"derivada(root(x;3);x)->"
+],
+[
+"guia",
+"x^(1/3) =",
+"x^(1/3→)→="
+],
+[
+"guia",
+"derivada(root(x; 3); x; 8) ->",
+"derivada(root(x;3);x;8)->"
+],
+[
+"guia",
+"250 [g] =",
+"250 [g]="
+],
+[
+"guia",
+"250 [kg] =",
+"250 [kg]="
+],
+[
+"guia",
+"3+2 =",
+"3+2="
+],
+[
+"guia",
+"(3+2) =",
+"(3+2)="
+],
+[
+"guia",
+"a+3=",
+"a+3="
+],
+[
+"guia",
+"a+10=",
+"a+10="
+],
+[
+"guia",
+"sen(45° + (30/60)°) =",
+"sen(45°+(30/60→)°)="
+],
+[
+"guia",
+"A := [2;-1;0;0;-1|-1;2;-1;0;0|0;-1;2;-1;0|0;0;-1;2;-1|-1;0;0;-1;2]",
+"A:[2;-1;0;0;-1|-1;2;-1;0;0|0;-1;2;-1;0|0;0;-1;2;-1|-1;0;0;-1;2]"
+],
+[
+"guia",
+"autovalores(A) =",
+"autovalores(A)="
+],
+[
+"guia",
+"autovalores(A) ->",
+"autovalores(A)->"
+],
+[
+"guia",
+"cos(2)*x =",
+"cos(2)*x="
+],
+[
+"guia",
+"exp(x) =",
+"exp(x)="
+],
+[
+"guia",
+"sin(x) =",
+"sin(x)="
+],
+[
+"guia",
+"cos(x) =",
+"cos(x)="
+],
+[
+"guia",
+"tan(x) =",
+"tan(x)="
+],
+[
+"guia",
+"cot(x) =",
+"cot(x)="
+],
+[
+"guia",
+"sec(x) =",
+"sec(x)="
+],
+[
+"guia",
+"csc(x) =",
+"csc(x)="
+],
+[
+"guia",
+"asin(x) =",
+"asin(x)="
+],
+[
+"guia",
+"acos(x) =",
+"acos(x)="
+],
+[
+"guia",
+"atan(x) =",
+"atan(x)="
+],
+[
+"guia",
+"acot(x) =",
+"acot(x)="
+],
+[
+"guia",
+"asec(x) =",
+"asec(x)="
+],
+[
+"guia",
+"acsc(x) =",
+"acsc(x)="
+],
+[
+"guia",
+"sinh(x) =",
+"sinh(x)="
+],
+[
+"guia",
+"cosh(x) =",
+"cosh(x)="
+],
+[
+"guia",
+"tanh(x) =",
+"tanh(x)="
+],
+[
+"guia",
+"coth(x) =",
+"coth(x)="
+],
+[
+"guia",
+"sech(x) =",
+"sech(x)="
+],
+[
+"guia",
+"csch(x) =",
+"csch(x)="
+],
+[
+"guia",
+"asinh(x) =",
+"asinh(x)="
+],
+[
+"guia",
+"acosh(x) =",
+"acosh(x)="
+],
+[
+"guia",
+"atanh(x) =",
+"atanh(x)="
+],
+[
+"guia",
+"acoth(x) =",
+"acoth(x)="
+],
+[
+"guia",
+"asech(x) =",
+"asech(x)="
+],
+[
+"guia",
+"acsch(x) =",
+"acsch(x)="
+],
+[
+"guia",
+"abs(x) =",
+"abs(x)="
+],
+[
+"guia",
+"sign(x) =",
+"sign(x)="
+],
+[
+"guia",
+"round(x; casas) =",
+"round(x;casas)="
+],
+[
+"guia",
+"floor(x) =",
+"floor(x)="
+],
+[
+"guia",
+"ceil(x) =",
+"ceil(x)="
+],
+[
+"guia",
+"trunc(x) =",
+"trunc(x)="
+],
+[
+"guia",
+"sum(i; início; fim; corpo) =",
+"sum(i;início;fim;corpo)="
+],
+[
+"guia",
+"prod(k; início; fim; corpo) =",
+"prod(k;início;fim;corpo)="
+],
+[
+"guia",
+"div(7; 2) =",
+"div(7;2)="
+],
+[
+"guia",
+"mround(7,5; 5) =",
+"mround(7,5;5)="
+],
+[
+"guia",
+"rad(180) =",
+"rad(180)="
+],
+[
+"guia",
+"Γ(5) =",
+"Γ(5)="
+],
+[
+"guia",
+"erf(1) =",
+"erf(1)="
+],
+[
+"guia",
+"erfc(1) =",
+"erfc(1)="
+],
+[
+"guia",
+"J0(1) =",
+"J0(1)="
+],
+[
+"guia",
+"J1(1) =",
+"J1(1)="
+],
+[
+"guia",
+"Jn(2; 1) =",
+"Jn(2;1)="
+],
+[
+"guia",
+"Y0(1) =",
+"Y0(1)="
+],
+[
+"guia",
+"Y1(1) =",
+"Y1(1)="
+],
+[
+"guia",
+"Yn(2; 1) =",
+"Yn(2;1)="
+],
+[
+"guia",
+"derivada(x^3; x; 2) =",
+"derivada(x^3→;x;2)="
+],
+[
+"guia",
+"integral(sin(x); x; 0; π) =",
+"integral(sin(x);x;0;pi)="
+],
+[
+"guia",
+"Re(3 + 4i) =",
+"Re(3+4*i)="
+],
+[
+"guia",
+"Im(3 + 4i) =",
+"Im(3+4*i)="
+],
+[
+"guia",
+"arg(i) =",
+"arg(i)="
+],
+[
+"guia",
+"conj(3 + 4i) =",
+"conj(3+4*i)="
+],
+[
+"guia",
+"polar(5; 30°) =",
+"polar(5;30°)="
+],
+[
+"guia",
+"ret(5∠30°) =",
+"ret(5∠30°)="
+],
+[
+"guia",
+"det([1; 2 | 3; 4]) =",
+"det([1;2|3;4])="
+],
+[
+"guia",
+"traço([1; 2 | 3; 4]) =",
+"traço([1;2|3;4])="
+],
+[
+"guia",
+"posto([1; 2 | 2; 4]) =",
+"posto([1;2|2;4])="
+],
+[
+"guia",
+"norma([3; 4]) =",
+"norma([3;4])="
+],
+[
+"guia",
+"linhas([1; 2; 3 | 4; 5; 6]) =",
+"linhas([1;2;3|4;5;6])="
+],
+[
+"guia",
+"colunas([1; 2; 3 | 4; 5; 6]) =",
+"colunas([1;2;3|4;5;6])="
+],
+[
+"guia",
+"identidade(3) =",
+"identidade(3)="
+],
+[
+"guia",
+"matriz(2; 3; f) =",
+"matriz(2;3;f)="
+],
+[
+"guia",
+"aumentar(A; b) =",
+"aumentar(A;b)="
+],
+[
+"guia",
+"empilhar(A; B) =",
+"empilhar(A;B)="
+],
+[
+"guia",
+"submatriz(M; i1; i2; j1; j2) =",
+"submatriz(M;i1;i2;j1;j2)="
+],
+[
+"guia",
+"autovalores([2; 0 | 0; 3]) =",
+"autovalores([2;0|0;3])="
+],
+[
+"guia",
+"transposta([1; 2]) =",
+"transposta([1;2])="
+],
+[
+"guia",
+"inversa([2; 0 | 0; 4]) =",
+"inversa([2;0|0;4])="
+],
+[
+"guia",
+"raizes(x^2 - 5 * x + 6; x) =",
+"raizes(x^2→-5*x+6;x)="
+],
+[
+"guia",
+"mediana([3 | 1 | 2]) =",
+"mediana([3|1|2])="
+],
+[
+"guia",
+"moda([1 | 2 | 2 | 3]) =",
+"moda([1|2|2|3])="
+],
+[
+"guia",
+"soma([1 | 2 | 3]) =",
+"soma([1|2|3])="
+],
+[
+"guia",
+"desviop([1 | 2 | 3 | 4]) =",
+"desviop([1|2|3|4])="
+],
+[
+"guia",
+"variancia([1 | 2 | 3 | 4]) =",
+"variancia([1|2|3|4])="
+],
+[
+"guia",
+"variancap([1 | 2 | 3 | 4]) =",
+"variancap([1|2|3|4])="
+],
+[
+"guia",
+"quartil([1 | 2 | 3 | 4]; 1) =",
+"quartil([1|2|3|4];1)="
+],
+[
+"guia",
+"percentil([1 | 2 | 3 | 4 | 5]; 0,9) =",
+"percentil([1|2|3|4|5];0,9)="
+],
+[
+"guia",
+"correlacao([1 | 2 | 3]; [3 | 2 | 1]) =",
+"correlacao([1|2|3];[3|2|1])="
+],
+[
+"guia",
+"regressao([0 | 1 | 2]; [1 | 3 | 5]) =",
+"regressao([0|1|2];[1|3|5])="
+],
+[
+"guia",
+"ajusteparabola([0 | 1 | 2 | 3]; [1 | 2 | 5 | 10]) =",
+"ajusteparabola([0|1|2|3];[1|2|5|10])="
+],
+[
+"guia",
+"ajusteexp([0 | 1 | 2]; [2 | 4 | 8]) =",
+"ajusteexp([0|1|2];[2|4|8])="
+],
+[
+"guia",
+"simplificar(sin(x)^2 + cos(x)^2) ->",
+"simplificar(sin(x)^2→+cos(x)^2→)->"
+],
+[
+"guia",
+"fatorar(x^2 - 1) ->",
+"fatorar(x^2→-1)->"
+],
+[
+"guia",
+"lim(sin(x) / x; x; 0) =",
+"lim(sin(x)/x→;x;0)="
+],
+[
+"guia",
+"juntar(\"aço \"; \"1020\") =",
+"juntar(\"aço \";\"1020\")="
+],
+[
+"guia",
+"comprimento(\"viga\") =",
+"comprimento(\"viga\")="
+],
+[
+"guia",
+"maiusculas(\"viga v1\") =",
+"maiusculas(\"viga v1\")="
+],
+[
+"guia",
+"minusculas(\"VIGA\") =",
+"minusculas(\"VIGA\")="
+],
+[
+"guia",
+"trocar(\"V1\"; \"1\"; \"2\") =",
+"trocar(\"V1\";\"1\";\"2\")="
+],
+[
+"construção",
+"6 [m] =",
+"6[m]="
+],
+[
+"construção",
+"6% =",
+"6%="
+],
+[
+"construção",
+"6° =",
+"6°="
+],
+[
+"construção",
+"6! =",
+"6!="
+],
+[
+"construção",
+"6^2 =",
+"6^2→="
+],
+[
+"construção",
+"6^(-1) =",
+"6^-1→="
+],
+[
+"construção",
+"6 * x =",
+"6*x="
+],
+[
+"construção",
+"6 * 3 / 2 =",
+"6*3/2→="
+],
+[
+"construção",
+"6 + 2 =",
+"6+2="
+],
+[
+"construção",
+"6 - 3 / 2 =",
+"6-3/2→="
+],
+[
+"construção",
+"x [m] =",
+"x [m]="
+],
+[
+"construção",
+"x% =",
+"x%="
+],
+[
+"construção",
+"x° =",
+"x°="
+],
+[
+"construção",
+"x! =",
+"x!="
+],
+[
+"construção",
+"x^(-1) =",
+"x^-1→="
+],
+[
+"construção",
+"x * x =",
+"x*x="
+],
+[
+"construção",
+"x * 3 / 2 =",
+"x*3/2→="
+],
+[
+"construção",
+"x + 2 =",
+"x+2="
+],
+[
+"construção",
+"x - 3 / 2 =",
+"x-3/2→="
+],
+[
+"construção",
+"(6 / 2) [m] =",
+"6/2→[m]="
+],
+[
+"construção",
+"(6 / 2)% =",
+"6/2→%="
+],
+[
+"construção",
+"(6 / 2)° =",
+"6/2→°="
+],
+[
+"construção",
+"(6 / 2)! =",
+"6/2→!="
+],
+[
+"construção",
+"(6 / 2)^2 =",
+"6/2→^2→="
+],
+[
+"construção",
+"(6 / 2)^(-1) =",
+"6/2→^-1→="
+],
+[
+"construção",
+"6 / 2 * x =",
+"6/2→*x="
+],
+[
+"construção",
+"6 / 2 * 3 / 2 =",
+"6/2→*3/2→="
+],
+[
+"construção",
+"6 / 2 + 2 =",
+"6/2→+2="
+],
+[
+"construção",
+"6 / 2 - 3 / 2 =",
+"6/2→-3/2→="
+],
+[
+"construção",
+"(3 / 2) [m] =",
+"3/2→[m]="
+],
+[
+"construção",
+"(3 / 2)% =",
+"3/2→%="
+],
+[
+"construção",
+"(3 / 2)° =",
+"3/2→°="
+],
+[
+"construção",
+"(3 / 2)! =",
+"3/2→!="
+],
+[
+"construção",
+"(3 / 2)^2 =",
+"3/2→^2→="
+],
+[
+"construção",
+"(3 / 2)^(-1) =",
+"3/2→^-1→="
+],
+[
+"construção",
+"3 / 2 * x =",
+"3/2→*x="
+],
+[
+"construção",
+"3 / 2 * 3 / 2 =",
+"3/2→*3/2→="
+],
+[
+"construção",
+"3 / 2 + 2 =",
+"3/2→+2="
+],
+[
+"construção",
+"3 / 2 - 3 / 2 =",
+"3/2→-3/2→="
+],
+[
+"construção",
+"((12 / 2) / 3) [m] =",
+"(12/2→)/3→[m]="
+],
+[
+"construção",
+"((12 / 2) / 3)% =",
+"(12/2→)/3→%="
+],
+[
+"construção",
+"((12 / 2) / 3)° =",
+"(12/2→)/3→°="
+],
+[
+"construção",
+"((12 / 2) / 3)! =",
+"(12/2→)/3→!="
+],
+[
+"construção",
+"((12 / 2) / 3)^2 =",
+"(12/2→)/3→^2→="
+],
+[
+"construção",
+"((12 / 2) / 3)^(-1) =",
+"(12/2→)/3→^-1→="
+],
+[
+"construção",
+"(12 / 2) / 3 * x =",
+"(12/2→)/3→*x="
+],
+[
+"construção",
+"(12 / 2) / 3 * 3 / 2 =",
+"(12/2→)/3→*3/2→="
+],
+[
+"construção",
+"(12 / 2) / 3 + 2 =",
+"(12/2→)/3→+2="
+],
+[
+"construção",
+"(12 / 2) / 3 - 3 / 2 =",
+"(12/2→)/3→-3/2→="
+],
+[
+"construção",
+"(6 / (4 / 2)) [m] =",
+"6/4/2→→[m]="
+],
+[
+"construção",
+"(6 / (4 / 2))% =",
+"6/4/2→→%="
+],
+[
+"construção",
+"(6 / (4 / 2))° =",
+"6/4/2→→°="
+],
+[
+"construção",
+"(6 / (4 / 2))! =",
+"6/4/2→→!="
+],
+[
+"construção",
+"(6 / (4 / 2))^2 =",
+"6/4/2→→^2→="
+],
+[
+"construção",
+"(6 / (4 / 2))^(-1) =",
+"6/4/2→→^-1→="
+],
+[
+"construção",
+"6 / (4 / 2) * x =",
+"6/4/2→→*x="
+],
+[
+"construção",
+"6 / (4 / 2) * 3 / 2 =",
+"6/4/2→→*3/2→="
+],
+[
+"construção",
+"6 / (4 / 2) + 2 =",
+"6/4/2→→+2="
+],
+[
+"construção",
+"6 / (4 / 2) - 3 / 2 =",
+"6/4/2→→-3/2→="
+],
+[
+"construção",
+"((x + 2) / (3 - 1)) [m] =",
+"(x+2)/3-1→[m]="
+],
+[
+"construção",
+"((x + 2) / (3 - 1))% =",
+"(x+2)/3-1→%="
+],
+[
+"construção",
+"((x + 2) / (3 - 1))° =",
+"(x+2)/3-1→°="
+],
+[
+"construção",
+"((x + 2) / (3 - 1))! =",
+"(x+2)/3-1→!="
+],
+[
+"construção",
+"((x + 2) / (3 - 1))^2 =",
+"(x+2)/3-1→^2→="
+],
+[
+"construção",
+"((x + 2) / (3 - 1))^(-1) =",
+"(x+2)/3-1→^-1→="
+],
+[
+"construção",
+"(x + 2) / (3 - 1) * x =",
+"(x+2)/3-1→*x="
+],
+[
+"construção",
+"(x + 2) / (3 - 1) * 3 / 2 =",
+"(x+2)/3-1→*3/2→="
+],
+[
+"construção",
+"(x + 2) / (3 - 1) + 2 =",
+"(x+2)/3-1→+2="
+],
+[
+"construção",
+"(x + 2) / (3 - 1) - 3 / 2 =",
+"(x+2)/3-1→-3/2→="
+],
+[
+"construção",
+"((-6) / 2) [m] =",
+"(-6)/2→[m]="
+],
+[
+"construção",
+"((-6) / 2)% =",
+"(-6)/2→%="
+],
+[
+"construção",
+"((-6) / 2)° =",
+"(-6)/2→°="
+],
+[
+"construção",
+"((-6) / 2)! =",
+"(-6)/2→!="
+],
+[
+"construção",
+"((-6) / 2)^2 =",
+"(-6)/2→^2→="
+],
+[
+"construção",
+"((-6) / 2)^(-1) =",
+"(-6)/2→^-1→="
+],
+[
+"construção",
+"(-6) / 2 * x =",
+"(-6)/2→*x="
+],
+[
+"construção",
+"(-6) / 2 * 3 / 2 =",
+"(-6)/2→*3/2→="
+],
+[
+"construção",
+"(-6) / 2 + 2 =",
+"(-6)/2→+2="
+],
+[
+"construção",
+"(-6) / 2 - 3 / 2 =",
+"(-6)/2→-3/2→="
+],
+[
+"construção",
+"sqrt(16) [m] =",
+"sqrt(16)[m]="
+],
+[
+"construção",
+"sqrt(16)% =",
+"sqrt(16)%="
+],
+[
+"construção",
+"sqrt(16)° =",
+"sqrt(16)°="
+],
+[
+"construção",
+"sqrt(16)! =",
+"sqrt(16)!="
+],
+[
+"construção",
+"sqrt(16)^2 =",
+"sqrt(16)^2→="
+],
+[
+"construção",
+"sqrt(16)^(-1) =",
+"sqrt(16)^-1→="
+],
+[
+"construção",
+"sqrt(16) * x =",
+"sqrt(16)*x="
+],
+[
+"construção",
+"sqrt(16) * 3 / 2 =",
+"sqrt(16)*3/2→="
+],
+[
+"construção",
+"sqrt(16) + 2 =",
+"sqrt(16)+2="
+],
+[
+"construção",
+"sqrt(16) - 3 / 2 =",
+"sqrt(16)-3/2→="
+],
+[
+"construção",
+"sqrt(8 / 2) [m] =",
+"sqrt(8/2→)[m]="
+],
+[
+"construção",
+"sqrt(8 / 2)% =",
+"sqrt(8/2→)%="
+],
+[
+"construção",
+"sqrt(8 / 2)° =",
+"sqrt(8/2→)°="
+],
+[
+"construção",
+"sqrt(8 / 2)! =",
+"sqrt(8/2→)!="
+],
+[
+"construção",
+"sqrt(8 / 2)^2 =",
+"sqrt(8/2→)^2→="
+],
+[
+"construção",
+"sqrt(8 / 2)^(-1) =",
+"sqrt(8/2→)^-1→="
+],
+[
+"construção",
+"sqrt(8 / 2) * x =",
+"sqrt(8/2→)*x="
+],
+[
+"construção",
+"sqrt(8 / 2) * 3 / 2 =",
+"sqrt(8/2→)*3/2→="
+],
+[
+"construção",
+"sqrt(8 / 2) + 2 =",
+"sqrt(8/2→)+2="
+],
+[
+"construção",
+"sqrt(8 / 2) - 3 / 2 =",
+"sqrt(8/2→)-3/2→="
+],
+[
+"construção",
+"(2^2) [m] =",
+"2^2→[m]="
+],
+[
+"construção",
+"(2^2)% =",
+"2^2→%="
+],
+[
+"construção",
+"(2^2)° =",
+"2^2→°="
+],
+[
+"construção",
+"(2^2)! =",
+"2^2→!="
+],
+[
+"construção",
+"2^2 * x =",
+"2^2→*x="
+],
+[
+"construção",
+"2^2 * 3 / 2 =",
+"2^2→*3/2→="
+],
+[
+"construção",
+"2^2 + 2 =",
+"2^2→+2="
+],
+[
+"construção",
+"2^2 - 3 / 2 =",
+"2^2→-3/2→="
+],
+[
+"construção",
+"(4^(2 / 4)) [m] =",
+"4^2/4→→[m]="
+],
+[
+"construção",
+"(4^(2 / 4))% =",
+"4^2/4→→%="
+],
+[
+"construção",
+"(4^(2 / 4))° =",
+"4^2/4→→°="
+],
+[
+"construção",
+"(4^(2 / 4))! =",
+"4^2/4→→!="
+],
+[
+"construção",
+"4^(2 / 4) * x =",
+"4^2/4→→*x="
+],
+[
+"construção",
+"4^(2 / 4) * 3 / 2 =",
+"4^2/4→→*3/2→="
+],
+[
+"construção",
+"4^(2 / 4) + 2 =",
+"4^2/4→→+2="
+],
+[
+"construção",
+"4^(2 / 4) - 3 / 2 =",
+"4^2/4→→-3/2→="
+],
+[
+"construção",
+"(2^(-1)) [m] =",
+"2^-1→[m]="
+],
+[
+"construção",
+"(2^(-1))% =",
+"2^-1→%="
+],
+[
+"construção",
+"(2^(-1))° =",
+"2^-1→°="
+],
+[
+"construção",
+"(2^(-1))! =",
+"2^-1→!="
+],
+[
+"construção",
+"2^(-1) * x =",
+"2^-1→*x="
+],
+[
+"construção",
+"2^(-1) * 3 / 2 =",
+"2^-1→*3/2→="
+],
+[
+"construção",
+"2^(-1) + 2 =",
+"2^-1→+2="
+],
+[
+"construção",
+"2^(-1) - 3 / 2 =",
+"2^-1→-3/2→="
+],
+[
+"construção",
+"((4 / 2)^2) [m] =",
+"(4/2→)^2→[m]="
+],
+[
+"construção",
+"((4 / 2)^2)% =",
+"(4/2→)^2→%="
+],
+[
+"construção",
+"((4 / 2)^2)° =",
+"(4/2→)^2→°="
+],
+[
+"construção",
+"((4 / 2)^2)! =",
+"(4/2→)^2→!="
+],
+[
+"construção",
+"(4 / 2)^2 * x =",
+"(4/2→)^2→*x="
+],
+[
+"construção",
+"(4 / 2)^2 * 3 / 2 =",
+"(4/2→)^2→*3/2→="
+],
+[
+"construção",
+"(4 / 2)^2 + 2 =",
+"(4/2→)^2→+2="
+],
+[
+"construção",
+"(4 / 2)^2 - 3 / 2 =",
+"(4/2→)^2→-3/2→="
+],
+[
+"construção",
+"-3 [m] =",
+"-3[m]="
+],
+[
+"construção",
+"-3% =",
+"-3%="
+],
+[
+"construção",
+"-3° =",
+"-3°="
+],
+[
+"construção",
+"-3! =",
+"-3!="
+],
+[
+"construção",
+"-3^2 =",
+"-3^2→="
+],
+[
+"construção",
+"-3^(-1) =",
+"-3^-1→="
+],
+[
+"construção",
+"-3 * x =",
+"-3*x="
+],
+[
+"construção",
+"-3 * 3 / 2 =",
+"-3*3/2→="
+],
+[
+"construção",
+"-3 + 2 =",
+"-3+2="
+],
+[
+"construção",
+"-3 - 3 / 2 =",
+"-3-3/2→="
+],
+[
+"construção",
+"-(6 / 2) [m] =",
+"-6/2→[m]="
+],
+[
+"construção",
+"-(6 / 2)% =",
+"-6/2→%="
+],
+[
+"construção",
+"-(6 / 2)° =",
+"-6/2→°="
+],
+[
+"construção",
+"-(6 / 2)! =",
+"-6/2→!="
+],
+[
+"construção",
+"-(6 / 2)^2 =",
+"-6/2→^2→="
+],
+[
+"construção",
+"-(6 / 2)^(-1) =",
+"-6/2→^-1→="
+],
+[
+"construção",
+"-6 / 2 * x =",
+"-6/2→*x="
+],
+[
+"construção",
+"-6 / 2 * 3 / 2 =",
+"-6/2→*3/2→="
+],
+[
+"construção",
+"-6 / 2 + 2 =",
+"-6/2→+2="
+],
+[
+"construção",
+"-6 / 2 - 3 / 2 =",
+"-6/2→-3/2→="
+],
+[
+"construção",
+"(1 + 2) [m] =",
+"(1+2)[m]="
+],
+[
+"construção",
+"(1 + 2)% =",
+"(1+2)%="
+],
+[
+"construção",
+"(1 + 2)° =",
+"(1+2)°="
+],
+[
+"construção",
+"(1 + 2)! =",
+"(1+2)!="
+],
+[
+"construção",
+"(1 + 2)^2 =",
+"(1+2)^2→="
+],
+[
+"construção",
+"(1 + 2)^(-1) =",
+"(1+2)^-1→="
+],
+[
+"construção",
+"(1 + 2) * x =",
+"(1+2)*x="
+],
+[
+"construção",
+"(1 + 2) * 3 / 2 =",
+"(1+2)*3/2→="
+],
+[
+"construção",
+"(1 + 2) + 2 =",
+"(1+2)+2="
+],
+[
+"construção",
+"(1 + 2) - 3 / 2 =",
+"(1+2)-3/2→="
+],
+[
+"construção",
+"(6 / 2) * x =",
+"(6/2→)*x="
+],
+[
+"construção",
+"(6 / 2) * 3 / 2 =",
+"(6/2→)*3/2→="
+],
+[
+"construção",
+"(6 / 2) + 2 =",
+"(6/2→)+2="
+],
+[
+"construção",
+"(6 / 2) - 3 / 2 =",
+"(6/2→)-3/2→="
+],
+[
+"construção",
+"(-3) [m] =",
+"(-3)[m]="
+],
+[
+"construção",
+"(-3)% =",
+"(-3)%="
+],
+[
+"construção",
+"(-3)° =",
+"(-3)°="
+],
+[
+"construção",
+"(-3)! =",
+"(-3)!="
+],
+[
+"construção",
+"(-3)^2 =",
+"(-3)^2→="
+],
+[
+"construção",
+"(-3)^(-1) =",
+"(-3)^-1→="
+],
+[
+"construção",
+"(-3) * x =",
+"(-3)*x="
+],
+[
+"construção",
+"(-3) * 3 / 2 =",
+"(-3)*3/2→="
+],
+[
+"construção",
+"(-3) + 2 =",
+"(-3)+2="
+],
+[
+"construção",
+"(-3) - 3 / 2 =",
+"(-3)-3/2→="
+],
+[
+"construção",
+"exp(0) [m] =",
+"exp(0)[m]="
+],
+[
+"construção",
+"exp(0)% =",
+"exp(0)%="
+],
+[
+"construção",
+"exp(0)° =",
+"exp(0)°="
+],
+[
+"construção",
+"exp(0)! =",
+"exp(0)!="
+],
+[
+"construção",
+"exp(0)^2 =",
+"exp(0)^2→="
+],
+[
+"construção",
+"exp(0)^(-1) =",
+"exp(0)^-1→="
+],
+[
+"construção",
+"exp(0) * x =",
+"exp(0)*x="
+],
+[
+"construção",
+"exp(0) * 3 / 2 =",
+"exp(0)*3/2→="
+],
+[
+"construção",
+"exp(0) + 2 =",
+"exp(0)+2="
+],
+[
+"construção",
+"exp(0) - 3 / 2 =",
+"exp(0)-3/2→="
+],
+[
+"construção",
+"max(2; 3) [m] =",
+"max(2;3)[m]="
+],
+[
+"construção",
+"max(2; 3)% =",
+"max(2;3)%="
+],
+[
+"construção",
+"max(2; 3)° =",
+"max(2;3)°="
+],
+[
+"construção",
+"max(2; 3)! =",
+"max(2;3)!="
+],
+[
+"construção",
+"max(2; 3)^2 =",
+"max(2;3)^2→="
+],
+[
+"construção",
+"max(2; 3)^(-1) =",
+"max(2;3)^-1→="
+],
+[
+"construção",
+"max(2; 3) * x =",
+"max(2;3)*x="
+],
+[
+"construção",
+"max(2; 3) * 3 / 2 =",
+"max(2;3)*3/2→="
+],
+[
+"construção",
+"max(2; 3) + 2 =",
+"max(2;3)+2="
+],
+[
+"construção",
+"max(2; 3) - 3 / 2 =",
+"max(2;3)-3/2→="
+],
+[
+"construção",
+"f(1) [m] =",
+"f(1)[m]="
+],
+[
+"construção",
+"f(1)% =",
+"f(1)%="
+],
+[
+"construção",
+"f(1)° =",
+"f(1)°="
+],
+[
+"construção",
+"f(1)! =",
+"f(1)!="
+],
+[
+"construção",
+"f(1)^2 =",
+"f(1)^2→="
+],
+[
+"construção",
+"f(1)^(-1) =",
+"f(1)^-1→="
+],
+[
+"construção",
+"f(1) * x =",
+"f(1)*x="
+],
+[
+"construção",
+"f(1) * 3 / 2 =",
+"f(1)*3/2→="
+],
+[
+"construção",
+"f(1) + 2 =",
+"f(1)+2="
+],
+[
+"construção",
+"f(1) - 3 / 2 =",
+"f(1)-3/2→="
+],
+[
+"construção",
+"3! [m] =",
+"3![m]="
+],
+[
+"construção",
+"3!% =",
+"3!%="
+],
+[
+"construção",
+"3!° =",
+"3!°="
+],
+[
+"construção",
+"3!! =",
+"3!!="
+],
+[
+"construção",
+"3!^2 =",
+"3!^2→="
+],
+[
+"construção",
+"3!^(-1) =",
+"3!^-1→="
+],
+[
+"construção",
+"3! * x =",
+"3!*x="
+],
+[
+"construção",
+"3! * 3 / 2 =",
+"3!*3/2→="
+],
+[
+"construção",
+"3! + 2 =",
+"3!+2="
+],
+[
+"construção",
+"3! - 3 / 2 =",
+"3!-3/2→="
+],
+[
+"construção",
+"6 [m] [m] =",
+"6[m][m]="
+],
+[
+"construção",
+"6 [m]% =",
+"6[m]%="
+],
+[
+"construção",
+"6 [m]° =",
+"6[m]°="
+],
+[
+"construção",
+"6 [m]! =",
+"6[m]!="
+],
+[
+"construção",
+"6 [m] * x =",
+"6[m]*x="
+],
+[
+"construção",
+"6 [m] * 3 / 2 =",
+"6[m]*3/2→="
+],
+[
+"construção",
+"6 [m] + 2 =",
+"6[m]+2="
+],
+[
+"construção",
+"6 [m] - 3 / 2 =",
+"6[m]-3/2→="
+],
+[
+"construção",
+"(6 [m] / 2) [m] =",
+"6[m]/2→[m]="
+],
+[
+"construção",
+"(6 [m] / 2)% =",
+"6[m]/2→%="
+],
+[
+"construção",
+"(6 [m] / 2)° =",
+"6[m]/2→°="
+],
+[
+"construção",
+"(6 [m] / 2)! =",
+"6[m]/2→!="
+],
+[
+"construção",
+"(6 [m] / 2)^2 =",
+"6[m]/2→^2→="
+],
+[
+"construção",
+"(6 [m] / 2)^(-1) =",
+"6[m]/2→^-1→="
+],
+[
+"construção",
+"6 [m] / 2 * x =",
+"6[m]/2→*x="
+],
+[
+"construção",
+"6 [m] / 2 * 3 / 2 =",
+"6[m]/2→*3/2→="
+],
+[
+"construção",
+"6 [m] / 2 + 2 =",
+"6[m]/2→+2="
+],
+[
+"construção",
+"6 [m] / 2 - 3 / 2 =",
+"6[m]/2→-3/2→="
+],
+[
+"construção",
+"50% [m] =",
+"50%[m]="
+],
+[
+"construção",
+"50%% =",
+"50%%="
+],
+[
+"construção",
+"50%° =",
+"50%°="
+],
+[
+"construção",
+"50%! =",
+"50%!="
+],
+[
+"construção",
+"50% * x =",
+"50%*x="
+],
+[
+"construção",
+"50% * 3 / 2 =",
+"50%*3/2→="
+],
+[
+"construção",
+"50% + 2 =",
+"50%+2="
+],
+[
+"construção",
+"50% - 3 / 2 =",
+"50%-3/2→="
+],
+[
+"aluno",
+"aluno: 2x=",
+"2x="
+],
+[
+"aluno",
+"aluno: 2(3)=",
+"2(3)="
+],
+[
+"aluno",
+"aluno: (2)(3)=",
+"(2)(3)="
+],
+[
+"aluno",
+"aluno: 3x+2y=",
+"3x+2y="
+],
+[
+"aluno",
+"aluno: 2pi=",
+"2pi="
+],
+[
+"aluno",
+"aluno: 5!=",
+"5!="
+],
+[
+"aluno",
+"aluno: n!=",
+"n!="
+],
+[
+"aluno",
+"aluno: 3!+5!=",
+"3!+5!="
+],
+[
+"aluno",
+"aluno: x²=",
+"x²="
+],
+[
+"aluno",
+"aluno: 10%=",
+"10%="
+],
+[
+"aluno",
+"aluno: 3.5*2=",
+"3.5*2="
+],
+[
+"aluno",
+"aluno: a<=b=",
+"a<=b="
+],
+[
+"aluno",
+"aluno: 4>=3=",
+"4>=3="
+],
+[
+"aluno",
+"aluno: 5<>4=",
+"5<>4="
+],
+[
+"aluno",
+"aluno: a!=b=",
+"a!=b="
+],
+[
+"aluno",
+"aluno: 5+-3=",
+"5+-3="
+],
+[
+"aluno",
+"aluno: -3+-2=",
+"-3+-2="
+],
+[
+"aluno",
+"aluno: 1..3=",
+"1..3="
+],
+[
+"aluno",
+"aluno: 2-3x=",
+"2-3x="
+],
+[
+"aluno",
+"aluno: -3^2→=",
+"-3^2→="
+],
+[
+"aluno",
+"aluno: 2^3^2→→=",
+"2^3^2→→="
+],
+[
+"aluno",
+"aluno: 1/2x→=",
+"1/2x→="
+],
+[
+"aluno",
+"aluno: 5!/3!→=",
+"5!/3!→="
+],
+[
+"aluno",
+"aluno: x/2→*3=",
+"x/2→*3="
+],
+[
+"aluno",
+"aluno: d/dt→-v=",
+"d/dt→-v="
+],
+[
+"aluno",
+"aluno: ?x^2→=",
+"?x^2→="
+],
+[
+"aluno",
+"aluno: 1/2→[m]=",
+"1/2→[m]="
+],
+[
+"aluno",
+"aluno: x:2,5",
+"x:2,5"
+],
+[
+"aluno",
+"aluno: 2+cos 2x=",
+"2+cos 2x="
+],
+[
+"aluno",
+"aluno: 2+sen 2x=",
+"2+sen 2x="
+],
+[
+"aluno",
+"aluno: 2+sen2x=",
+"2+sen2x="
+],
+[
+"aluno",
+"aluno: ln2x=",
+"ln2x="
+],
+[
+"aluno",
+"aluno: 2+sen30°=",
+"2+sen30°="
+],
+[
+"aluno",
+"aluno: 2+cos2pi=",
+"2+cos2pi="
+],
+[
+"aluno",
+"aluno: raiz4=",
+"raiz4="
+],
+[
+"aluno",
+"aluno: F*cos theta*d=",
+"F*cos theta*d="
+],
+[
+"aluno",
+"aluno: m*g*sen theta*d=",
+"m*g*sen theta*d="
+],
+[
+"aluno",
+"aluno: 2*ln x*L=",
+"2*ln x*L="
+],
+[
+"aluno",
+"aluno: F*cos 30°*d=",
+"F*cos 30°*d="
+],
+[
+"aluno",
+"aluno: 1/2→*a*b*sen theta*h=",
+"1/2→*a*b*sen theta*h="
+],
+[
+"aluno",
+"aluno: sen theta*cos theta=",
+"sen theta*cos theta="
+],
+[
+"aluno",
+"aluno: P*cos theta/2→=",
+"P*cos theta/2→="
+],
+[
+"aluno",
+"aluno: cos 2*x=",
+"cos 2*x="
+],
+[
+"aluno",
+"aluno: 4[s]^3→=",
+"4[s]^3→="
+],
+[
+"aluno",
+"aluno: 5[m]^2→=",
+"5[m]^2→="
+],
+[
+"aluno",
+"aluno: 2**3=",
+"2**3="
+],
+[
+"aluno",
+"aluno: 10:2=",
+"10:2="
+],
+[
+"aluno",
+"aluno: 2^3=",
+"2^3="
+],
+[
+"aluno",
+"aluno: 3->2=",
+"3->2="
+]
+]

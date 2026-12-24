@@ -1,0 +1,19 @@
+<!doctype html>
+<!--
+  MC Livre — © 2026 Heraldo Antunes — Licença MIT (ver LICENSE)
+  SPDX-FileCopyrightText: 2026 Heraldo Antunes
+  SPDX-License-Identifier: MIT
+
+  Página de entrada. A interface inteira nasce do src/main.ts dentro do body; a cor de fundo e a fonte vêm do
+  global.css. A política abaixo não libera nada de fora: só a própria origem e o canal interno da janela.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'" />
+    <title>MC Livre</title>
+    <script type="module" src="./src/main.ts"></script>
+  </head>
+  <body></body>
+</html>

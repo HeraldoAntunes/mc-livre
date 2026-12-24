@@ -1,0 +1,93 @@
+[
+ {
+  "modelo": "reta",
+  "regioes": [
+   {
+    "tipo": "formula",
+    "conteudo": "ajuste_{Vout}:=\\operatorname{regressao}\\left(t;V_{out}\\right)"
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 1\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 2\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 3\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "f_{Vout}\\left(x\\right):={ajuste_{Vout}}_{\\left\\lbrack 1\\right\\rbrack}\\cdot x+{ajuste_{Vout}}_{\\left\\lbrack 2\\right\\rbrack}"
+   },
+   {
+    "tipo": "grafico",
+    "conteudo": "variavel: x\nde: min(t)\nate: max(t)\ncurva: f_Vout(x)\nnome: reta\npontos: t; V_out\nnome: dados\nmarcador: circulo\nunidade_x: s\nunidade_y: mV\nrotulo_x: Tempo\nrotulo_y: Tensão de saída"
+   }
+  ]
+ },
+ {
+  "modelo": "parabola",
+  "regioes": [
+   {
+    "tipo": "formula",
+    "conteudo": "ajuste_{Vout}:=\\operatorname{ajusteparabola}\\left(t;V_{out}\\right)"
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 1\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 2\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 3\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 4\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "f_{Vout}\\left(x\\right):={ajuste_{Vout}}_{\\left\\lbrack 1\\right\\rbrack}\\cdot x^{2}+{ajuste_{Vout}}_{\\left\\lbrack 2\\right\\rbrack}\\cdot x+{ajuste_{Vout}}_{\\left\\lbrack 3\\right\\rbrack}"
+   },
+   {
+    "tipo": "grafico",
+    "conteudo": "variavel: x\nde: min(t)\nate: max(t)\ncurva: f_Vout(x)\nnome: parábola\npontos: t; V_out\nnome: dados\nmarcador: circulo\nunidade_x: s\nunidade_y: mV\nrotulo_x: Tempo\nrotulo_y: Tensão de saída"
+   }
+  ]
+ },
+ {
+  "modelo": "exponencial",
+  "regioes": [
+   {
+    "tipo": "formula",
+    "conteudo": "ajuste_{Vout}:=\\operatorname{ajusteexp}\\left(t;V_{out}\\right)"
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 1\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 2\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "{ajuste_{Vout}}_{\\left\\lbrack 3\\right\\rbrack}="
+   },
+   {
+    "tipo": "formula",
+    "conteudo": "f_{Vout}\\left(x\\right):={ajuste_{Vout}}_{\\left\\lbrack 1\\right\\rbrack}\\cdot e^{{ajuste_{Vout}}_{\\left\\lbrack 2\\right\\rbrack}\\cdot x}"
+   },
+   {
+    "tipo": "grafico",
+    "conteudo": "variavel: x\nde: min(t)\nate: max(t)\ncurva: f_Vout(x)\nnome: exponencial\npontos: t; V_out\nnome: dados\nmarcador: circulo\nunidade_x: s\nunidade_y: mV\nrotulo_x: Tempo\nrotulo_y: Tensão de saída"
+   }
+  ]
+ }
+]

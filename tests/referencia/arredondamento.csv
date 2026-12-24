@@ -1,0 +1,24 @@
+# MC Livre: casos de referência do arredondamento
+# Regra: meio para longe do zero.
+# O número digitado é guardado exato (decimal), sem o erro da conversão para binário.
+# Colunas: expressao;esperado;fonte. Vírgula decimal e ";" entre argumentos, como na tela.
+expressao;esperado;fonte
+round(2,5);3;regra aprovada (empate positivo)
+round(-2,5);-3;regra aprovada (empate negativo)
+round(0,5);1;regra aprovada
+round(-0,5);-1;regra aprovada
+round(1,5);2;regra aprovada
+round(3,5);4;regra aprovada (o empate para o par daria 4 também; caso de controle)
+round(4,5);5;regra aprovada (o empate para o par daria 4)
+round(2,4);2;sem empate
+round(-2,6);-3;sem empate
+round(2,675; 2);2,68;número digitado exato (em binário seria 2,67499...)
+round(-2,675; 2);-2,68;regra aprovada
+round(1,005; 2);1,01;número digitado exato (em binário seria 1,00499...)
+round(0,125; 2);0,13;regra aprovada
+round(1250; -2);1300;casas negativas arredondam dezenas e centenas
+round(-1250; -2);-1300;regra aprovada
+round(7; 2);7;inteiro não muda
+# Exibição: o número de casas escolhido na tela segue a mesma regra.
+tela(2,5; casas=0);3;regra aprovada aplicada à exibição
+tela(0,125; casas=2);0,13;regra aprovada aplicada à exibição

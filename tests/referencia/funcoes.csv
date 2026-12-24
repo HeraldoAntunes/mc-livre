@@ -1,0 +1,136 @@
+# MC Livre: casos de referência das funções. Gerado por scripts/gerar_referencia_funcoes.py.
+# Tolerância do A05: |calculado − referência| ≤ max(1e-12·|referência|, 1e-15).
+expressao;esperado;fonte
+2^10;1024.0;valor exato
+2^0,5;1.41421356237309504880168872421;mpmath 1.3.0, 50 dígitos
+(4)^(1/2);2.0;valor exato
+2^(-3);0.125;valor exato
+sqrt(2) * sqrt(2);2.0;valor exato
+root(27; 3);3.0;valor exato
+root(-8; 3);-2.0;valor exato
+5!;120.0;valor exato
+0!;1.0;valor exato
+20!;2432902008176640000.0;valor exato
+1e20 + 1 - 1e20;1.0;valor exato
+0,1 + 0,2;0.3;valor exato
+sin(1);0.84147098480789650665250232163;mpmath 1.3.0, 50 dígitos
+cos(2);-0.416146836547142386997568229501;mpmath 1.3.0, 50 dígitos
+tan(0,5);0.54630248984379051325517946578;mpmath 1.3.0, 50 dígitos
+cot(1);0.642092615934330703006419986594;mpmath 1.3.0, 50 dígitos
+sec(1);1.8508157176809256179117532414;mpmath 1.3.0, 50 dígitos
+csc(1);1.18839510577812121626159945237;mpmath 1.3.0, 50 dígitos
+sin(30°);0.5;valor exato
+sin(90°);1.0;valor exato
+cos(π);-1.0;valor exato
+tan(45°);1.0;valor exato
+cos(60°);0.5;valor exato
+sin(π/4);0.707106781186547524400844362105;mpmath 1.3.0, 50 dígitos
+asin(0,5);0.523598775598298873077107230547;mpmath 1.3.0, 50 dígitos
+acos(0,5);1.04719755119659774615421446109;mpmath 1.3.0, 50 dígitos
+atan(1);0.78539816339744830961566084582;mpmath 1.3.0, 50 dígitos
+acot(2);0.463647609000806116214256231461;mpmath 1.3.0, 50 dígitos
+atan2(1; -1);2.35619449019234492884698253746;mpmath 1.3.0, 50 dígitos
+atan2(-1; -1);-2.35619449019234492884698253746;mpmath 1.3.0, 50 dígitos
+atan2(0; -1);3.14159265358979323846264338328;mpmath 1.3.0, 50 dígitos
+asec(2);1.04719755119659774615421446109;mpmath 1.3.0, 50 dígitos
+acsc(2);0.523598775598298873077107230547;mpmath 1.3.0, 50 dígitos
+sinh(1);1.1752011936438014568823818506;mpmath 1.3.0, 50 dígitos
+cosh(1);1.54308063481524377847790562076;mpmath 1.3.0, 50 dígitos
+tanh(1);0.761594155955764888119458282605;mpmath 1.3.0, 50 dígitos
+coth(2);1.03731472072754809587780976477;mpmath 1.3.0, 50 dígitos
+sech(1);0.648054273663885399574977353226;mpmath 1.3.0, 50 dígitos
+csch(1);0.850918128239321545133842763287;mpmath 1.3.0, 50 dígitos
+asinh(2);1.44363547517881034249327674027;mpmath 1.3.0, 50 dígitos
+acosh(2);1.31695789692481670862504634731;mpmath 1.3.0, 50 dígitos
+atanh(0,5);0.549306144334054845697622618461;mpmath 1.3.0, 50 dígitos
+acoth(2);0.549306144334054845697622618461;mpmath 1.3.0, 50 dígitos
+ln(10);2.30258509299404568401799145468;mpmath 1.3.0, 50 dígitos
+log(1000);3.0;valor exato
+log(8; 2);3.0;valor exato
+log(10; 3);2.09590327428938460429656752202;mpmath 1.3.0, 50 dígitos
+exp(1);2.71828182845904523536028747135;mpmath 1.3.0, 50 dígitos
+exp(-2,5);0.0820849986238987951695286744672;mpmath 1.3.0, 50 dígitos
+ln(exp(3));3.0;valor exato
+round(2,5);3.0;valor exato
+round(-2,5);-3.0;valor exato
+round(2,675; 2);2.68;valor exato
+floor(-2,5);-3.0;valor exato
+ceil(-2,5);-2.0;valor exato
+trunc(-2,7);-2.0;valor exato
+mod(7; 3);1.0;valor exato
+mod(-7; 3);2.0;valor exato
+mod(7; -3);-2.0;valor exato
+abs(-3,5);3.5;valor exato
+sign(-2);-1.0;valor exato
+ceil(3,2);4.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+ceil(-3,2);-3.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+ceil(-0,5);0.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+ceil(7);7.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+floor(3,8);3.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+floor(-3,2);-4.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+floor(0,999);0.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+round(3,5);4.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+round(-4,5);-5.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+round(0,49);0.0;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+round(-1,25; 1);-1.3;mpmath 1.3.0 (ceil e floor, e round com empate para longe do zero)
+max(1; 5; 3);5.0;valor exato
+min(4; -2; 0);-2.0;valor exato
+sum(i; 1; 100; i);5050.0;valor exato
+sum(i; 1; 10; 1/i);2.92896825396825396825396825397;valor exato
+prod(k; 1; 5; k);120.0;valor exato
+sum(i; 3; 1; i);0.0;valor exato (soma vazia)
+prod(i; 3; 1; i);1.0;valor exato (produto vazio)
+mdc(12; 18);6.0;valor exato
+mdc(48; 36; 120);12.0;valor exato
+mdc(-12; 18);6.0;valor exato
+mmc(4; 6);12.0;valor exato
+mmc(2; 3; 4);12.0;valor exato
+gcd(17; 5);1.0;valor exato
+lcm(21; 6);42.0;valor exato
+div(7; 2);3.0;valor exato
+div(-7; 3);-3.0;valor exato (fecha com o mod: -7 = 3·(-3) + 2)
+div(7,5; 2,5);3.0;valor exato
+hypot(3; 4);5.0;valor exato
+hypot(1; 1);1.41421356237309504880168872421;mpmath 1.3.0, 50 dígitos
+mround(7,5; 5);10.0;valor exato (empate para longe do zero)
+mround(-7,5; 5);-10.0;valor exato
+mround(12; 5);10.0;valor exato
+mround(1,234; 0,05);1.25;valor exato
+nCr(5; 2);10.0;valor exato
+nCr(52; 5);2598960.0;valor exato
+comb(10; 0);1.0;valor exato
+nCr(6; 6);1.0;valor exato
+nPr(5; 2);20.0;valor exato
+arranjo(10; 3);720.0;valor exato
+nPr(4; 0);1.0;valor exato
+log10(1000);3.0;valor exato
+log10(2);0.301029995663981195213738894724;mpmath 1.3.0, 50 dígitos
+log2(8);3.0;valor exato
+log2(10);3.32192809488736234787031942949;mpmath 1.3.0, 50 dígitos
+graus(π);180.0;valor exato
+graus(1);57.2957795130823208767981548141;mpmath 1.3.0, 50 dígitos
+rad(180);3.14159265358979323846264338328;mpmath 1.3.0, 50 dígitos
+rad(30);0.523598775598298873077107230547;mpmath 1.3.0, 50 dígitos
+Γ(5);24.0;valor exato
+gama(0,5);1.77245385090551602729816748334;mpmath 1.3.0, 50 dígitos
+gamma(2,5);1.32934038817913702047362561251;mpmath 1.3.0, 50 dígitos
+Γ(-1,5);2.36327180120735470306422331112;mpmath 1.3.0, 50 dígitos
+Γ(0,1);9.51350769866873183629248717727;mpmath 1.3.0, 50 dígitos
+erf(1);0.842700792949714869341220635083;mpmath 1.3.0, 50 dígitos
+erf(-0,5);-0.520499877813046537682746653892;mpmath 1.3.0, 50 dígitos
+erf(0);0.0;valor exato
+erf(3);0.99997790950300141455862722387;mpmath 1.3.0, 50 dígitos
+erfc(1);0.157299207050285130658779364917;mpmath 1.3.0, 50 dígitos
+erfc(3);0.0000220904969985854413727761295823;mpmath 1.3.0, 50 dígitos
+erfc(-1);1.84270079294971486934122063508;mpmath 1.3.0, 50 dígitos
+J0(1);0.765197686557966551449717526103;mpmath 1.3.0, 50 dígitos
+J0(2,404825557695773);-1.20119500736768612312549988109e-16;mpmath 1.3.0, 50 dígitos
+J1(2,5);0.497094102464274038010816276264;mpmath 1.3.0, 50 dígitos
+Jn(3; 4);0.430171473875621940358183478853;mpmath 1.3.0, 50 dígitos
+Jn(0; 10);-0.245935764451348335197760862485;mpmath 1.3.0, 50 dígitos
+Y0(1);0.0882569642156769579829267660235;mpmath 1.3.0, 50 dígitos
+Y1(2,5);0.145918137966785798878759940536;mpmath 1.3.0, 50 dígitos
+Yn(2; 3);-0.160400393484923729675768299538;mpmath 1.3.0, 50 dígitos
+Yn(5; 10);0.135403047689362303197029014762;mpmath 1.3.0, 50 dígitos
+1e308 * 10;1.0e+309;valor exato
+1e-320;1.0e-320;valor exato

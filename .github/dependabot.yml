@@ -1,0 +1,43 @@
+# MC Livre — © 2026 Heraldo Antunes — Licença MIT (ver LICENSE)
+# SPDX-FileCopyrightText: 2026 Heraldo Antunes
+# SPDX-License-Identifier: MIT
+# Dependabot: uma vez por mês, abre um pedido de mudança (pull request) quando sai versão nova das actions, das
+# bibliotecas do motor (Python), da interface (npm) ou da janela (Rust). Nada é aplicado sozinho: cada troca é feita
+# primeiro na pasta de desenvolvimento, com os testes, e só então o pedido é aceito ou fechado.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /motor/empacotar
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      motor:
+        patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      interface:
+        patterns: ["*"]
+
+  - package-ecosystem: cargo
+    directory: /janela
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    groups:
+      janela:
+        patterns: ["*"]

@@ -1,0 +1,18 @@
+MC Livre __VERSAO__ para Windows
+
+1. Extraia este zip inteiro: botão direito no arquivo, "Extrair tudo". O programa precisa da pasta mc-motor ao
+   lado dele.
+2. Na pasta extraída, abra o Instalar-MCLivre-__VERSAO__.exe.
+3. Ele pergunta se instala:
+   Sim: instala só para a sua conta (não pede administrador), cria o atalho MC Livre no menu Iniciar e na Área de
+   Trabalho e aparece em Aplicativos instalados, de onde se desinstala.
+   Não: só usa agora, sem instalar (bom para pendrive).
+
+Quem já tem uma versão anterior instalada: feche o MC Livre, abra o exe novo e responda Sim.
+Se o Windows avisar que o editor é desconhecido, clique em "Mais informações" e em "Executar assim mesmo": o programa
+não tem assinatura de empresa.
+
+O MC Livre funciona sem internet. Os seus memoriais (.mcl) ficam onde você os salvar; desinstalar não apaga nenhum.
+
+Licença: LICENSE (MIT). Avisos dos componentes de terceiros: THIRD-PARTY-NOTICES.md, NOTICE-EngineeringPaper.md e a
+pasta licencas.

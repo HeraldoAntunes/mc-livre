@@ -1,0 +1,82 @@
+mc-livre 1
+titulo: Vibração de uma placa de aço
+papel: A4 retrato
+criado_por: professor
+cabecalho_rodape: nao
+
+::: texto {id=t0 x=16 y=10 w=150 h=8}
+Placa de aço apoiada nas quatro bordas. Dados inventados.
+:::
+
+::: formula {id=d1 x=16 y=20 w=30 h=9}
+E := 200 [GPa]
+:::
+
+::: formula {id=d2 x=58 y=20 w=40 h=13}
+ρ := 7850 [kg/m^3]
+:::
+
+::: formula {id=d3 x=112 y=20 w=20 h=9}
+ν := 0,3
+:::
+
+::: formula {id=d4 x=146 y=20 w=30 h=9}
+h := 2 [mm]
+:::
+
+::: formula {id=d5 x=16 y=35 w=20 h=9}
+m := 3
+:::
+
+::: formula {id=d6 x=46 y=35 w=20 h=9}
+n := 2
+:::
+
+::: formula {id=d7 x=76 y=35 w=30 h=9}
+w_0 := 1 [mm]
+:::
+
+::: formula {id=f3 x=124 y=33 w=56 h=13}
+D := (E * h^3) / (12 * (1 - ν^2))
+:::
+
+::: formula {id=f1 x=16 y=46 w=30 h=9}
+a := 60 [cm]
+:::
+
+::: formula {id=f2 x=58 y=46 w=30 h=9}
+b := 40 [cm]
+:::
+
+::: formula {id=f6 x=98 y=48 w=104 h=13}
+w(x; y) := w_0 * sin((m * π * x) / a) * sin((n * π * y) / b)
+:::
+
+::: texto {id=t1 x=16 y=61 w=120 h=9}
+[**Vibração de uma placa de aço**]{cor=#2e5e48 tamanho=17}
+:::
+
+::: formula {id=f4 x=14 y=72 w=88 h=15}
+f := π / 2 * ((m / a)^2 + (n / b)^2) * sqrt(D / (ρ * h))
+:::
+
+::: formula {id=f5 x=105,5 y=75 w=40 h=9}
+f = [Hz]
+casas: 1
+:::
+
+::: grafico {id=g1 x=19 y=89 w=127 h=84,7}
+superficie: w(x; y)
+variavel: x
+de: 0 [cm]
+ate: a
+variavel_y: y
+de_y: 0 [cm]
+ate_y: b
+malha: 61; 41
+unidade_x: cm
+unidade_y: cm
+unidade_z: mm
+rotulo_z: w
+vista: -35; 40
+:::

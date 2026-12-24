@@ -1,0 +1,8 @@
+# MC Livre — © 2026 Heraldo Antunes — Licença MIT (ver LICENSE)
+# SPDX-FileCopyrightText: 2026 Heraldo Antunes
+# SPDX-License-Identifier: MIT
+blank_issues_enabled: true
+contact_links:
+  - name: Guia de uso
+    url: https://github.com/HeraldoAntunes/mc-livre/blob/main/docs/GUIA-DE-USO.md
+    about: O mesmo guia abre dentro do programa, em Ajuda → Guia de uso.

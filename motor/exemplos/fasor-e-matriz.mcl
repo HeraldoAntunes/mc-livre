@@ -1,0 +1,46 @@
+mc-livre 1
+titulo: Fasor e sistema de malhas (exemplo sintético)
+papel: A4 retrato
+criado_por: professor
+
+::: formula {id=f1 x=20 y=20 w=40 h=10}
+V_s := 230 [V] ∠ 30°
+:::
+
+::: formula {id=f2 x=20 y=30 w=40 h=10}
+Z := (10 + 5 * i) [Ω]
+:::
+
+::: formula {id=f3 x=20 y=40 w=40 h=10}
+I := V_s / Z
+:::
+
+::: formula {id=f4 x=20 y=50 w=40 h=10}
+I =
+casas: 3
+complexo: polar
+:::
+
+::: formula {id=m1 x=20 y=70 w=40 h=10}
+R := [30 [Ω]; -10 [Ω] | -10 [Ω]; 20 [Ω]]
+:::
+
+::: formula {id=m2 x=20 y=80 w=40 h=10}
+E := [12 [V] | 0 [V]]
+:::
+
+::: formula {id=m3 x=20 y=90 w=40 h=10}
+I_m := R^(-1) * E
+:::
+
+::: formula {id=m4 x=20 y=100 w=40 h=10}
+I_m = [mA]
+:::
+
+::: formula {id=m5 x=20 y=110 w=40 h=10}
+I_m_[1] - I_m_[2] =
+:::
+
+::: formula {id=m6 x=20 y=120 w=40 h=10}
+det(R) = [Ω^2]
+:::

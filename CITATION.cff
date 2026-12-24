@@ -1,0 +1,35 @@
+# MC Livre — © 2026 Heraldo Antunes — Licença MIT (ver LICENSE)
+# Como citar o MC Livre (Citation File Format 1.2.0). O GitHub mostra "Cite this repository" a partir deste arquivo.
+# A cada versão publicada, atualizar version e incluir date-released (e o DOI, depois do Zenodo).
+cff-version: 1.2.0
+message: "Se usar o MC Livre num trabalho, cite a versão usada como abaixo."
+type: software
+title: "MC Livre: memória de cálculo livre"
+abstract: >-
+  Programa livre para escrever memórias de cálculo: uma folha que calcula sozinha, de cima para baixo, com fórmulas
+  em notação matemática, unidades, números complexos, matrizes, gráficos 2D e 3D, PDF e cópia como imagem. Funciona
+  sem internet, numa janela própria no Windows, e aceita um agente de IA opcional pelo protocolo MCP.
+version: "1.0.0"
+date-released: 2026-12-24
+authors:
+  - given-names: "Heraldo"
+    family-names: "Antunes"
+    orcid: "https://orcid.org/0000-0002-5495-0381"
+license: MIT
+repository-code: "https://github.com/HeraldoAntunes/mc-livre"
+url: "https://github.com/HeraldoAntunes/mc-livre/releases"
+keywords:
+  - "memória de cálculo"
+  - "engenharia"
+  - "unidades"
+  - "cálculo simbólico"
+  - "software livre"
+  - "offline"
+references:
+  - type: software
+    title: "EngineeringPaper.xyz"
+    authors:
+      - name: "Engineering Paper LLC"
+    license: MIT
+    repository-code: "https://github.com/mgreminger/EngineeringPaper.xyz"
+    commit: "54b4ee36e50f92d9c128566a6b0f8ca8c9132894"

@@ -1,0 +1,6 @@
+{
+  "identifier": "padrao",
+  "description": "A folha só chama os comandos do próprio MC Livre",
+  "windows": ["folha"],
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,48 @@
+# MC Livre — © 2026 Heraldo Antunes — Licença MIT (ver LICENSE)
+# SPDX-FileCopyrightText: 2026 Heraldo Antunes
+# SPDX-License-Identifier: MIT
+name: Relatar um problema
+description: Algo não funcionou como deveria no MC Livre
+labels: ["problema"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por ajudar a melhorar o MC Livre! Problemas de **segurança** não devem ser abertos aqui: veja o SECURITY.md.
+  - type: textarea
+    id: oque
+    attributes:
+      label: O que aconteceu?
+      description: Descreva o problema e o que você esperava que acontecesse (o resultado certo, se for uma conta).
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: Passo a passo para repetir
+      placeholder: |
+        1. Escrevi R := 10 [kΩ]
+        2. Escrevi I := 5 [V] / R
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do MC Livre
+      description: Está em Ajuda → Sobre.
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: sistema
+    attributes:
+      label: Sistema
+      options: [Windows 11, Windows 10, Outro]
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Memorial, prints ou observações
+      description: Anexe um .mcl pequeno feito só para mostrar o problema, ou arraste imagens. Não envie memoriais com dados reais de clientes ou de obras.

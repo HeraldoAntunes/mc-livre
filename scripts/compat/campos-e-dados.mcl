@@ -1,0 +1,33 @@
+mc-livre 1
+papel: A4 retrato
+criado_por: professor
+so_campos: sim
+
+::: formula {id=r1 x=20 y=20 w=40 h=10}
+V := 5 [m^3]
+:::
+
+::: formula {id=r2 x=20 y=35 w=40 h=10}
+V := "falta preencher" * 1 [m^3]
+campo: livre
+:::
+
+::: formula {id=r3 x=20 y=50 w=40 h=10}
+ρ := 7850 [kg/m^3]
+campo: lista
+escolha: aço
+opcoes: aço = 7850 [kg/m^3] | alumínio = 2700 [kg/m^3]
+:::
+
+::: formula {id=r4 x=20 y=65 w=40 h=10}
+ρ * V = [kg]
+:::
+
+::: formula {id=r5 x=20 y=80 w=40 h=10}
+t := [0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9] [s]
+dados: recolhidos
+:::
+
+::: formula {id=r6 x=20 y=130 w=40 h=10}
+soma(t) =
+:::

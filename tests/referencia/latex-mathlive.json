@@ -1,0 +1,363 @@
+{
+ "sobre": "Casos do LaTeX do editor 2D (MathLive 0.111.4) e do texto linear do arquivo, para a F3b. 'origem' diz se o LaTeX foi previsto (a prova F1 na VM confirma) ou é forma que o leitor aceita. 'ep' é o que a gramática do EngineeringPaper (base-ep, commit 54b4ee3) faz com o LaTeX: web/testes/gramatica-ep.test.mjs confere.",
+ "casos": [
+  {
+   "id": "fracao",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "1/2→+x",
+   "latex": "\\frac{1}{2}+x",
+   "linear": "1 / 2 + x",
+   "ep": true
+  },
+  {
+   "id": "fracao-antes",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "(a+b→/c",
+   "latex": "\\frac{a+b}{c}",
+   "linear": "(a + b) / c",
+   "ep": true
+  },
+  {
+   "id": "potencia",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "x^2→+1",
+   "latex": "x^2+1",
+   "linear": "x^2 + 1",
+   "ep": true
+  },
+  {
+   "id": "subscrito",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "R_2→:10",
+   "latex": "R_2:=10",
+   "linear": "R_2 := 10",
+   "ep": false
+  },
+  {
+   "id": "subscrito-palavra",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "V_out→",
+   "latex": "V_{out}",
+   "linear": "V_{out}",
+   "ep": true
+  },
+  {
+   "id": "raiz",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "sqrtx",
+   "latex": "\\sqrt{x}",
+   "linear": "sqrt(x)",
+   "ep": true
+  },
+  {
+   "id": "somatorio",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "sum (preenchido)",
+   "latex": "\\sum_{i=1}^{n}i",
+   "linear": "sum(i; 1; n; i)",
+   "ep": false
+  },
+  {
+   "id": "produtorio",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "prod (preenchido)",
+   "latex": "\\prod_{k=1}^{4}k",
+   "linear": "prod(k; 1; 4; k)",
+   "ep": false
+  },
+  {
+   "id": "parenteses",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "(1/x",
+   "latex": "\\left(\\frac{1}{x}\\right)",
+   "linear": "(1 / x)",
+   "ep": true
+  },
+  {
+   "id": "produto",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "2*3",
+   "latex": "2\\cdot3",
+   "linear": "2 * 3",
+   "ep": true
+  },
+  {
+   "id": "definir",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "x:2",
+   "latex": "x:=2",
+   "linear": "x := 2",
+   "ep": false
+  },
+  {
+   "id": "resultado",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "x=",
+   "latex": "x=",
+   "linear": "x =",
+   "ep": true
+  },
+  {
+   "id": "grega",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "alpha+omega",
+   "latex": "\\alpha+\\omega",
+   "linear": "α + ω",
+   "ep": true
+  },
+  {
+   "id": "virgula",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "2,5",
+   "latex": "2{,}5",
+   "linear": "2,5",
+   "ep": false
+  },
+  {
+   "id": "argumentos",
+   "origem": "previsto para o MathLive 0.111.4; a prova F1 na VM confirma (prova-f1.json)",
+   "teclas": "log(8;2",
+   "latex": "\\log\\left(8;2\\right)",
+   "linear": "log(8; 2)",
+   "ep": false
+  },
+  {
+   "id": "raiz-n",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\sqrt[3]{8}",
+   "linear": "root(8; 3)",
+   "ep": false
+  },
+  {
+   "id": "produto-sem-sinal",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "2x",
+   "linear": "2 * x",
+   "ep": true
+  },
+  {
+   "id": "modulo",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\left|x\\right|",
+   "linear": "abs(x)",
+   "ep": true
+  },
+  {
+   "id": "funcao-usuario",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "f\\left(x\\right):=x^2",
+   "linear": "f(x) := x^2",
+   "ep": false
+  },
+  {
+   "id": "operatorname",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\operatorname{round}\\left(2{,}5\\right)",
+   "linear": "round(2,5)",
+   "ep": false
+  },
+  {
+   "id": "seno-sem-parenteses",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\sin x",
+   "linear": "sin(x)",
+   "ep": false
+  },
+  {
+   "id": "divisor",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "V_e\\cdot\\frac{R_2}{R_1+R_2}",
+   "linear": "V_e * R_2 / (R_1 + R_2)",
+   "ep": true
+  },
+  {
+   "id": "fracao-ao-quadrado",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\frac{a}{b}^{2}",
+   "linear": "(a / b)^2",
+   "ep": true
+  },
+  {
+   "id": "menos-fracao",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "-\\frac{a}{b}",
+   "linear": "-a / b",
+   "ep": true
+  },
+  {
+   "id": "parenteses-no-numerador",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\frac{\\left(a+b\\right)}{c}",
+   "linear": "((a + b)) / c",
+   "ep": true
+  },
+  {
+   "id": "expoente-composto",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "x^{a+b}",
+   "linear": "x^(a + b)",
+   "ep": true
+  },
+  {
+   "id": "grega-subscrito",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\alpha_{1}\\cdot\\beta",
+   "linear": "α_1 * β",
+   "ep": true
+  },
+  {
+   "id": "subscrito-mathrm",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "V_{\\mathrm{out}}",
+   "linear": "V_{out}",
+   "ep": false
+  },
+  {
+   "id": "zero-a-direita",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "R:=4{,}70",
+   "linear": "R := 4,70",
+   "ep": false
+  },
+  {
+   "id": "ponto-decimal",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "2.5",
+   "linear": "2,5",
+   "ep": true
+  },
+  {
+   "id": "fatorial",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "5!",
+   "linear": "5!",
+   "ep": true
+  },
+  {
+   "id": "graus-degree",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\sin\\left(30\\degree\\right)",
+   "linear": "sin(30°)",
+   "ep": false
+  },
+  {
+   "id": "graus-circ",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "30^{\\circ}",
+   "linear": "30°",
+   "ep": false
+  },
+  {
+   "id": "se-comparacao",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\operatorname{se}\\left(x\\gt 0;1;2\\right)",
+   "linear": "se(x > 0; 1; 2)",
+   "ep": false
+  },
+  {
+   "id": "comparacao-le",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "a\\le b",
+   "linear": "a <= b",
+   "ep": true
+  },
+  {
+   "id": "apelido-sen",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "\\operatorname{sen}\\left(x\\right)",
+   "linear": "sen(x)",
+   "ep": false
+  },
+  {
+   "id": "unidade-kohm",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "R_1:=4{,}7\\left\\lbrack k\\Omega\\right\\rbrack",
+   "linear": "R_1 := 4,7 [kΩ]",
+   "ep": false
+  },
+  {
+   "id": "unidade-pedida",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "V_s=\\left\\lbrack mV\\right\\rbrack",
+   "linear": "V_s = [mV]",
+   "ep": true
+  },
+  {
+   "id": "unidade-fracao",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "9{,}8\\left\\lbrack\\frac{m}{s^2}\\right\\rbrack",
+   "linear": "9,8 [m/s^2]",
+   "ep": false
+  },
+  {
+   "id": "unidade-temperatura",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "20\\left\\lbrack\\degree C\\right\\rbrack",
+   "linear": "20 [°C]",
+   "ep": false
+  },
+  {
+   "id": "unidade-micro",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "C:=10\\left\\lbrack\\mu F\\right\\rbrack",
+   "linear": "C := 10 [μF]",
+   "ep": false
+  },
+  {
+   "id": "unidade-composta",
+   "origem": "leitor: forma que o editor pode produzir",
+   "teclas": "",
+   "latex": "P:=3\\left\\lbrack kg\\cdot m^2\\cdot s^{-3}\\right\\rbrack",
+   "linear": "P := 3 [kg*m^2*s^(-3)]",
+   "ep": false
+  }
+ ],
+ "erros": [
+  {
+   "latex": "\\frac{\\placeholder{}}{2}",
+   "erro": "há um lugar vazio na fórmula"
+  },
+  {
+   "latex": "x:=2\\left\\lbrack \\right\\rbrack ",
+   "erro": "unidade vazia"
+  },
+  {
+   "latex": "x:=",
+   "erro": "a fórmula terminou antes da hora"
+  },
+  {
+   "latex": "\\frac{1}{2",
+   "erro": "esperava '}'"
+  },
+  {
+   "latex": "x:=2\\left\\lbrack \\mathrm{m}",
+   "erro": "unidade sem ] no fim"
+  }
+ ]
+}

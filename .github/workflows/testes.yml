@@ -1,0 +1,67 @@
+# MC Livre — © 2026 Heraldo Antunes — Licença MIT (ver LICENSE)
+# SPDX-FileCopyrightText: 2026 Heraldo Antunes
+# SPDX-License-Identifier: MIT
+# Testes automáticos a cada envio ao GitHub, num Windows do GitHub: o motor de cálculo (pytest, com as bibliotecas
+# fixadas por hash), a interface (npm test: conferência de nomes e tipos e os testes sem janela, depois a montagem)
+# e a janela (cargo test). Nada é publicado por aqui. Não roda os testes com janela de verdade (instalar, abrir o
+# exe, PDF pela janela), que são feitos numa máquina virtual antes de cada versão.
+name: Testes
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: testes-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      IBM_TELEMETRY_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      # o cargo test (janela/src/motor.rs, localizar) abre o motor pelo motor/.venv, como na máquina de quem programa:
+      # o ambiente é criado aqui, e o mesmo Python roda o pytest e é conferido antes do Rust (auditoria, achado 11)
+      - name: Motor (motor/.venv com SymPy e mpmath fixados por hash, pytest)
+        working-directory: motor
+        run: |
+          python -m venv .venv
+          .venv\Scripts\python.exe -m pip install --require-hashes -r empacotar/requirements-build.txt
+          .venv\Scripts\python.exe -m pip install pytest==8.4.2
+          .venv\Scripts\python.exe -m pytest -q
+
+      - name: Interface (npm test e montagem)
+        working-directory: web
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm run build
+
+      - name: Motor que a janela vai abrir (motor/.venv responde)
+        working-directory: motor
+        run: |
+          $r = '{"id": 1, "catalogo": true}' | .venv\Scripts\python.exe -m mc_motor servir
+          if ("$r" -notmatch '"catalogo"') { Write-Error "o motor/.venv não respondeu: $r"; exit 1 }
+
+      - name: Janela (cargo test, sem avisos novos)
+        working-directory: janela
+        run: cargo test --locked

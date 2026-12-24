@@ -1,0 +1,1735 @@
+{
+ "_sobre": "MC Livre, paleta de funções. Fonte única dos botões: a tela (Paleta.svelte) usa esta lista, e motor/tests/test_paleta.py confere que o motor calcula o exemplo de cada botão. latex: o que entra na fórmula (#@ = o que estava selecionado, #0 e #? = espaços para preencher). exemplo: LaTeX que o motor tem de calcular sem erro (botão com emBreve aparece desligado; com comando, roda um comando da janela). Licença MIT, © 2026 Heraldo Antunes.",
+ "grupos": [
+  {
+   "id": "teclado",
+   "nome": "Teclado",
+   "botoes": [
+    {
+     "id": "7",
+     "rotulo": "7",
+     "latex": "7",
+     "exemplo": "7=",
+     "dica": "algarismo 7"
+    },
+    {
+     "id": "8",
+     "rotulo": "8",
+     "latex": "8",
+     "exemplo": "8=",
+     "dica": "algarismo 8"
+    },
+    {
+     "id": "9",
+     "rotulo": "9",
+     "latex": "9",
+     "exemplo": "9=",
+     "dica": "algarismo 9"
+    },
+    {
+     "id": "4",
+     "rotulo": "4",
+     "latex": "4",
+     "exemplo": "4=",
+     "dica": "algarismo 4"
+    },
+    {
+     "id": "5",
+     "rotulo": "5",
+     "latex": "5",
+     "exemplo": "5=",
+     "dica": "algarismo 5"
+    },
+    {
+     "id": "6",
+     "rotulo": "6",
+     "latex": "6",
+     "exemplo": "6=",
+     "dica": "algarismo 6"
+    },
+    {
+     "id": "1",
+     "rotulo": "1",
+     "latex": "1",
+     "exemplo": "1=",
+     "dica": "algarismo 1"
+    },
+    {
+     "id": "2",
+     "rotulo": "2",
+     "latex": "2",
+     "exemplo": "2=",
+     "dica": "algarismo 2"
+    },
+    {
+     "id": "3",
+     "rotulo": "3",
+     "latex": "3",
+     "exemplo": "3=",
+     "dica": "algarismo 3"
+    },
+    {
+     "id": "0",
+     "rotulo": "0",
+     "latex": "0",
+     "exemplo": "0=",
+     "dica": "algarismo 0"
+    },
+    {
+     "id": "virgula",
+     "rotulo": ",",
+     "latex": "{,}",
+     "exemplo": "2{,}5=",
+     "dica": "vírgula decimal"
+    },
+    {
+     "id": "pontovirgula",
+     "rotulo": ";",
+     "latex": ";",
+     "exemplo": "\\operatorname{max}\\left(1;2\\right)=",
+     "dica": "separa os argumentos"
+    },
+    {
+     "id": "mais",
+     "rotulo": "+",
+     "latex": "+",
+     "exemplo": "1+2=",
+     "dica": "somar"
+    },
+    {
+     "id": "menos",
+     "rotulo": "−",
+     "latex": "-",
+     "exemplo": "2-5=",
+     "dica": "subtrair"
+    },
+    {
+     "id": "vezes",
+     "rotulo": "·",
+     "latex": "\\cdot ",
+     "exemplo": "2\\cdot3=",
+     "dica": "multiplicar"
+    },
+    {
+     "id": "dividir",
+     "rotulo": "/",
+     "latex": "\\frac{#@}{#?}",
+     "exemplo": "\\frac{6}{3}=",
+     "dica": "dividir (fração)"
+    },
+    {
+     "id": "elevar",
+     "rotulo": "^",
+     "latex": "#@^{#?}",
+     "exemplo": "2^{3}=",
+     "dica": "potência"
+    },
+    {
+     "id": "abre",
+     "rotulo": "(",
+     "latex": "\\left(#@\\right)",
+     "exemplo": "\\left(1+1\\right)=",
+     "dica": "parênteses"
+    },
+    {
+     "id": "definir_t",
+     "rotulo": ":=",
+     "latex": ":=",
+     "exemplo": "x:=2",
+     "dica": "definir"
+    },
+    {
+     "id": "igual_t",
+     "rotulo": "=",
+     "latex": "=",
+     "exemplo": "2=",
+     "dica": "mostrar o resultado"
+    },
+    {
+     "id": "maismenos",
+     "rotulo": "±",
+     "latex": "\\pm ",
+     "exemplo": "2\\pm 1=",
+     "dica": "mais ou menos: dá os dois valores (digite +-)"
+    },
+    {
+     "id": "infinito",
+     "rotulo": "∞",
+     "latex": "\\infty ",
+     "exemplo": "\\sum_{n=1}^{\\infty }\\frac{1}{n^{2}}=",
+     "dica": "infinito, só nos limites (digite oo)"
+    }
+   ]
+  },
+  {
+   "id": "operadores",
+   "nome": "Operadores",
+   "botoes": [
+    {
+     "id": "fracao",
+     "rotulo": "a/b",
+     "icone": "fracao",
+     "dica": "Fração",
+     "latex": "\\frac{#@}{#?}",
+     "exemplo": "\\frac{3}{4}="
+    },
+    {
+     "id": "divisao",
+     "rotulo": "÷",
+     "latex": "\\div ",
+     "exemplo": "6\\div 3=",
+     "dica": "dividir (÷, na linha)"
+    },
+    {
+     "id": "potencia",
+     "rotulo": "xⁿ",
+     "icone": "potencia",
+     "dica": "Potência",
+     "latex": "#@^{#?}",
+     "exemplo": "2^{3}="
+    },
+    {
+     "id": "raiz",
+     "rotulo": "√",
+     "icone": "raiz",
+     "dica": "Raiz quadrada",
+     "latex": "\\sqrt{#@}",
+     "exemplo": "\\sqrt{9}="
+    },
+    {
+     "id": "raiz_n",
+     "rotulo": "ⁿ√",
+     "dica": "Raiz n-ésima",
+     "latex": "\\sqrt[#?]{#@}",
+     "exemplo": "\\sqrt[3]{27}="
+    },
+    {
+     "id": "subscrito",
+     "rotulo": "xₙ",
+     "icone": "subscrito",
+     "dica": "Subscrito (índice no nome)",
+     "latex": "#@_{#?}",
+     "exemplo": "R_{2}:=3"
+    },
+    {
+     "id": "somatorio",
+     "rotulo": "Σ",
+     "icone": "somatorio",
+     "dica": "Somatório",
+     "latex": "\\sum_{#?=#?}^{#?}#?",
+     "exemplo": "\\sum_{i=1}^{4}i="
+    },
+    {
+     "id": "produtorio",
+     "rotulo": "Π",
+     "icone": "produtorio",
+     "dica": "Produtório",
+     "latex": "\\prod_{#?=#?}^{#?}#?",
+     "exemplo": "\\prod_{k=1}^{3}k="
+    },
+    {
+     "id": "parenteses",
+     "rotulo": "( )",
+     "icone": "parenteses",
+     "dica": "Parênteses",
+     "latex": "\\left(#@\\right)",
+     "exemplo": "\\left(1+2\\right)\\cdot3="
+    },
+    {
+     "id": "modulo",
+     "rotulo": "|x|",
+     "dica": "Valor absoluto",
+     "latex": "\\left|#@\\right|",
+     "exemplo": "\\left|-3\\right|="
+    },
+    {
+     "id": "fatorial",
+     "rotulo": "n!",
+     "dica": "Fatorial",
+     "latex": "#@!",
+     "exemplo": "4!="
+    },
+    {
+     "id": "derivada",
+     "rotulo": "d/dx",
+     "dica": "Derivada no valor de x definido acima (tecla ?)",
+     "latex": "\\frac{\\mathrm{d}}{\\mathrm{d}x}#0",
+     "exemplo": "\\frac{\\mathrm{d}}{\\mathrm{d}x}x^{2}="
+    },
+    {
+     "id": "integral",
+     "rotulo": "∫",
+     "dica": "Integral definida, de a até b (tecla &)",
+     "latex": "\\int_{#?}^{#?}#0\\,\\mathrm{d}x",
+     "exemplo": "\\int_{0}^{1}x^{2}\\,\\mathrm{d}x="
+    }
+   ]
+  },
+  {
+   "id": "comparacoes",
+   "nome": "Comparações e lógicos",
+   "botoes": [
+    {
+     "id": "se",
+     "rotulo": "se",
+     "dica": "se(condição; se sim; se não)",
+     "latex": "\\operatorname{se}\\left(#0;#?;#?\\right)",
+     "exemplo": "\\operatorname{se}\\left(3>2;1;0\\right)="
+    },
+    {
+     "id": "menor",
+     "rotulo": "<",
+     "dica": "menor (dentro do se)",
+     "latex": "<",
+     "exemplo": "\\operatorname{se}\\left(3<2;1;0\\right)="
+    },
+    {
+     "id": "maior",
+     "rotulo": ">",
+     "dica": "maior (dentro do se)",
+     "latex": ">",
+     "exemplo": "\\operatorname{se}\\left(3>2;1;0\\right)="
+    },
+    {
+     "id": "menor_igual",
+     "rotulo": "≤",
+     "dica": "menor ou igual (dentro do se)",
+     "latex": "\\le ",
+     "exemplo": "\\operatorname{se}\\left(3\\le2;1;0\\right)="
+    },
+    {
+     "id": "maior_igual",
+     "rotulo": "≥",
+     "dica": "maior ou igual (dentro do se)",
+     "latex": "\\ge ",
+     "exemplo": "\\operatorname{se}\\left(3\\ge2;1;0\\right)="
+    },
+    {
+     "id": "diferente",
+     "rotulo": "≠",
+     "dica": "diferente (dentro do se)",
+     "latex": "\\ne ",
+     "exemplo": "\\operatorname{se}\\left(3\\ne2;1;0\\right)="
+    },
+    {
+     "id": "igual_cond",
+     "rotulo": "≡",
+     "latex": "\\equiv ",
+     "exemplo": "\\operatorname{se}\\left(2\\equiv2;1;0\\right)=",
+     "dica": "igual lógico (Ctrl+= na fórmula)"
+    },
+    {
+     "id": "e",
+     "rotulo": "e",
+     "latex": "\\operatorname{e}",
+     "exemplo": "\\operatorname{se}\\left(3>2\\operatorname{e}1<2;1;0\\right)=",
+     "dica": "e lógico: sim quando os dois são sim"
+    },
+    {
+     "id": "ou",
+     "rotulo": "ou",
+     "latex": "\\operatorname{ou}",
+     "exemplo": "\\operatorname{se}\\left(3<2\\operatorname{ou}1<2;1;0\\right)=",
+     "dica": "ou lógico: sim quando um dos dois é sim"
+    },
+    {
+     "id": "nao",
+     "rotulo": "não",
+     "latex": "\\operatorname{não}",
+     "exemplo": "\\operatorname{se}\\left(\\operatorname{não}3<2;1;0\\right)=",
+     "dica": "não lógico: troca sim por não"
+    },
+    {
+     "id": "xor",
+     "rotulo": "xor",
+     "dica": "ou exclusivo: sim quando só um dos dois é sim",
+     "latex": "\\operatorname{xor}",
+     "exemplo": "\\operatorname{se}\\left(1\\operatorname{xor}0;1;0\\right)="
+    }
+   ]
+  },
+  {
+   "id": "funcoes",
+   "nome": "Funções",
+   "botoes": [
+    {
+     "id": "sin",
+     "rotulo": "sen",
+     "dica": "Seno",
+     "latex": "\\sin\\left(#0\\right)",
+     "exemplo": "\\sin\\left(0\\right)="
+    },
+    {
+     "id": "cos",
+     "rotulo": "cos",
+     "dica": "Cosseno",
+     "latex": "\\cos\\left(#0\\right)",
+     "exemplo": "\\cos\\left(0\\right)="
+    },
+    {
+     "id": "tan",
+     "rotulo": "tg",
+     "dica": "Tangente",
+     "latex": "\\tan\\left(#0\\right)",
+     "exemplo": "\\tan\\left(0\\right)="
+    },
+    {
+     "id": "asin",
+     "rotulo": "arcsen",
+     "dica": "Arco seno",
+     "latex": "\\arcsin\\left(#0\\right)",
+     "exemplo": "\\arcsin\\left(1\\right)="
+    },
+    {
+     "id": "acos",
+     "rotulo": "arccos",
+     "dica": "Arco cosseno",
+     "latex": "\\arccos\\left(#0\\right)",
+     "exemplo": "\\arccos\\left(1\\right)="
+    },
+    {
+     "id": "atan",
+     "rotulo": "arctg",
+     "dica": "Arco tangente",
+     "latex": "\\arctan\\left(#0\\right)",
+     "exemplo": "\\arctan\\left(1\\right)="
+    },
+    {
+     "id": "atan2",
+     "rotulo": "atan2",
+     "dica": "Ângulo de (x; y), com o quadrante certo",
+     "latex": "\\operatorname{atan2}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{atan2}\\left(1;1\\right)="
+    },
+    {
+     "id": "sec",
+     "rotulo": "sec",
+     "dica": "Secante",
+     "latex": "\\sec\\left(#0\\right)",
+     "exemplo": "\\sec\\left(0\\right)="
+    },
+    {
+     "id": "csc",
+     "rotulo": "cossec",
+     "dica": "Cossecante",
+     "latex": "\\csc\\left(#0\\right)",
+     "exemplo": "\\csc\\left(1\\right)="
+    },
+    {
+     "id": "cot",
+     "rotulo": "cotg",
+     "dica": "Cotangente",
+     "latex": "\\cot\\left(#0\\right)",
+     "exemplo": "\\cot\\left(1\\right)="
+    },
+    {
+     "id": "sinh",
+     "rotulo": "senh",
+     "dica": "Seno hiperbólico",
+     "latex": "\\sinh\\left(#0\\right)",
+     "exemplo": "\\sinh\\left(0\\right)="
+    },
+    {
+     "id": "cosh",
+     "rotulo": "cosh",
+     "dica": "Cosseno hiperbólico",
+     "latex": "\\cosh\\left(#0\\right)",
+     "exemplo": "\\cosh\\left(0\\right)="
+    },
+    {
+     "id": "tanh",
+     "rotulo": "tgh",
+     "dica": "Tangente hiperbólica",
+     "latex": "\\tanh\\left(#0\\right)",
+     "exemplo": "\\tanh\\left(0\\right)="
+    },
+    {
+     "id": "ln",
+     "rotulo": "ln",
+     "dica": "Logaritmo natural",
+     "latex": "\\ln\\left(#0\\right)",
+     "exemplo": "\\ln\\left(1\\right)="
+    },
+    {
+     "id": "log",
+     "rotulo": "log",
+     "dica": "Logaritmo na base 10",
+     "latex": "\\log\\left(#0\\right)",
+     "exemplo": "\\log\\left(100\\right)="
+    },
+    {
+     "id": "log_base",
+     "rotulo": "log(x; b)",
+     "dica": "Logaritmo na base b",
+     "latex": "\\log\\left(#0;#?\\right)",
+     "exemplo": "\\log\\left(8;2\\right)="
+    },
+    {
+     "id": "exp",
+     "rotulo": "exp",
+     "dica": "Exponencial (e elevado a x)",
+     "latex": "\\exp\\left(#0\\right)",
+     "exemplo": "\\exp\\left(0\\right)="
+    },
+    {
+     "id": "abs",
+     "rotulo": "abs",
+     "dica": "Valor absoluto",
+     "latex": "\\operatorname{abs}\\left(#0\\right)",
+     "exemplo": "\\operatorname{abs}\\left(-2\\right)="
+    },
+    {
+     "id": "sinal",
+     "rotulo": "sinal",
+     "dica": "Sinal (-1, 0 ou 1)",
+     "latex": "\\operatorname{sign}\\left(#0\\right)",
+     "exemplo": "\\operatorname{sign}\\left(-2\\right)="
+    },
+    {
+     "id": "mod",
+     "rotulo": "mod",
+     "dica": "Resto da divisão",
+     "latex": "\\operatorname{mod}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{mod}\\left(7;3\\right)="
+    },
+    {
+     "id": "round",
+     "rotulo": "arred",
+     "dica": "Arredondar (número; casas)",
+     "latex": "\\operatorname{round}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{round}\\left(2{,}567;2\\right)="
+    },
+    {
+     "id": "floor",
+     "rotulo": "piso",
+     "dica": "Arredondar para baixo",
+     "latex": "\\operatorname{floor}\\left(#0\\right)",
+     "exemplo": "\\operatorname{floor}\\left(2{,}7\\right)="
+    },
+    {
+     "id": "ceil",
+     "rotulo": "teto",
+     "dica": "Arredondar para cima",
+     "latex": "\\operatorname{ceil}\\left(#0\\right)",
+     "exemplo": "\\operatorname{ceil}\\left(2{,}1\\right)="
+    },
+    {
+     "id": "trunc",
+     "rotulo": "trunc",
+     "dica": "Cortar as casas decimais",
+     "latex": "\\operatorname{trunc}\\left(#0\\right)",
+     "exemplo": "\\operatorname{trunc}\\left(2{,}7\\right)="
+    },
+    {
+     "id": "min",
+     "rotulo": "mín",
+     "dica": "Menor valor",
+     "latex": "\\operatorname{min}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{min}\\left(1;5\\right)="
+    },
+    {
+     "id": "max",
+     "rotulo": "máx",
+     "dica": "Maior valor",
+     "latex": "\\operatorname{max}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{max}\\left(1;5\\right)="
+    },
+    {
+     "id": "mdc",
+     "rotulo": "mdc",
+     "dica": "Máximo divisor comum",
+     "latex": "\\operatorname{mdc}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{mdc}\\left(12;18\\right)="
+    },
+    {
+     "id": "mmc",
+     "rotulo": "mmc",
+     "dica": "Mínimo múltiplo comum",
+     "latex": "\\operatorname{mmc}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{mmc}\\left(4;6\\right)="
+    },
+    {
+     "id": "div",
+     "rotulo": "div",
+     "dica": "Divisão inteira, para baixo (fecha com o mod)",
+     "latex": "\\operatorname{div}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{div}\\left(7;3\\right)="
+    },
+    {
+     "id": "mround",
+     "rotulo": "arred. múlt.",
+     "dica": "Arredondar para o múltiplo mais perto (número; múltiplo)",
+     "latex": "\\operatorname{mround}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{mround}\\left(7{,}5;5\\right)="
+    },
+    {
+     "id": "hypot",
+     "rotulo": "hypot",
+     "dica": "Hipotenusa: raiz de a² + b²",
+     "latex": "\\operatorname{hypot}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{hypot}\\left(3;4\\right)="
+    },
+    {
+     "id": "nCr",
+     "rotulo": "nCr",
+     "dica": "Combinações de n, k a k",
+     "latex": "\\operatorname{nCr}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{nCr}\\left(5;2\\right)="
+    },
+    {
+     "id": "nPr",
+     "rotulo": "nPr",
+     "dica": "Arranjos de n, k a k",
+     "latex": "\\operatorname{nPr}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{nPr}\\left(5;2\\right)="
+    },
+    {
+     "id": "log10",
+     "rotulo": "log10",
+     "dica": "Logaritmo na base 10",
+     "latex": "\\operatorname{log10}\\left(#0\\right)",
+     "exemplo": "\\operatorname{log10}\\left(1000\\right)="
+    },
+    {
+     "id": "log2",
+     "rotulo": "log2",
+     "dica": "Logaritmo na base 2",
+     "latex": "\\operatorname{log2}\\left(#0\\right)",
+     "exemplo": "\\operatorname{log2}\\left(8\\right)="
+    },
+    {
+     "id": "graus",
+     "rotulo": "graus",
+     "dica": "Radiano para grau (número)",
+     "latex": "\\operatorname{graus}\\left(#0\\right)",
+     "exemplo": "\\operatorname{graus}\\left(\\pi\\right)="
+    },
+    {
+     "id": "rad",
+     "rotulo": "rad",
+     "dica": "Grau para radiano (número)",
+     "latex": "\\operatorname{rad}\\left(#0\\right)",
+     "exemplo": "\\operatorname{rad}\\left(180\\right)="
+    },
+    {
+     "id": "gama",
+     "rotulo": "Γ(x)",
+     "dica": "Função gama",
+     "latex": "\\Gamma\\left(#0\\right)",
+     "exemplo": "\\Gamma\\left(5\\right)="
+    },
+    {
+     "id": "erf",
+     "rotulo": "erf",
+     "dica": "Função erro",
+     "latex": "\\operatorname{erf}\\left(#0\\right)",
+     "exemplo": "\\operatorname{erf}\\left(1\\right)="
+    },
+    {
+     "id": "erfc",
+     "rotulo": "erfc",
+     "dica": "Função erro complementar",
+     "latex": "\\operatorname{erfc}\\left(#0\\right)",
+     "exemplo": "\\operatorname{erfc}\\left(1\\right)="
+    },
+    {
+     "id": "J0",
+     "rotulo": "J0",
+     "dica": "Bessel de primeira espécie, ordem 0",
+     "latex": "\\operatorname{J0}\\left(#0\\right)",
+     "exemplo": "\\operatorname{J0}\\left(1\\right)="
+    },
+    {
+     "id": "J1",
+     "rotulo": "J1",
+     "dica": "Bessel de primeira espécie, ordem 1",
+     "latex": "\\operatorname{J1}\\left(#0\\right)",
+     "exemplo": "\\operatorname{J1}\\left(1\\right)="
+    },
+    {
+     "id": "Jn",
+     "rotulo": "Jn",
+     "dica": "Bessel de primeira espécie (ordem n; x)",
+     "latex": "\\operatorname{Jn}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{Jn}\\left(2;1\\right)="
+    },
+    {
+     "id": "Y0",
+     "rotulo": "Y0",
+     "dica": "Bessel de segunda espécie, ordem 0",
+     "latex": "\\operatorname{Y0}\\left(#0\\right)",
+     "exemplo": "\\operatorname{Y0}\\left(1\\right)="
+    },
+    {
+     "id": "Y1",
+     "rotulo": "Y1",
+     "dica": "Bessel de segunda espécie, ordem 1",
+     "latex": "\\operatorname{Y1}\\left(#0\\right)",
+     "exemplo": "\\operatorname{Y1}\\left(1\\right)="
+    },
+    {
+     "id": "Yn",
+     "rotulo": "Yn",
+     "dica": "Bessel de segunda espécie (ordem n; x)",
+     "latex": "\\operatorname{Yn}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{Yn}\\left(2;1\\right)="
+    },
+    {
+     "id": "resolver",
+     "rotulo": "resolver",
+     "dica": "Resolver f(x) = g(x) a partir de um chute (equação; x; chute)",
+     "latex": "\\operatorname{resolver}\\left(#0;#?;#?\\right)",
+     "exemplo": "\\operatorname{resolver}\\left(x^{2}=2;x;1\\right)="
+    },
+    {
+     "id": "isolar",
+     "rotulo": "isolar",
+     "dica": "Isolar uma letra: a fórmula com ela sozinha de um lado (equação; letra), com a seta →",
+     "latex": "\\operatorname{isolar}\\left(#0;#?\\right)\\to",
+     "exemplo": "\\operatorname{isolar}\\left(F=m\\cdot a;a\\right)\\to"
+    }
+   ]
+  },
+  {
+   "id": "gregas",
+   "nome": "Gregas minúsculas",
+   "botoes": [
+    {
+     "id": "alpha",
+     "rotulo": "α",
+     "latex": "\\alpha",
+     "exemplo": "\\alpha:=1",
+     "dica": "alfa"
+    },
+    {
+     "id": "beta",
+     "rotulo": "β",
+     "latex": "\\beta",
+     "exemplo": "\\beta:=1",
+     "dica": "beta"
+    },
+    {
+     "id": "gamma",
+     "rotulo": "γ",
+     "latex": "\\gamma",
+     "exemplo": "\\gamma:=1",
+     "dica": "gama"
+    },
+    {
+     "id": "delta",
+     "rotulo": "δ",
+     "latex": "\\delta",
+     "exemplo": "\\delta:=1",
+     "dica": "delta"
+    },
+    {
+     "id": "varepsilon",
+     "rotulo": "ε",
+     "latex": "\\varepsilon",
+     "exemplo": "\\varepsilon:=1",
+     "dica": "épsilon"
+    },
+    {
+     "id": "zeta",
+     "rotulo": "ζ",
+     "latex": "\\zeta",
+     "exemplo": "\\zeta:=1",
+     "dica": "zeta"
+    },
+    {
+     "id": "eta",
+     "rotulo": "η",
+     "latex": "\\eta",
+     "exemplo": "\\eta:=1",
+     "dica": "eta"
+    },
+    {
+     "id": "theta",
+     "rotulo": "θ",
+     "latex": "\\theta",
+     "exemplo": "\\theta:=1",
+     "dica": "teta"
+    },
+    {
+     "id": "iota",
+     "rotulo": "ι",
+     "latex": "\\iota",
+     "exemplo": "\\iota:=1",
+     "dica": "iota"
+    },
+    {
+     "id": "kappa",
+     "rotulo": "κ",
+     "latex": "\\kappa",
+     "exemplo": "\\kappa:=1",
+     "dica": "capa"
+    },
+    {
+     "id": "lambda",
+     "rotulo": "λ",
+     "latex": "\\lambda",
+     "exemplo": "\\lambda:=1",
+     "dica": "lambda"
+    },
+    {
+     "id": "mu",
+     "rotulo": "μ",
+     "latex": "\\mu",
+     "exemplo": "\\mu:=1",
+     "dica": "mi"
+    },
+    {
+     "id": "nu",
+     "rotulo": "ν",
+     "latex": "\\nu",
+     "exemplo": "\\nu:=1",
+     "dica": "ni"
+    },
+    {
+     "id": "xi",
+     "rotulo": "ξ",
+     "latex": "\\xi",
+     "exemplo": "\\xi:=1",
+     "dica": "csi"
+    },
+    {
+     "id": "rho",
+     "rotulo": "ρ",
+     "latex": "\\rho",
+     "exemplo": "\\rho:=1",
+     "dica": "rô"
+    },
+    {
+     "id": "sigma",
+     "rotulo": "σ",
+     "latex": "\\sigma",
+     "exemplo": "\\sigma:=1",
+     "dica": "sigma"
+    },
+    {
+     "id": "tau",
+     "rotulo": "τ",
+     "latex": "\\tau",
+     "exemplo": "\\tau:=1",
+     "dica": "tau"
+    },
+    {
+     "id": "upsilon",
+     "rotulo": "υ",
+     "latex": "\\upsilon",
+     "exemplo": "\\upsilon:=1",
+     "dica": "úpsilon"
+    },
+    {
+     "id": "varphi",
+     "rotulo": "φ",
+     "latex": "\\varphi",
+     "exemplo": "\\varphi:=1",
+     "dica": "fi"
+    },
+    {
+     "id": "chi",
+     "rotulo": "χ",
+     "latex": "\\chi",
+     "exemplo": "\\chi:=1",
+     "dica": "qui"
+    },
+    {
+     "id": "psi",
+     "rotulo": "ψ",
+     "latex": "\\psi",
+     "exemplo": "\\psi:=1",
+     "dica": "psi"
+    },
+    {
+     "id": "omega",
+     "rotulo": "ω",
+     "latex": "\\omega",
+     "exemplo": "\\omega:=1",
+     "dica": "ômega"
+    }
+   ]
+  },
+  {
+   "id": "gregas_maiusculas",
+   "nome": "Gregas maiúsculas",
+   "botoes": [
+    {
+     "id": "Gamma",
+     "rotulo": "Γ",
+     "latex": "\\Gamma",
+     "exemplo": "\\Gamma:=1",
+     "dica": "gama maiúsculo"
+    },
+    {
+     "id": "Delta",
+     "rotulo": "Δ",
+     "latex": "\\Delta",
+     "exemplo": "\\Delta:=1",
+     "dica": "delta maiúsculo"
+    },
+    {
+     "id": "Theta",
+     "rotulo": "Θ",
+     "latex": "\\Theta",
+     "exemplo": "\\Theta:=1",
+     "dica": "teta maiúsculo"
+    },
+    {
+     "id": "Lambda",
+     "rotulo": "Λ",
+     "latex": "\\Lambda",
+     "exemplo": "\\Lambda:=1",
+     "dica": "lambda maiúsculo"
+    },
+    {
+     "id": "Xi",
+     "rotulo": "Ξ",
+     "latex": "\\Xi",
+     "exemplo": "\\Xi:=1",
+     "dica": "csi maiúsculo"
+    },
+    {
+     "id": "Pi",
+     "rotulo": "Π",
+     "latex": "\\Pi",
+     "exemplo": "\\Pi:=1",
+     "dica": "pi maiúsculo (nome, não o produtório)"
+    },
+    {
+     "id": "Sigma",
+     "rotulo": "Σ",
+     "latex": "\\Sigma",
+     "exemplo": "\\Sigma:=1",
+     "dica": "sigma maiúsculo (nome, não o somatório)"
+    },
+    {
+     "id": "Phi",
+     "rotulo": "Φ",
+     "latex": "\\Phi",
+     "exemplo": "\\Phi:=1",
+     "dica": "phi maiúsculo"
+    },
+    {
+     "id": "Psi",
+     "rotulo": "Ψ",
+     "latex": "\\Psi",
+     "exemplo": "\\Psi:=1",
+     "dica": "psi maiúsculo"
+    },
+    {
+     "id": "Omega",
+     "rotulo": "Ω",
+     "latex": "\\Omega",
+     "exemplo": "\\Omega:=1",
+     "dica": "ômega maiúsculo"
+    }
+   ]
+  },
+  {
+   "id": "constantes",
+   "nome": "Constantes",
+   "botoes": [
+    {
+     "id": "quadro",
+     "rotulo": "quadro",
+     "latex": "",
+     "exemplo": "",
+     "dica": "abrir o quadro de constantes, por área",
+     "comando": "constantes"
+    },
+    {
+     "id": "pi",
+     "rotulo": "π",
+     "dica": "Pi",
+     "latex": "\\pi",
+     "exemplo": "\\pi="
+    },
+    {
+     "id": "e",
+     "rotulo": "e",
+     "dica": "Número de Euler",
+     "latex": "e",
+     "exemplo": "e="
+    }
+   ]
+  },
+  {
+   "id": "unidades",
+   "nome": "Unidades",
+   "botoes": [
+    {
+     "id": "colchetes",
+     "rotulo": "[ ]",
+     "icone": "unidades",
+     "dica": "Colchetes de unidade (Ctrl+U)",
+     "latex": "\\left\\lbrack \\mathrm{#?}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{m}\\right\\rbrack ="
+    },
+    {
+     "id": "m",
+     "rotulo": "m",
+     "grandeza": "comprimento",
+     "latex": "\\left\\lbrack \\mathrm{m}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{m}\\right\\rbrack ="
+    },
+    {
+     "id": "mm",
+     "rotulo": "mm",
+     "grandeza": "comprimento",
+     "latex": "\\left\\lbrack \\mathrm{mm}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{mm}\\right\\rbrack ="
+    },
+    {
+     "id": "cm",
+     "rotulo": "cm",
+     "grandeza": "comprimento",
+     "latex": "\\left\\lbrack \\mathrm{cm}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{cm}\\right\\rbrack ="
+    },
+    {
+     "id": "km",
+     "rotulo": "km",
+     "grandeza": "comprimento",
+     "latex": "\\left\\lbrack \\mathrm{km}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{km}\\right\\rbrack ="
+    },
+    {
+     "id": "um",
+     "rotulo": "µm",
+     "grandeza": "comprimento",
+     "latex": "\\left\\lbrack \\mathrm{\\mu m}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{\\mu m}\\right\\rbrack ="
+    },
+    {
+     "id": "m2",
+     "rotulo": "m²",
+     "grandeza": "área e volume",
+     "latex": "\\left\\lbrack \\mathrm{m^{2}}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{m^{2}}\\right\\rbrack ="
+    },
+    {
+     "id": "m3",
+     "rotulo": "m³",
+     "grandeza": "área e volume",
+     "latex": "\\left\\lbrack \\mathrm{m^{3}}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{m^{3}}\\right\\rbrack ="
+    },
+    {
+     "id": "L",
+     "rotulo": "L",
+     "grandeza": "área e volume",
+     "latex": "\\left\\lbrack \\mathrm{L}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{L}\\right\\rbrack ="
+    },
+    {
+     "id": "kg",
+     "rotulo": "kg",
+     "grandeza": "massa e tempo",
+     "latex": "\\left\\lbrack \\mathrm{kg}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{kg}\\right\\rbrack ="
+    },
+    {
+     "id": "g",
+     "rotulo": "g",
+     "grandeza": "massa e tempo",
+     "latex": "\\left\\lbrack \\mathrm{g}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{g}\\right\\rbrack ="
+    },
+    {
+     "id": "s",
+     "rotulo": "s",
+     "grandeza": "massa e tempo",
+     "latex": "\\left\\lbrack \\mathrm{s}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{s}\\right\\rbrack ="
+    },
+    {
+     "id": "min",
+     "rotulo": "min",
+     "grandeza": "massa e tempo",
+     "latex": "\\left\\lbrack \\mathrm{min}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{min}\\right\\rbrack ="
+    },
+    {
+     "id": "h",
+     "rotulo": "h",
+     "grandeza": "massa e tempo",
+     "latex": "\\left\\lbrack \\mathrm{h}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{h}\\right\\rbrack ="
+    },
+    {
+     "id": "N",
+     "rotulo": "N",
+     "grandeza": "força e pressão",
+     "latex": "\\left\\lbrack \\mathrm{N}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{N}\\right\\rbrack ="
+    },
+    {
+     "id": "kN",
+     "rotulo": "kN",
+     "grandeza": "força e pressão",
+     "latex": "\\left\\lbrack \\mathrm{kN}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{kN}\\right\\rbrack ="
+    },
+    {
+     "id": "Pa",
+     "rotulo": "Pa",
+     "grandeza": "força e pressão",
+     "latex": "\\left\\lbrack \\mathrm{Pa}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{Pa}\\right\\rbrack ="
+    },
+    {
+     "id": "kPa",
+     "rotulo": "kPa",
+     "grandeza": "força e pressão",
+     "latex": "\\left\\lbrack \\mathrm{kPa}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{kPa}\\right\\rbrack ="
+    },
+    {
+     "id": "MPa",
+     "rotulo": "MPa",
+     "grandeza": "força e pressão",
+     "latex": "\\left\\lbrack \\mathrm{MPa}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{MPa}\\right\\rbrack ="
+    },
+    {
+     "id": "bar",
+     "rotulo": "bar",
+     "grandeza": "força e pressão",
+     "latex": "\\left\\lbrack \\mathrm{bar}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{bar}\\right\\rbrack ="
+    },
+    {
+     "id": "J",
+     "rotulo": "J",
+     "grandeza": "energia e potência",
+     "latex": "\\left\\lbrack \\mathrm{J}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{J}\\right\\rbrack ="
+    },
+    {
+     "id": "kJ",
+     "rotulo": "kJ",
+     "grandeza": "energia e potência",
+     "latex": "\\left\\lbrack \\mathrm{kJ}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{kJ}\\right\\rbrack ="
+    },
+    {
+     "id": "W",
+     "rotulo": "W",
+     "grandeza": "energia e potência",
+     "latex": "\\left\\lbrack \\mathrm{W}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{W}\\right\\rbrack ="
+    },
+    {
+     "id": "kW",
+     "rotulo": "kW",
+     "grandeza": "energia e potência",
+     "latex": "\\left\\lbrack \\mathrm{kW}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{kW}\\right\\rbrack ="
+    },
+    {
+     "id": "V",
+     "rotulo": "V",
+     "grandeza": "elétricas",
+     "latex": "\\left\\lbrack \\mathrm{V}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{V}\\right\\rbrack ="
+    },
+    {
+     "id": "mV",
+     "rotulo": "mV",
+     "grandeza": "elétricas",
+     "latex": "\\left\\lbrack \\mathrm{mV}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{mV}\\right\\rbrack ="
+    },
+    {
+     "id": "A",
+     "rotulo": "A",
+     "grandeza": "elétricas",
+     "latex": "\\left\\lbrack \\mathrm{A}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{A}\\right\\rbrack ="
+    },
+    {
+     "id": "mA",
+     "rotulo": "mA",
+     "grandeza": "elétricas",
+     "latex": "\\left\\lbrack \\mathrm{mA}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{mA}\\right\\rbrack ="
+    },
+    {
+     "id": "ohm",
+     "rotulo": "Ω",
+     "grandeza": "elétricas",
+     "latex": "\\left\\lbrack \\mathrm{\\Omega}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{\\Omega}\\right\\rbrack ="
+    },
+    {
+     "id": "kohm",
+     "rotulo": "kΩ",
+     "grandeza": "elétricas",
+     "latex": "\\left\\lbrack \\mathrm{k\\Omega}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{k\\Omega}\\right\\rbrack ="
+    },
+    {
+     "id": "Hz",
+     "rotulo": "Hz",
+     "grandeza": "elétricas",
+     "latex": "\\left\\lbrack \\mathrm{Hz}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{Hz}\\right\\rbrack ="
+    },
+    {
+     "id": "C",
+     "rotulo": "°C",
+     "grandeza": "temperatura e ângulo",
+     "latex": "\\left\\lbrack \\mathrm{°C}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{°C}\\right\\rbrack ="
+    },
+    {
+     "id": "K",
+     "rotulo": "K",
+     "grandeza": "temperatura e ângulo",
+     "latex": "\\left\\lbrack \\mathrm{K}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{K}\\right\\rbrack ="
+    },
+    {
+     "id": "grau",
+     "rotulo": "°",
+     "grandeza": "temperatura e ângulo",
+     "latex": "\\left\\lbrack \\mathrm{°}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{°}\\right\\rbrack ="
+    },
+    {
+     "id": "rad",
+     "rotulo": "rad",
+     "grandeza": "temperatura e ângulo",
+     "latex": "\\left\\lbrack \\mathrm{rad}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{rad}\\right\\rbrack ="
+    }
+   ]
+  },
+  {
+   "id": "matrizes",
+   "nome": "Matrizes",
+   "botoes": [
+    {
+     "id": "matriz",
+     "rotulo": "[ ]",
+     "latex": "",
+     "exemplo": "",
+     "dica": "matriz nova: escolha linhas e colunas (Ctrl+M)",
+     "comando": "matriz",
+     "icone": "matriz"
+    },
+    {
+     "id": "indice",
+     "rotulo": "v[i]",
+     "latex": "#@_{\\left\\lbrack #?\\right\\rbrack }",
+     "exemplo": "\\operatorname{identidade}\\left(2\\right)_{\\left\\lbrack 1;1\\right\\rbrack }=",
+     "dica": "elemento: v[i] ou M[linha; coluna], a partir de 1 (tecla [ depois do nome)"
+    },
+    {
+     "id": "transposta",
+     "rotulo": "Aᵀ",
+     "latex": "#@^{T}",
+     "exemplo": "\\begin{bmatrix}1&2\\end{bmatrix}^{T}=",
+     "dica": "transposta"
+    },
+    {
+     "id": "inversa",
+     "rotulo": "A⁻¹",
+     "latex": "#@^{-1}",
+     "exemplo": "\\begin{bmatrix}2&0\\\\0&4\\end{bmatrix}^{-1}=",
+     "dica": "inversa"
+    },
+    {
+     "id": "vetorial",
+     "rotulo": "×",
+     "latex": "\\times ",
+     "exemplo": "\\begin{bmatrix}1\\\\0\\\\0\\end{bmatrix}\\times\\begin{bmatrix}0\\\\1\\\\0\\end{bmatrix}=",
+     "dica": "produto vetorial (vetores de 3 elementos)"
+    },
+    {
+     "id": "det",
+     "rotulo": "det",
+     "latex": "\\operatorname{det}\\left(#0\\right)",
+     "exemplo": "\\operatorname{det}\\left(\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}\\right)=",
+     "dica": "determinante"
+    },
+    {
+     "id": "traco",
+     "rotulo": "traço",
+     "latex": "\\operatorname{traço}\\left(#0\\right)",
+     "exemplo": "\\operatorname{traço}\\left(\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}\\right)=",
+     "dica": "traço (soma da diagonal)"
+    },
+    {
+     "id": "posto",
+     "rotulo": "posto",
+     "latex": "\\operatorname{posto}\\left(#0\\right)",
+     "exemplo": "\\operatorname{posto}\\left(\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}\\right)=",
+     "dica": "posto"
+    },
+    {
+     "id": "norma",
+     "rotulo": "norma",
+     "latex": "\\operatorname{norma}\\left(#0\\right)",
+     "exemplo": "\\operatorname{norma}\\left(\\begin{bmatrix}3\\\\4\\end{bmatrix}\\right)=",
+     "dica": "norma (comprimento do vetor)"
+    },
+    {
+     "id": "linhas",
+     "rotulo": "linhas",
+     "latex": "\\operatorname{linhas}\\left(#0\\right)",
+     "exemplo": "\\operatorname{linhas}\\left(\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}\\right)=",
+     "dica": "número de linhas"
+    },
+    {
+     "id": "colunas",
+     "rotulo": "colunas",
+     "latex": "\\operatorname{colunas}\\left(#0\\right)",
+     "exemplo": "\\operatorname{colunas}\\left(\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}\\right)=",
+     "dica": "número de colunas"
+    },
+    {
+     "id": "identidade",
+     "rotulo": "I",
+     "latex": "\\operatorname{identidade}\\left(#0\\right)",
+     "exemplo": "\\operatorname{identidade}\\left(3\\right)=",
+     "dica": "matriz identidade n × n"
+    },
+    {
+     "id": "autovalores",
+     "rotulo": "autoval.",
+     "latex": "\\operatorname{autovalores}\\left(#0\\right)",
+     "exemplo": "\\operatorname{autovalores}\\left(\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix}\\right)=",
+     "dica": "autovalores"
+    },
+    {
+     "id": "aumentar",
+     "rotulo": "aumentar",
+     "latex": "\\operatorname{aumentar}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{aumentar}\\left(\\begin{bmatrix}1\\\\2\\end{bmatrix};\\begin{bmatrix}3\\\\4\\end{bmatrix}\\right)=",
+     "dica": "junta as colunas lado a lado"
+    },
+    {
+     "id": "empilhar",
+     "rotulo": "empilhar",
+     "latex": "\\operatorname{empilhar}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{empilhar}\\left(\\begin{bmatrix}1&2\\end{bmatrix};\\begin{bmatrix}3&4\\end{bmatrix}\\right)=",
+     "dica": "junta as linhas, uma embaixo da outra"
+    },
+    {
+     "id": "submatriz",
+     "rotulo": "submatriz",
+     "latex": "\\operatorname{submatriz}\\left(#0;#?;#?;#?;#?\\right)",
+     "exemplo": "\\operatorname{submatriz}\\left(\\begin{bmatrix}1&2\\\\3&4\\end{bmatrix};1;2;2;2\\right)=",
+     "dica": "submatriz(M; linha1; linha2; coluna1; coluna2)"
+    }
+   ]
+  },
+  {
+   "id": "complexos",
+   "nome": "Complexos",
+   "botoes": [
+    {
+     "id": "i",
+     "rotulo": "i",
+     "latex": "i",
+     "exemplo": "3+4i=",
+     "dica": "unidade imaginária (j também vale)"
+    },
+    {
+     "id": "j",
+     "rotulo": "j",
+     "latex": "j",
+     "exemplo": "3+4j=",
+     "dica": "unidade imaginária, como na eletrônica"
+    },
+    {
+     "id": "angulo",
+     "rotulo": "∠",
+     "latex": "\\angle ",
+     "exemplo": "5\\angle 30\\degree=",
+     "dica": "forma polar: módulo ∠ ângulo"
+    },
+    {
+     "id": "Re",
+     "rotulo": "Re",
+     "latex": "\\operatorname{Re}\\left(#0\\right)",
+     "exemplo": "\\operatorname{Re}\\left(3+4i\\right)=",
+     "dica": "parte real"
+    },
+    {
+     "id": "Im",
+     "rotulo": "Im",
+     "latex": "\\operatorname{Im}\\left(#0\\right)",
+     "exemplo": "\\operatorname{Im}\\left(3+4i\\right)=",
+     "dica": "parte imaginária"
+    },
+    {
+     "id": "arg",
+     "rotulo": "arg",
+     "latex": "\\operatorname{arg}\\left(#0\\right)",
+     "exemplo": "\\operatorname{arg}\\left(i\\right)=",
+     "dica": "ângulo (argumento)"
+    },
+    {
+     "id": "conj",
+     "rotulo": "conj",
+     "latex": "\\operatorname{conj}\\left(#0\\right)",
+     "exemplo": "\\operatorname{conj}\\left(3+4i\\right)=",
+     "dica": "conjugado"
+    },
+    {
+     "id": "polar",
+     "rotulo": "polar",
+     "latex": "\\operatorname{polar}\\left(#0\\right)",
+     "exemplo": "\\operatorname{polar}\\left(3+4i\\right)=",
+     "dica": "mostra na forma polar (ou cria de módulo e ângulo)"
+    },
+    {
+     "id": "ret",
+     "rotulo": "ret",
+     "latex": "\\operatorname{ret}\\left(#0\\right)",
+     "exemplo": "\\operatorname{ret}\\left(5\\angle 30\\degree\\right)=",
+     "dica": "mostra na forma retangular"
+    }
+   ]
+  },
+  {
+   "id": "faixas",
+   "nome": "Faixas e ±∞",
+   "botoes": [
+    {
+     "id": "faixa",
+     "rotulo": "a..b",
+     "latex": "#?\\ldots #?",
+     "exemplo": "k:=0\\ldots 5",
+     "dica": "faixa de 1 em 1 (digite 0..5)"
+    },
+    {
+     "id": "faixa_passo",
+     "rotulo": "a;s..b",
+     "latex": "#?;#?\\ldots #?",
+     "exemplo": "k:=0;0{,}5\\ldots 2",
+     "dica": "faixa com passo: início; segundo..fim"
+    },
+    {
+     "id": "maismenos",
+     "rotulo": "±",
+     "latex": "\\pm ",
+     "exemplo": "2\\pm 1=",
+     "dica": "mais ou menos: dá os dois valores (digite +-)"
+    },
+    {
+     "id": "infinito",
+     "rotulo": "∞",
+     "latex": "\\infty ",
+     "exemplo": "\\sum_{n=1}^{\\infty }\\frac{1}{n^{2}}=",
+     "dica": "infinito, só nos limites do Σ, do Π, da integral e do lim (digite oo)"
+    }
+   ]
+  },
+  {
+   "id": "sistemas",
+   "nome": "Sistemas",
+   "botoes": [
+    {
+     "id": "resolverlin",
+     "rotulo": "resolverlin",
+     "latex": "\\operatorname{resolverlin}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{resolverlin}\\left(\\begin{bmatrix}2&1\\\\1&3\\end{bmatrix};\\begin{bmatrix}3\\\\5\\end{bmatrix}\\right)=",
+     "dica": "resolverlin(A; b): o x de A·x = b, exato"
+    },
+    {
+     "id": "resolver_sistema",
+     "rotulo": "resolver[ ]",
+     "latex": "\\operatorname{resolver}\\left(\\begin{bmatrix}#0\\\\#?\\end{bmatrix};\\begin{bmatrix}#?\\\\#?\\end{bmatrix};\\begin{bmatrix}#?\\\\#?\\end{bmatrix}\\right)",
+     "exemplo": "\\operatorname{resolver}\\left(\\begin{bmatrix}x+y=3\\\\x-y=1\\end{bmatrix};\\begin{bmatrix}x\\\\y\\end{bmatrix};\\begin{bmatrix}0\\\\0\\end{bmatrix}\\right)=",
+     "dica": "sistema: equações, incógnitas e chutes"
+    },
+    {
+     "id": "isolar_sistema",
+     "rotulo": "isolar[ ]",
+     "latex": "\\operatorname{isolar}\\left(\\begin{bmatrix}#0\\\\#?\\end{bmatrix};\\begin{bmatrix}#?\\\\#?\\end{bmatrix}\\right)\\to",
+     "exemplo": "\\operatorname{isolar}\\left(\\begin{bmatrix}x+y=S\\\\x-y=D\\end{bmatrix};\\begin{bmatrix}x\\\\y\\end{bmatrix}\\right)\\to",
+     "dica": "sistema linear em letras: equações e letras (duas ou três)"
+    },
+    {
+     "id": "raizes",
+     "rotulo": "raízes",
+     "latex": "\\operatorname{raizes}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{raizes}\\left(x^2-5\\cdot x+6;x\\right)=",
+     "dica": "raízes do polinômio em x"
+    }
+   ]
+  },
+  {
+   "id": "estatistica",
+   "nome": "Estatística",
+   "botoes": [
+    {
+     "id": "media",
+     "rotulo": "média",
+     "latex": "\\operatorname{media}\\left(#0\\right)",
+     "exemplo": "\\operatorname{media}\\left(\\begin{bmatrix}1\\\\2\\\\3\\\\4\\end{bmatrix}\\right)=",
+     "dica": "média"
+    },
+    {
+     "id": "mediana",
+     "rotulo": "mediana",
+     "latex": "\\operatorname{mediana}\\left(#0\\right)",
+     "exemplo": "\\operatorname{mediana}\\left(\\begin{bmatrix}1\\\\2\\\\3\\\\4\\end{bmatrix}\\right)=",
+     "dica": "mediana"
+    },
+    {
+     "id": "moda",
+     "rotulo": "moda",
+     "latex": "\\operatorname{moda}\\left(#0\\right)",
+     "exemplo": "\\operatorname{moda}\\left(\\begin{bmatrix}1\\\\2\\\\2\\\\3\\end{bmatrix}\\right)=",
+     "dica": "o valor que mais se repete"
+    },
+    {
+     "id": "soma",
+     "rotulo": "soma",
+     "latex": "\\operatorname{soma}\\left(#0\\right)",
+     "exemplo": "\\operatorname{soma}\\left(\\begin{bmatrix}1\\\\2\\\\3\\\\4\\end{bmatrix}\\right)=",
+     "dica": "soma dos elementos"
+    },
+    {
+     "id": "desvio",
+     "rotulo": "desvio",
+     "latex": "\\operatorname{desvio}\\left(#0\\right)",
+     "exemplo": "\\operatorname{desvio}\\left(\\begin{bmatrix}1\\\\2\\\\3\\\\4\\end{bmatrix}\\right)=",
+     "dica": "desvio-padrão da amostra (n − 1)"
+    },
+    {
+     "id": "desviop",
+     "rotulo": "desviop",
+     "latex": "\\operatorname{desviop}\\left(#0\\right)",
+     "exemplo": "\\operatorname{desviop}\\left(\\begin{bmatrix}1\\\\2\\\\3\\\\4\\end{bmatrix}\\right)=",
+     "dica": "desvio-padrão da população (n)"
+    },
+    {
+     "id": "variancia",
+     "rotulo": "variância",
+     "latex": "\\operatorname{variancia}\\left(#0\\right)",
+     "exemplo": "\\operatorname{variancia}\\left(\\begin{bmatrix}1\\\\2\\\\3\\\\4\\end{bmatrix}\\right)=",
+     "dica": "variância da amostra (n − 1)"
+    },
+    {
+     "id": "variancap",
+     "rotulo": "variânciap",
+     "latex": "\\operatorname{variancap}\\left(#0\\right)",
+     "exemplo": "\\operatorname{variancap}\\left(\\begin{bmatrix}1\\\\2\\\\3\\\\4\\end{bmatrix}\\right)=",
+     "dica": "variância da população (n)"
+    },
+    {
+     "id": "quartil",
+     "rotulo": "quartil",
+     "latex": "\\operatorname{quartil}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{quartil}\\left(\\begin{bmatrix}1\\\\2\\\\3\\\\4\\end{bmatrix};1\\right)=",
+     "dica": "quartil(v; q), q de 0 a 4"
+    },
+    {
+     "id": "percentil",
+     "rotulo": "percentil",
+     "latex": "\\operatorname{percentil}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{percentil}\\left(\\begin{bmatrix}1\\\\2\\\\3\\\\4\\end{bmatrix};0{,}9\\right)=",
+     "dica": "percentil(v; p), p de 0 a 1"
+    },
+    {
+     "id": "correlacao",
+     "rotulo": "correlação",
+     "latex": "\\operatorname{correlacao}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{correlacao}\\left(\\begin{bmatrix}1\\\\2\\\\3\\end{bmatrix};\\begin{bmatrix}3\\\\2\\\\1\\end{bmatrix}\\right)=",
+     "dica": "r de Pearson"
+    },
+    {
+     "id": "regressao",
+     "rotulo": "regressão",
+     "latex": "\\operatorname{regressao}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{regressao}\\left(\\begin{bmatrix}0\\\\1\\\\2\\end{bmatrix};\\begin{bmatrix}1\\\\3\\\\5\\end{bmatrix}\\right)=",
+     "dica": "reta y = a·x + b: [inclinação | intercepto | r²]"
+    },
+    {
+     "id": "ajusteparabola",
+     "rotulo": "ajuste: parábola",
+     "latex": "\\operatorname{ajusteparabola}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{ajusteparabola}\\left(\\begin{bmatrix}0\\\\1\\\\2\\\\3\\end{bmatrix};\\begin{bmatrix}1\\\\2\\\\5\\\\10\\end{bmatrix}\\right)=",
+     "dica": "parábola y = a·x² + b·x + c: [a | b | c | R²]"
+    },
+    {
+     "id": "ajusteexp",
+     "rotulo": "ajuste: exponencial",
+     "latex": "\\operatorname{ajusteexp}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{ajusteexp}\\left(\\begin{bmatrix}0\\\\1\\\\2\\end{bmatrix};\\begin{bmatrix}2\\\\4\\\\8\\end{bmatrix}\\right)=",
+     "dica": "exponencial y = A·e^(k·x), com y > 0: [A | k | R²]"
+    }
+   ]
+  },
+  {
+   "id": "simbolico",
+   "nome": "Simbólico",
+   "botoes": [
+    {
+     "id": "seta",
+     "rotulo": "→",
+     "latex": "\\to ",
+     "exemplo": "\\left(a+b\\right)^{2}-a^{2}\\to ",
+     "dica": "resultado simbólico no fim (Ctrl+.)",
+     "icone": "simbolico"
+    },
+    {
+     "id": "simplificar",
+     "rotulo": "simplificar",
+     "latex": "\\operatorname{simplificar}\\left(#0\\right)",
+     "exemplo": "\\operatorname{simplificar}\\left(\\sin\\left(x\\right)^{2}+\\cos\\left(x\\right)^{2}\\right)\\to ",
+     "dica": "simplificar, no →"
+    },
+    {
+     "id": "expandir",
+     "rotulo": "expandir",
+     "latex": "\\operatorname{expandir}\\left(#0\\right)",
+     "exemplo": "\\operatorname{expandir}\\left(\\left(a+b\\right)^{2}\\right)\\to ",
+     "dica": "expandir, no →"
+    },
+    {
+     "id": "fatorar",
+     "rotulo": "fatorar",
+     "latex": "\\operatorname{fatorar}\\left(#0\\right)",
+     "exemplo": "\\operatorname{fatorar}\\left(x^{2}-1\\right)\\to ",
+     "dica": "fatorar, no →"
+    },
+    {
+     "id": "lim",
+     "rotulo": "lim",
+     "latex": "\\lim_{#?\\to #?}#?",
+     "exemplo": "\\lim_{x\\to 0}\\frac{\\sin\\left(x\\right)}{x}=",
+     "dica": "limite (no = e no →)"
+    },
+    {
+     "id": "integral_indef",
+     "rotulo": "∫ dx",
+     "latex": "\\int #0\\,\\mathrm{d}x",
+     "exemplo": "\\int x^{2}\\,\\mathrm{d}x\\to ",
+     "dica": "integral indefinida, no →"
+    }
+   ]
+  },
+  {
+   "id": "texto",
+   "nome": "Texto",
+   "botoes": [
+    {
+     "id": "aspas",
+     "rotulo": "\"…\"",
+     "latex": "\\text{\"\"}",
+     "exemplo": "\\operatorname{comprimento}\\left(\\text{\"\"}\\right)+\\operatorname{comprimento}\\left(\\text{\"aço\"}\\right)=",
+     "dica": "texto entre aspas (tecla \")"
+    },
+    {
+     "id": "juntar",
+     "rotulo": "juntar",
+     "latex": "\\operatorname{juntar}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{juntar}\\left(\\text{\"a\"};\\text{\"b\"}\\right)=",
+     "dica": "junta textos"
+    },
+    {
+     "id": "comprimento",
+     "rotulo": "comprimento",
+     "latex": "\\operatorname{comprimento}\\left(#0\\right)",
+     "exemplo": "\\operatorname{comprimento}\\left(\\text{\"aço\"}\\right)=",
+     "dica": "número de letras"
+    },
+    {
+     "id": "maiusculas",
+     "rotulo": "MAIÚSC.",
+     "latex": "\\operatorname{maiusculas}\\left(#0\\right)",
+     "exemplo": "\\operatorname{maiusculas}\\left(\\text{\"aço\"}\\right)=",
+     "dica": "maiúsculas"
+    },
+    {
+     "id": "minusculas",
+     "rotulo": "minúsc.",
+     "latex": "\\operatorname{minusculas}\\left(#0\\right)",
+     "exemplo": "\\operatorname{minusculas}\\left(\\text{\"AÇO\"}\\right)=",
+     "dica": "minúsculas"
+    },
+    {
+     "id": "trocar",
+     "rotulo": "trocar",
+     "latex": "\\operatorname{trocar}\\left(#0;#?;#?\\right)",
+     "exemplo": "\\operatorname{trocar}\\left(\\text{\"aço 1020\"};\\text{\"1020\"};\\text{\"1045\"}\\right)=",
+     "dica": "troca um pedaço por outro"
+    },
+    {
+     "id": "texto",
+     "rotulo": "texto(x)",
+     "latex": "\\operatorname{texto}\\left(#0;#?\\right)",
+     "exemplo": "\\operatorname{texto}\\left(3{,}14159;2\\right)=",
+     "dica": "número em texto, com as casas"
+    },
+    {
+     "id": "numero",
+     "rotulo": "número(t)",
+     "latex": "\\operatorname{numero}\\left(#0\\right)",
+     "exemplo": "\\operatorname{numero}\\left(\\text{\"2,5\"}\\right)=",
+     "dica": "texto em número"
+    }
+   ]
+  },
+  {
+   "id": "programacao",
+   "nome": "Programação",
+   "botoes": [
+    {
+     "id": "se_bloco",
+     "rotulo": "se…",
+     "latex": "",
+     "exemplo": "",
+     "dica": "se em bloco",
+     "emBreve": true
+    },
+    {
+     "id": "para",
+     "rotulo": "para",
+     "latex": "",
+     "exemplo": "",
+     "dica": "repetir para",
+     "emBreve": true
+    },
+    {
+     "id": "enquanto",
+     "rotulo": "enquanto",
+     "latex": "",
+     "exemplo": "",
+     "dica": "repetir enquanto",
+     "emBreve": true
+    }
+   ]
+  },
+  {
+   "id": "graficos",
+   "nome": "Gráficos",
+   "botoes": [
+    {
+     "id": "grafico2d",
+     "rotulo": "2D",
+     "latex": "",
+     "exemplo": "",
+     "dica": "inserir gráfico 2D no ponto (Ctrl+G)",
+     "comando": "inserir_grafico",
+     "icone": "grafico"
+    },
+    {
+     "id": "grafico3d",
+     "rotulo": "3D",
+     "latex": "",
+     "exemplo": "",
+     "dica": "inserir gráfico 3D (superfície z(x; y)) no ponto",
+     "comando": "inserir_grafico3d"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,12 @@
+# MC Livre: casos de referência de temperatura
+# Regra T1 das temperaturas.
+# °C e °F sozinhos = temperatura absoluta. 0 °C = 273,15 K (NIST SP 811 / BIPM); °F = °C · 9/5 + 32.
+# Colunas: expressao;esperado;aviso;fonte
+expressao;esperado;aviso;fonte
+20 [°C] + 5 [K];25 [°C];;absoluta + diferença = absoluta
+30 [°C] - 20 [°C];10 [K];;absoluta - absoluta = diferença
+20 [°C] = [K];293,15 [K];;conversão NIST SP 811
+68 [°F] = [°C];20 [°C];;(68 - 32) · 5/9
+-40 [°C] = [°F];-40 [°F];;ponto em que as escalas coincidem
+2 * (20 [°C]);586,3 [K];temperatura em °C convertida para kelvin;regra T1
+20 [°C] + 30 [°C];596,3 [K];temperatura em °C convertida para kelvin;regra T1

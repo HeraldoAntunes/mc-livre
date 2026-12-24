@@ -1,0 +1,31 @@
+# MC Livre: o que nunca entra no Git
+node_modules/
+dist/
+target/
+build/
+.venv/
+__pycache__/
+*.pyc
+.cache/
+.pytest_cache/
+.ruff_cache/
+# cópia de estudo do EngineeringPaper.xyz: fora do Git
+base-ep/
+# saídas e rascunhos gerados por agentes
+files/
+# memoriais de teste gerados e dados locais do programa
+.mc-livre/
+*.log
+# segredos e certificados (nunca)
+*.pfx
+*.p12
+.env
+.env.*
+# sistema
+Thumbs.db
+desktop.ini
+# Tauri: esquemas gerados na montagem
+janela/gen/
+.venv-build/
+
+# capturas de tela e relatórios de testes locais (nunca vão a público)

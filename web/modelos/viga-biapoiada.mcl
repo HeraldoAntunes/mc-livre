@@ -1,0 +1,91 @@
+mc-livre 1
+titulo: Viga biapoiada com carga distribuída
+papel: A4 retrato
+criado_por: professor
+
+::: texto {id=t1 x=20 y=20 w=131,4 h=19,6}
+# Viga biapoiada com carga distribuída
+Dados inventados, para mostrar o caminho da conta. Não serve de projeto:
+as normas pedem combinações de carga e coeficientes que não estão aqui.
+:::
+
+::: formula {id=f1 x=20 y=46 w=45,2 h=12,1 legenda=carga}
+q := 10 [kN/m]
+:::
+
+::: formula {id=f2 x=80 y=46 w=35,1 h=9,2 legenda=vão}
+L := 5 [m]
+:::
+
+::: formula {id=f3 x=135 y=46 w=55,6 h=9,2 legenda=elasticidade}
+E := 25 [GPa]
+:::
+
+::: formula {id=f4 x=20 y=61 w=43,9 h=9,2 legenda=largura}
+b := 15 [cm]
+:::
+
+::: formula {id=f5 x=80 y=61 w=42,8 h=9,2 legenda=altura}
+h := 40 [cm]
+:::
+
+::: texto {id=t2 x=20 y=74 w=57,5 h=7,5}
+**Esforços**
+:::
+
+::: formula {id=f6 x=20 y=83 w=74,8 h=12,5 legenda="cortante no apoio"}
+(q * L) / 2 = [kN]
+:::
+
+::: formula {id=f7 x=105 y=83 w=64,1 h=13,2}
+M(x) := (q * L * x) / 2 - (q * x^2) / 2
+:::
+
+::: formula {id=f8 x=20 y=99 w=115,8 h=11,9 legenda="momento no meio do vão"}
+M(L / 2) = [kN*m]
+:::
+
+::: texto {id=t3 x=20 y=116 w=57,5 h=7,5}
+**Tensão e flecha**
+:::
+
+::: formula {id=f9 x=20 y=125 w=28 h=12,7}
+I := (b * h^3) / 12
+:::
+
+::: formula {id=f10 x=105 y=125 w=64,7 h=9,2 legenda=inércia}
+I = [cm^4]
+:::
+
+::: formula {id=f11 x=20 y=141 w=39,4 h=14,2}
+σ := (M(L / 2) * h) / (2 * I)
+:::
+
+::: formula {id=f12 x=105 y=143 w=76,3 h=9,2 legenda="tensão máxima"}
+σ = [MPa]
+casas: 2
+:::
+
+::: formula {id=f13 x=20 y=158 w=39,8 h=13,2}
+f := (5 * q * L^4) / (384 * E * I)
+:::
+
+::: formula {id=f14 x=105 y=160 w=58,7 h=9,2 legenda=flecha}
+f = [mm]
+casas: 2
+:::
+
+::: formula {id=f15 x=20 y=176 w=145,4 h=11,9 legenda="flecha: limite de exemplo"}
+se(f <= L / 250; "passa"; "não passa") =
+:::
+
+::: grafico {id=g1 x=20 y=193 w=129,5 h=87}
+titulo: Momento fletor
+variavel: x
+de: 0 [m]
+ate: L
+curva: M(x)
+unidade_x: m
+unidade_y: kN*m
+rotulo_y: Momento
+:::

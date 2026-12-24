@@ -1,0 +1,65 @@
+mc-livre 1
+titulo: Circuito RC: carga do capacitor
+papel: A4 retrato
+criado_por: professor
+
+::: texto {id=t1 x=20 y=20 w=111,4 h=14,4}
+# Circuito RC: carga do capacitor
+Dados inventados. Troque os valores de cima, e o resto se refaz.
+:::
+
+::: formula {id=f1 x=20 y=42 w=42,7 h=9,2 legenda=fonte}
+V_f := 12 [V]
+:::
+
+::: formula {id=f2 x=80 y=42 w=45,4 h=9,2 legenda=resistor}
+R := 10 [kΩ]
+:::
+
+::: formula {id=f3 x=140 y=42 w=50,9 h=9,2 legenda=capacitor}
+C := 100 [µF]
+:::
+
+::: texto {id=t2 x=20 y=57 w=80 h=7,5}
+**Constante de tempo e corrente no começo**
+:::
+
+::: formula {id=f4 x=20 y=67 w=120 h=9,2 legenda="constante de tempo"}
+τ := R * C
+substituir: sim
+:::
+
+::: formula {id=f5 x=20 y=82 w=102,9 h=13 legenda="corrente em t = 0"}
+V_f / R = [mA]
+substituir: sim
+:::
+
+::: texto {id=t3 x=20 y=102 w=103,3 h=7,5}
+**Tensão no capacitor** e tempo para chegar a 90 % da fonte
+:::
+
+::: formula {id=f6 x=20 y=112 w=56,6 h=11,6}
+v(t) := V_f * (1 - e^(-t / τ))
+:::
+
+::: formula {id=f7 x=20 y=130 w=89,2 h=9,2 legenda="depois de 2 segundos"}
+v(2 [s]) = [V]
+casas: 2
+:::
+
+::: formula {id=f8 x=20 y=145 w=88,5 h=9,2 legenda="tempo até 90 %"}
+-τ * ln(1 - 0,9) = [s]
+casas: 2
+:::
+
+::: grafico {id=g1 x=20 y=165 w=129,5 h=87}
+titulo: Carga do capacitor
+variavel: t
+de: 0 [s]
+ate: 5 [s]
+curva: v(t)
+unidade_x: s
+unidade_y: V
+rotulo_x: Tempo
+rotulo_y: Tensão
+:::

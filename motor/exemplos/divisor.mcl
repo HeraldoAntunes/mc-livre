@@ -1,0 +1,40 @@
+mc-livre 1
+titulo: Divisor de tensão (exemplo sintético)
+papel: A4 retrato
+criado_por: professor
+
+::: texto {id=t1 x=20 y=20 w=120 h=10}
+Divisor de tensão
+:::
+
+::: formula {id=b1 x=20 y=40 w=40 h=10}
+V_e := 12 [V]
+:::
+
+::: formula {id=b2 x=70 y=40 w=40 h=10}
+R_1 := 10 [kΩ]
+:::
+
+::: formula {id=b3 x=120 y=40 w=40 h=10}
+R_2 := 4,7 [kΩ]
+:::
+
+::: formula {id=b4 x=20 y=55 w=60 h=15 legenda="tensão de saída"}
+V_s := V_e * R_2 / (R_1 + R_2)
+:::
+
+::: formula {id=b5 x=20 y=75 w=40 h=10}
+V_s = [V]
+:::
+
+::: formula {id=b6 x=20 y=90 w=40 h=10}
+R_2 := 5,6 [kΩ]
+:::
+
+::: formula {id=b7 x=20 y=105 w=60 h=15}
+V_s := V_e * R_2 / (R_1 + R_2)
+:::
+
+::: formula {id=b8 x=20 y=125 w=40 h=10}
+V_s = [V]
+:::

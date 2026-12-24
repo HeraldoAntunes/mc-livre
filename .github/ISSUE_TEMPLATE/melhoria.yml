@@ -1,0 +1,25 @@
+# MC Livre — © 2026 Heraldo Antunes — Licença MIT (ver LICENSE)
+# SPDX-FileCopyrightText: 2026 Heraldo Antunes
+# SPDX-License-Identifier: MIT
+name: Sugerir uma melhoria
+description: Uma ideia de recurso ou de ajuste para o MC Livre
+labels: ["melhoria"]
+body:
+  - type: textarea
+    id: situacao
+    attributes:
+      label: Que cálculo ou situação isso resolve?
+      description: Conte como você faz a memória de cálculo hoje e onde o MC Livre poderia ajudar mais.
+    validations:
+      required: true
+  - type: textarea
+    id: ideia
+    attributes:
+      label: Como você imagina que funcione?
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: Área ou disciplina (opcional)
+      placeholder: "Eletrotécnica, estruturas, hidráulica"

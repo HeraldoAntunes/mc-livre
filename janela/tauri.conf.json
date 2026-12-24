@@ -1,0 +1,22 @@
+{
+  "productName": "MC Livre",
+  "version": "1.0.0",
+  "identifier": "br.gizlivre.mclivre",
+  "build": {
+    "frontendDist": "../web/dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'"
+    }
+  },
+  "bundle": {
+    "active": false,
+    "icon": ["icons/icon.ico"],
+    "publisher": "Heraldo Antunes",
+    "copyright": "Copyright (c) 2026 Heraldo Antunes - Licença MIT",
+    "shortDescription": "Memória de cálculo livre"
+  }
+}

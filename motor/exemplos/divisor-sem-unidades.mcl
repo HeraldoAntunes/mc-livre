@@ -1,0 +1,36 @@
+mc-livre 1
+titulo: Divisor de tensão (exemplo sintético, sem unidades até a F7)
+papel: A4 retrato
+criado_por: professor
+
+::: formula {id=b1 x=20 y=40}
+V_e := 12
+:::
+
+::: formula {id=b2 x=60 y=40}
+R_1 := 10000
+:::
+
+::: formula {id=b3 x=100 y=40}
+R_2 := 4700
+:::
+
+::: formula {id=b4 x=20 y=55 legenda="tensão de saída"}
+V_s := V_e * R_2 / (R_1 + R_2)
+:::
+
+::: formula {id=b5 x=20 y=65}
+V_s =
+:::
+
+::: formula {id=b6 x=20 y=80}
+R_2 := 5600
+:::
+
+::: formula {id=b7 x=20 y=90}
+V_s := V_e * R_2 / (R_1 + R_2)
+:::
+
+::: formula {id=b8 x=20 y=100}
+V_s =
+:::

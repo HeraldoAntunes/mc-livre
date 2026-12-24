@@ -1,0 +1,114 @@
+mc-livre 1
+titulo: Circuito RLC em série ligado a uma fonte contínua
+papel: A4 paisagem
+criado_por: professor
+cabecalho_rodape: nao
+
+::: texto {id=t0 x=16 y=10 w=150 h=8}
+Circuito RLC em série ligado a uma fonte contínua. Dados inventados. r é a resistência de cada curva.
+:::
+
+::: texto {id=t1 x=16 y=61 w=120 h=9}
+[**Circuito RLC em série ligado a 12 V**]{cor=#2e5e48 tamanho=17}
+:::
+
+::: formula {id=d1 x=14 y=72 w=30 h=8}
+V_0 := 12 [V]
+:::
+
+::: formula {id=d2 x=48 y=72 w=32 h=8}
+L := 10 [mH]
+:::
+
+::: formula {id=d3 x=83 y=72 w=34 h=8}
+C := 100 [μF]
+:::
+
+::: formula {id=d4 x=120 y=72 w=26 h=8}
+R := 4 [Ω]
+:::
+
+::: formula {id=h1 x=160 y=70 w=32 h=13}
+ω_0 := 1 / sqrt(L * C)
+:::
+
+::: formula {id=h2 x=196 y=70 w=32 h=13}
+α(r) := r / (2 * L)
+:::
+
+::: formula {id=h3 x=232 y=70 w=56 h=13}
+ω(r) := sqrt(ω_0^2 - α(r)^2)
+:::
+
+::: formula {id=f1 x=14 y=85 w=46 h=17}
+A := [0 [1/s]; ω_0 | -ω_0; -R / L]
+:::
+
+::: formula {id=f2 x=65 y=86 w=82 h=15}
+autovalores(A) =
+casas: 0
+:::
+
+::: formula {id=h4 x=160 y=84 w=126 h=14}
+v(t; r) := V_0 * (1 - ω_0 / ω(r) * e^(-α(r) * t) * cos(ω(r) * t - arctan(α(r) / ω(r))))
+:::
+
+::: grafico {id=g1 x=19 y=107 w=127 h=84,7}
+variavel: t
+de: 0 [ms]
+ate: 20 [ms]
+pontos: 141
+curva: v(t; 4 [Ω])
+nome: R = 4 Ω
+cor: #c0392b
+espessura: 2,5
+curva: v(t; 8 [Ω])
+nome: R = 8 Ω
+cor: #1d56a8
+espessura: 2,5
+curva: v(t; 16 [Ω])
+nome: R = 16 Ω
+cor: #1f7a4d
+espessura: 2,5
+ponto: π / ω(4 [Ω]); V_0 * (1 + e^(-α(4 [Ω]) * π / ω(4 [Ω])))
+ponto: π / ω(8 [Ω]); V_0 * (1 + e^(-α(8 [Ω]) * π / ω(8 [Ω])))
+ponto: π / ω(16 [Ω]); V_0 * (1 + e^(-α(16 [Ω]) * π / ω(16 [Ω])))
+nome: pico
+cor: preto
+marcador: circulo
+unidade_x: ms
+unidade_y: V
+rotulo_y: v
+y_min: 0
+y_max: 20
+:::
+
+::: formula {id=q0 x=160 y=110 w=70 h=13}
+v(π / ω(4 [Ω]); 4 [Ω]) = [V]
+casas: 2
+:::
+
+::: formula {id=u0 x=240 y=110 w=50 h=13}
+π / ω(4 [Ω]) = [ms]
+casas: 3
+:::
+
+::: formula {id=q1 x=160 y=126 w=70 h=13}
+v(π / ω(8 [Ω]); 8 [Ω]) = [V]
+casas: 2
+:::
+
+::: formula {id=u1 x=240 y=126 w=50 h=13}
+π / ω(8 [Ω]) = [ms]
+casas: 3
+:::
+
+::: formula {id=q2 x=160 y=142 w=70 h=13}
+v(π / ω(16 [Ω]); 16 [Ω]) = [V]
+casas: 2
+:::
+
+::: formula {id=u2 x=240 y=142 w=50 h=13}
+π / ω(16 [Ω]) = [ms]
+casas: 3
+:::

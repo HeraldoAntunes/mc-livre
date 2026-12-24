@@ -1,0 +1,78 @@
+mc-livre 1
+titulo: Medidas de laboratório: média, desvio e reta
+papel: A4 retrato
+criado_por: professor
+
+::: texto {id=t1 x=20 y=20 w=120,9 h=14,4}
+# Medidas de laboratório: média, desvio e reta
+Medidas inventadas. Troque os números dos vetores pelos seus.
+:::
+
+::: texto {id=t2 x=20 y=42 w=165 h=8}
+**1. A mesma medida, repetida**
+:::
+
+::: formula {id=f1 x=20 y=52 w=132,4 h=9,2}
+m := [12,1; 11,9; 12,3; 12; 12,2; 11,8; 12,1; 12] [g]
+:::
+
+::: formula {id=f2 x=20 y=66 w=69 h=8,9 legenda=média}
+media(m) = [g]
+casas: 2
+:::
+
+::: formula {id=f3 x=105 y=66 w=77,8 h=8,9 legenda=desvio-padrão}
+desvio(m) = [g]
+casas: 2
+:::
+
+::: formula {id=f4 x=20 y=79 w=101 h=15,3 legenda="desvio-padrão da média"}
+desvio(m) / sqrt(colunas(m)) = [g]
+casas: 2
+:::
+
+::: texto {id=t3 x=20 y=99 w=112,1 h=7,5}
+**2. Uma reta entre os pontos:** força e deformação de uma mola
+:::
+
+::: formula {id=f5 x=20 y=109 w=92,4 h=9,2 legenda=deformação}
+x := [0; 1; 2; 3; 4; 5] [cm]
+:::
+
+::: formula {id=f6 x=20 y=122 w=108,6 h=9,2 legenda=força}
+F := [0,1; 2,1; 3,9; 6,2; 7,9; 10,1] [N]
+:::
+
+::: formula {id=f7 x=20 y=136 w=50,1 h=9,2}
+a := regressao(x; F)
+:::
+
+::: formula {id=f10 x=105 y=136 w=61,8 h=9,2 legenda="a reta"}
+r(u) := a_[1] * u + a_[2]
+:::
+
+::: formula {id=f8 x=20 y=149 w=81,2 h=11,9 legenda="constante da mola"}
+a_[1] = [N/cm]
+casas: 2
+:::
+
+::: formula {id=f9 x=105 y=151 w=39,6 h=9,2 legenda=R²}
+a_[3] =
+casas: 4
+:::
+
+::: grafico {id=g1 x=20 y=170 w=129,5 h=87}
+titulo: Mola
+variavel: u
+de: 0 [cm]
+ate: 5 [cm]
+curva: r(u)
+nome: reta
+pontos: x; F
+nome: medidas
+marcador: circulo
+unidade_x: cm
+unidade_y: N
+rotulo_x: Deformação
+rotulo_y: Força
+:::
