@@ -6,7 +6,7 @@
 // src/folha.ts; a barra e o recalcular moram em Folha.svelte, que não monta no node: lemos o código-fonte.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { calcular, cancelarCalculo, CalculoCancelado } from '../src/folha.ts';
 
 const fonte = readFileSync(new URL('../src/folha/Folha.svelte', import.meta.url), 'utf8').replace(/\r\n/g, '\n');

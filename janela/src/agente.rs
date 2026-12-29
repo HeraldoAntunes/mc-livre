@@ -35,9 +35,9 @@ fn ler_lista(pasta: &Path) -> Vec<serde_json::Value> {
 }
 
 fn gravar_json(destino: &Path, v: &serde_json::Value) -> Result<(), String> {
-    let pasta = destino.parent().ok_or("caminho sem pasta")?;
+    let pasta = destino.parent().ok_or(crate::idioma::t("agente.caminho_sem_pasta"))?;
     std::fs::create_dir_all(pasta).map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Gravar))?;
-    let nome = destino.file_name().ok_or("caminho sem nome")?.to_string_lossy();
+    let nome = destino.file_name().ok_or(crate::idioma::t("agente.caminho_sem_nome"))?.to_string_lossy();
     let tmp = pasta.join(format!(".{nome}.{}.tmp", std::process::id()));
     std::fs::write(&tmp, v.to_string()).map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Gravar))?;
     std::fs::rename(&tmp, destino).map_err(|e| { let _ = std::fs::remove_file(&tmp); crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Gravar) })
@@ -94,7 +94,7 @@ pub fn proximo_pedido(pasta: &Path, pid: u32, codigo: &str) -> Option<serde_json
         let Some(v) = texto.and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok()) else { continue };
         let Some(id) = v.get("id").and_then(|i| i.as_str()).filter(|i| id_valido(i)).map(String::from) else { continue };
         if v.get("codigo").and_then(|c| c.as_str()) != Some(codigo) {
-            let _ = responder(pasta, pid, &id, &serde_json::json!({ "recusado": "código de acesso errado" }));
+            let _ = responder(pasta, pid, &id, &serde_json::json!({ "recusado": crate::idioma::em_portugues("agente.codigo_acesso_errado") }));
             continue;
         }
         if v.get("ate").and_then(|a| a.as_u64()).is_some_and(|a| a < agora_ms()) { continue; }
@@ -105,8 +105,8 @@ pub fn proximo_pedido(pasta: &Path, pid: u32, codigo: &str) -> Option<serde_json
 
 /// Grava a resposta de um pedido.
 pub fn responder(pasta: &Path, pid: u32, id: &str, resposta: &serde_json::Value) -> Result<(), String> {
-    if !id_valido(id) { return Err("pedido inválido".into()); }
-    if resposta.to_string().len() as u64 > MAX_PEDIDO { return Err("resposta grande demais".into()); }
+    if !id_valido(id) { return Err(crate::idioma::t("agente.pedido_invalido").into()); }
+    if resposta.to_string().len() as u64 > MAX_PEDIDO { return Err(crate::idioma::t("agente.resposta_grande_demais").into()); }
     gravar_json(&base(pasta, pid).join("respostas").join(format!("{id}.json")), resposta)
 }
 

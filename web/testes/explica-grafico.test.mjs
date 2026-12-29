@@ -65,3 +65,13 @@ test('a integral que não existe: o motivo vem do motor, mesmo com a continuidad
   assert.deepEqual(vazios(s), []); // sem o motivo, a curva incerta segue só com o aviso
   assert.deepEqual(vazios({ ...s, motivos: { ...motivos, 3: 'a integral não se confirma' } }), []);
 });
+
+test('o aviso da onda rápida sai pelo código e cabe na largura do gráfico', async () => {
+  const { desenharGrafico } = await import('../src/folha/desenhoGrafico.ts');
+  const texto = 'Onda rápida demais. O desenho pode enganar. Use pontos: 1000.';
+  const serie = { nome: 'y', tipo: 'funcao', modo: 'linha', x: [0, 1, 2], y: [0, 1, 0], tracado: { trechos: [[0, 2]], aviso: 'outro texto', aviso_partes: [{ codigo: 'dominio_grafico.onda_rapida', texto, campos: { falta: 1000 } }] } };
+  const d = { tipo: 'grafico', titulo: '', escala_x: 'linear', escala_y: 'linear', series: [serie], avisos: [], nome_x: 't', unidade_x: '', unidade_y: '', grade: true };
+  const linha = (largura) => new RegExp(`<text[^>]*>${texto}</text>`).exec(desenharGrafico(d, largura, 320))[0];
+  assert.doesNotMatch(linha(480), /font-size/);
+  assert.ok(Number(/font-size="([\d.]+)"/.exec(linha(300))[1]) < 9);
+});

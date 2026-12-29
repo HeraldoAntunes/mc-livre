@@ -91,3 +91,21 @@ test('quebra de página na ida e volta', () => {
   assert.deepEqual([volta.tipo, volta.pagina, volta.x, volta.y], ['quebra', 1, 15, 60]);
   assert.equal(f.proximo, 10);
 });
+
+test('salvar no campo de letras leva a escrita intacta ao mesmo leitor do cálculo', () => {
+  const uma = (conteudo, tipo = 'formula') => folhaParaArquivo({ ...arquivoParaFolha(doArquivo), regioes: [{ id: 'r1', tipo, pagina: 1, x: 1, y: 1, w: 9, h: 9, conteudo }] }).regioes[0];
+  const campo = '\\texttt{3/4 [in] =}';
+  assert.equal(uma(campo).conteudo, campo);
+  assert.equal('ao_sair' in uma(campo), false);
+  for (const c of ['\\texttt{25/12/2031 =}', 'x:=2']) assert.equal('ao_sair' in uma(c), false, c); // a data continua recusada, e a fórmula comum não muda
+  assert.equal('ao_sair' in uma('\\texttt{3/4 [in] =}', 'texto'), false);
+});
+
+test('2^{^{a}}, de quem apertou o ^ duas vezes, abre como 2^{a}; com dúvida, fica como está', async () => {
+  const { semExpoenteNoVazio, arquivoParaFolha: abrir } = await import('../src/folha/arquivo.ts');
+  for (const [antes, depois] of [['2^{^{a}}=', '2^{a}='], ['2^{^2}', '2^{2}'], ['x^{{}^{a+1}}', 'x^{a+1}'], ['x^{\\placeholder{}^{a}}', 'x^{a}'], ['2^{^{^{a}}}', '2^{a}'], ['e^{^{\\frac{1}{2}}}', 'e^{\\frac{1}{2}}'],
+    ['2^{^{a}b}', '2^{^{a}b}'], ['2^{b^{a}}', '2^{b^{a}}'], ['2^{x^2}', '2^{x^2}'], ['a^{2}', 'a^{2}'], ['^{a}', '^{a}']]) assert.equal(semExpoenteNoVazio(antes), depois, antes);
+  const regiao = (tipo) => ({ papel: 'A4', orientacao: 'retrato', regioes: [{ id: 'r1', tipo, x: 20, y: 20, w: 30, h: 8, conteudo: '2^{^{a}}=' }] });
+  assert.equal(abrir(regiao('formula')).regioes[0].conteudo, '2^{a}=');
+  assert.equal(abrir(regiao('texto')).regioes[0].conteudo, '2^{^{a}}=');
+});

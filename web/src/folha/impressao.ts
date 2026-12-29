@@ -5,17 +5,16 @@
 // impressão e PDF. O tamanho do papel vem da folha. O cabeçalho e o rodapé saem em texto (o PDF
 // fica pesquisável): desde o são os editáveis de folha/cabecalho.ts, desenhados na própria
 // página da tela, que a impressão e o PDF imprimem. Funções puras, testadas em testes/impressao.test.mjs.
+import { t } from '../textos.ts';
+import { dataNoIdioma } from '../idioma.ts';
 
 /** Regra @page do papel da folha (tamanho exato, sem margem: as margens são as da folha). */
 export function regraDePagina(larguraMm: number, alturaMm: number): string {
   return `@page { size: ${larguraMm}mm ${alturaMm}mm; margin: 0; }`;
 }
 
-/** Data em pt-BR. */
-export function dataBr(d: Date): string {
-  const dois = (n: number) => String(n).padStart(2, '0');
-  return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}/${d.getFullYear()}`;
-}
+/** A data do campo {data}, no idioma da tela: 15/12/2031 em português, 15 Dec 2031 em inglês. */
+export function dataBr(d: Date): string { return dataNoIdioma(d, t.idioma); }
 
 /** Páginas que vão para o papel: todas até a última com conteúdo (a página em branco do fim fica de fora). */
 export function paginasImpressas(paginasComConteudo: number): number {
@@ -26,6 +25,15 @@ export function paginasImpressas(paginasComConteudo: number): number {
 export function nomeDoPdf(titulo: string | undefined, arquivo: string): string {
   const base = (titulo || arquivo.replace(/\.mcl$/i, '') || 'memorial').replace(/[\\/:*?"<>|]/g, '_').trim() || 'memorial';
   return `${base}.pdf`;
+}
+
+/** O editor de fórmulas só redesenha no quadro seguinte ao da troca: medir antes disso dá o tamanho do desenho velho. Com a janela
+ *  coberta o navegador não faz quadros, e aí o prazo solta a espera. */
+export function desenhado(prazo = 1000): Promise<void> {
+  return new Promise((ok) => {
+    setTimeout(ok, prazo);
+    requestAnimationFrame(() => requestAnimationFrame(() => ok()));
+  });
 }
 
 /** A página e a caixa já incluem o mesmo zoom. Só o CSS de impressão usa a redução.
@@ -46,7 +54,7 @@ export async function ajustarFormulasNoPapel<T>(paginas: HTMLElement[], fazer: (
       const fator = Math.min((papel.right - caixa.left - folga) / caixa.width,
         (papel.bottom - caixa.top - folga) / caixa.height);
       if (fator < 0.4) {
-        throw new Error(`Na página ${i + 1}, a fórmula ${regiao.dataset.id} não cabe. Mova ou divida a fórmula antes de imprimir.`);
+        throw new Error(t('papel.pagina_formula_cabe_mova_divida', { i: i + 1, id: regiao.dataset.id }));
       }
       if (fator >= 1) continue;
       const ateMargem = (sobra: number, tamanho: number, parte: number) => sobra < tamanho ? (sobra + folga - parte) / tamanho : 1;

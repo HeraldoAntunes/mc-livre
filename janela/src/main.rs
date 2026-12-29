@@ -13,6 +13,7 @@ mod area_transferencia;
 mod dialogo;
 mod erro_sistema;
 mod exportar;
+mod idioma;
 mod instalador;
 mod lugar;
 mod motor;
@@ -24,6 +25,7 @@ mod sem_rede;
 #[allow(dead_code)] // usado pelo build.rs; aqui só pelos testes
 mod versao_rc;
 
+use idioma::diz;
 use std::sync::Arc;
 use tauri::{Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
@@ -52,7 +54,7 @@ async fn no_motor(motor: Arc<motor::MotorDaJanela>, pedido: serde_json::Value) -
 #[tauri::command]
 async fn calcular(memorial: String, motor: MotorGuardado<'_>) -> Result<serde_json::Value, String> {
     if memorial.len() > 20 * 1024 * 1024 {
-        return Err("memorial grande demais".into());
+        return Err(idioma::t("main.memorial_grande_demais").into());
     }
     no_motor(motor.inner().clone(), serde_json::json!({ "memorial": memorial })).await
 }
@@ -74,12 +76,12 @@ async fn cancelar_calculo(motor: MotorGuardado<'_>) -> Result<bool, String> {
 /// O pedido `regioes` do motor; `folha` só vai quando é um objeto pequeno.
 fn pedido_de_regioes(regioes: serde_json::Value, folha: Option<serde_json::Value>) -> Result<serde_json::Value, String> {
     if !regioes.is_array() || regioes.to_string().len() > 20 * 1024 * 1024 {
-        return Err("regiões inválidas".into());
+        return Err(idioma::t("main.regioes_invalidas").into());
     }
     match folha {
         Some(f) if f.is_object() && f.to_string().len() <= 4096 => Ok(serde_json::json!({ "regioes": regioes, "folha": f })),
         Some(serde_json::Value::Null) | None => Ok(serde_json::json!({ "regioes": regioes })),
-        Some(_) => Err("escolhas da folha inválidas".into()),
+        Some(_) => Err(idioma::t("main.escolhas_folha_invalidas").into()),
     }
 }
 
@@ -88,9 +90,9 @@ fn pedido_de_regioes(regioes: serde_json::Value, folha: Option<serde_json::Value
 #[tauri::command]
 fn guardar_prova(texto: String) -> Result<String, String> {
     if texto.len() > 1_000_000 {
-        return Err("texto grande demais".into());
+        return Err(idioma::t("main.texto_grande_demais").into());
     }
-    let pasta = sem_rede::pasta_de_dados().ok_or("sem pasta de dados")?;
+    let pasta = sem_rede::pasta_de_dados().ok_or(idioma::t("main.sem_pasta_dados"))?;
     std::fs::create_dir_all(&pasta).map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Gravar))?;
     let destino = pasta.join("prova-f1.json");
     let temporario = pasta.join("prova-f1.json.tmp");
@@ -103,7 +105,7 @@ fn guardar_prova(texto: String) -> Result<String, String> {
 #[tauri::command]
 async fn simplificar(latex: String, folha: Vec<String>, motor: MotorGuardado<'_>) -> Result<serde_json::Value, String> {
     if latex.len() > 100_000 {
-        return Err("fórmula grande demais".into());
+        return Err(idioma::t("main.formula_grande_demais").into());
     }
     no_motor(motor.inner().clone(), serde_json::json!({ "simplificar": latex, "folha": folha })).await
 }
@@ -112,7 +114,7 @@ async fn simplificar(latex: String, folha: Vec<String>, motor: MotorGuardado<'_>
 #[tauri::command]
 async fn folha_para_texto(folha: serde_json::Value, motor: MotorGuardado<'_>) -> Result<serde_json::Value, String> {
     if !folha.is_object() || folha.to_string().len() > recuperacao::MAX_BYTES {
-        return Err("folha inválida".into());
+        return Err(idioma::t("main.folha_invalida").into());
     }
     no_motor(motor.inner().clone(), serde_json::json!({ "salvar": folha })).await
 }
@@ -121,7 +123,7 @@ async fn folha_para_texto(folha: serde_json::Value, motor: MotorGuardado<'_>) ->
 #[tauri::command]
 async fn texto_para_folha(texto: String, motor: MotorGuardado<'_>) -> Result<serde_json::Value, String> {
     if texto.len() > recuperacao::MAX_BYTES {
-        return Err("arquivo grande demais".into());
+        return Err(idioma::t("main.arquivo_grande_demais").into());
     }
     no_motor(motor.inner().clone(), serde_json::json!({ "abrir": texto })).await
 }
@@ -130,7 +132,7 @@ async fn texto_para_folha(texto: String, motor: MotorGuardado<'_>) -> Result<ser
 #[tauri::command]
 async fn gerar_pdf(janela: tauri::WebviewWindow, largura_mm: f64, altura_mm: f64) -> Result<tauri::ipc::Response, String> {
     pdf::papel_em_polegadas(largura_mm, altura_mm)?;
-    let pasta = sem_rede::pasta_de_dados().ok_or("sem pasta de dados")?.join("temporario");
+    let pasta = sem_rede::pasta_de_dados().ok_or(idioma::t("main.sem_pasta_dados"))?.join("temporario");
     std::fs::create_dir_all(&pasta).map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Gravar))?;
     let destino = pasta.join(format!("impressao-{}.pdf", std::process::id()));
     let alvo = destino.clone();
@@ -139,7 +141,7 @@ async fn gerar_pdf(janela: tauri::WebviewWindow, largura_mm: f64, altura_mm: f64
     let bytes = std::fs::read(&destino).map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Ler))?;
     let _ = std::fs::remove_file(&destino);
     if !bytes.starts_with(b"%PDF") {
-        return Err("o arquivo gerado não é um PDF".into());
+        return Err(idioma::t("main.nao_arquivo_gerado_pdf").into());
     }
     Ok(tauri::ipc::Response::new(bytes))
 }
@@ -149,11 +151,11 @@ async fn gerar_pdf(janela: tauri::WebviewWindow, largura_mm: f64, altura_mm: f64
 /// transferência (a página avisa se não batem).
 #[tauri::command]
 fn copiar_imagem(janela: tauri::WebviewWindow, pedido: tauri::ipc::Request<'_>) -> Result<serde_json::Value, String> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = pedido.body() else { return Err("pedido inválido".into()) };
+    let tauri::ipc::InvokeBody::Raw(bytes) = pedido.body() else { return Err(idioma::t("main.pedido_invalido").into()) };
     let dados = area_transferencia::preparar(bytes.clone())?;
     let hwnd = janela.hwnd().map_err(|e| e.to_string())?.0 as isize;
     area_transferencia::gravar(hwnd, &dados)?;
-    let lido = area_transferencia::ler_png(hwnd)?.ok_or("a imagem não ficou na área de transferência")?;
+    let lido = area_transferencia::ler_png(hwnd)?.ok_or(idioma::t("main.nao_imagem_ficou_area_transferencia"))?;
     let ppp = area_transferencia::ppp_do_png(&lido);
     Ok(serde_json::json!({ "ppp": ppp.map(|p| p.0), "bytes": lido.len() }))
 }
@@ -163,15 +165,15 @@ fn copiar_imagem(janela: tauri::WebviewWindow, pedido: tauri::ipc::Request<'_>) 
 #[tauri::command]
 async fn escolher_arquivo(janela: tauri::WebviewWindow, salvar: bool, tipo: String, sugerido: String,
     liberados: State<'_, dialogo::Liberados>) -> Result<Option<serde_json::Value>, String> {
-    let t = dialogo::tipo(&tipo).ok_or("tipo de arquivo desconhecido")?;
+    let t = dialogo::tipo(&tipo).ok_or(idioma::t("main.tipo_arquivo_desconhecido"))?;
     let dono = janela.hwnd().map_err(|e| e.to_string())?.0 as isize;
     let nome = dialogo::nome_sugerido(&sugerido);
     let escolhido = tauri::async_runtime::spawn_blocking(move || dialogo::escolher(dono, salvar, t, nome))
         .await.map_err(|e| e.to_string())??;
     let Some(p) = escolhido else { return Ok(None) };
-    let t = dialogo::tipo(&tipo).ok_or("tipo de arquivo desconhecido")?;
+    let t = dialogo::tipo(&tipo).ok_or(idioma::t("main.tipo_arquivo_desconhecido"))?;
     if !dialogo::extensao_do_tipo(&p, &t) {
-        return Err(format!("escolha um arquivo do tipo {}", t.filtro));
+        return Err(diz!("main.escolha_arquivo_tipo", valor = t.filtro));
     }
     liberados.liberar(&p);
     if tipo == "mcl" {
@@ -192,15 +194,32 @@ async fn escolher_pasta(janela: tauri::WebviewWindow, inicial: String) -> Result
     Ok(escolhida.map(|p| p.display().to_string()))
 }
 
+/// A folha pedida na linha de comando, entregue à página uma vez só: recarregar a página não a abre de novo.
+#[derive(Default)]
+struct FolhaDoComando(std::sync::Mutex<Option<Result<std::path::PathBuf, String>>>);
+
+/// O caminho e o nome da folha com que o programa foi chamado; `erro`, se ela não dá para abrir; nada, se não veio folha.
+#[tauri::command]
+fn folha_do_comando(pedida: State<'_, FolhaDoComando>, liberados: State<'_, dialogo::Liberados>) -> Option<serde_json::Value> {
+    Some(match pedida.0.lock().unwrap_or_else(|e| e.into_inner()).take()? {
+        Ok(p) => {
+            liberados.liberar(&p);
+            let nome = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+            serde_json::json!({ "caminho": p.display().to_string(), "nome": nome })
+        }
+        Err(e) => serde_json::json!({ "erro": e }),
+    })
+}
+
 /// Lê um arquivo escolhido numa caixa (ou um memorial dos recentes). Devolve os bytes.
 #[tauri::command]
 async fn ler_arquivo(caminho: String, liberados: State<'_, dialogo::Liberados>) -> Result<tauri::ipc::Response, String> {
     let p = std::path::PathBuf::from(&caminho);
     let dados = sem_rede::pasta_de_dados();
-    if !liberados.liberado(&p, dados.as_deref()) { return Err("este arquivo não foi escolhido pelo MC Livre; abra pelo Arquivo → Abrir".into()); }
-    let tam = std::fs::metadata(&p).map_err(|_| "o arquivo não está mais lá".to_string())?.len();
-    if tam > 64 * 1024 * 1024 { return Err("arquivo grande demais".into()); }
-    let bytes = std::fs::read(&p).map_err(|e| format!("não consegui ler: {}", crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Ler)))?;
+    if !liberados.liberado(&p, dados.as_deref()) { return Err(idioma::t("main.nao_arquivo_escolhido_pelo_mc").into()); }
+    let tam = std::fs::metadata(&p).map_err(|_| idioma::t("main.nao_arquivo_la").to_string())?.len();
+    if tam > 64 * 1024 * 1024 { return Err(idioma::t("main.arquivo_grande_demais").into()); }
+    let bytes = std::fs::read(&p).map_err(|e| diz!("main.nao_consegui_ler", valor = crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Ler)))?;
     liberados.liberar(&p);
     if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("mcl")) {
         if let Some(d) = dados { let _ = dialogo::lembrar(&d, &p); }
@@ -211,10 +230,10 @@ async fn ler_arquivo(caminho: String, liberados: State<'_, dialogo::Liberados>) 
 /// Grava num arquivo escolhido numa caixa (corpo cru: dialogo::partir_pedido), inteiro ou nada.
 #[tauri::command]
 async fn gravar_arquivo(pedido: tauri::ipc::Request<'_>, liberados: State<'_, dialogo::Liberados>) -> Result<(), String> {
-    let tauri::ipc::InvokeBody::Raw(corpo) = pedido.body() else { return Err("pedido inválido".into()) };
+    let tauri::ipc::InvokeBody::Raw(corpo) = pedido.body() else { return Err(idioma::t("main.pedido_invalido").into()) };
     let (p, bytes) = dialogo::partir_pedido(corpo)?;
     let dados = sem_rede::pasta_de_dados();
-    if !liberados.liberado(&p, dados.as_deref()) { return Err("este arquivo não foi escolhido pelo MC Livre; use Salvar como".into()); }
+    if !liberados.liberado(&p, dados.as_deref()) { return Err(idioma::t("main.nao_arquivo_escolhido_pelo_mc_2").into()); }
     dialogo::gravar_inteiro(&p, bytes)?;
     if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("mcl")) {
         if let Some(d) = dados { let _ = dialogo::lembrar(&d, &p); }
@@ -245,7 +264,7 @@ async fn listar_ajuda(motor: MotorGuardado<'_>) -> Result<serde_json::Value, Str
 #[tauri::command]
 async fn menu_ia(acao: String, dados: serde_json::Value, motor: MotorGuardado<'_>) -> Result<serde_json::Value, String> {
     if !ACOES_IA.contains(&acao.as_str()) || dados.to_string().len() > 10_000 {
-        return Err("pedido inválido".into());
+        return Err(idioma::t("main.pedido_invalido").into());
     }
     no_motor(motor.inner().clone(), serde_json::json!({ "ia": acao, "dados": dados })).await
 }
@@ -290,11 +309,11 @@ impl Default for Conversa {
 /// recentes da janela; o caminho vai para o `abertos.json`, que o servidor MCP lê.
 #[tauri::command]
 fn agente_anunciar(caminho: Option<String>, conversa: State<'_, Conversa>, liberados: State<'_, dialogo::Liberados>) -> Result<(), String> {
-    let dados = sem_rede::pasta_de_dados().ok_or("sem pasta de dados")?;
+    let dados = sem_rede::pasta_de_dados().ok_or(idioma::t("main.sem_pasta_dados"))?;
     let p = caminho.filter(|c| !c.trim().is_empty()).map(std::path::PathBuf::from);
     if let Some(p) = &p {
         let mcl = p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("mcl"));
-        if !mcl || !p.is_absolute() || !liberados.liberado(p, Some(&dados)) { return Err("memorial não liberado".into()); }
+        if !mcl || !p.is_absolute() || !liberados.liberado(p, Some(&dados)) { return Err(idioma::t("main.nao_memorial_liberado").into()); }
     }
     agente::anunciar(&dados, std::process::id(), &conversa.codigo, p.as_deref(), exportar::ligado())
 }
@@ -309,8 +328,25 @@ fn agente_pedido(conversa: State<'_, Conversa>) -> Option<serde_json::Value> {
 /// a resposta da página a um pedido do agente.
 #[tauri::command]
 fn agente_responder(id: String, resposta: serde_json::Value) -> Result<(), String> {
-    let dados = sem_rede::pasta_de_dados().ok_or("sem pasta de dados")?;
+    let dados = sem_rede::pasta_de_dados().ok_or(idioma::t("main.sem_pasta_dados"))?;
     agente::responder(&dados, std::process::id(), &id, &resposta)
+}
+
+/// O idioma da tela, que a página pergunta antes de montar os textos (web/src/textos.ts).
+#[tauri::command]
+fn idioma_da_tela() -> String {
+    idioma::id(idioma::atual()).to_string()
+}
+
+/// Exibir → Idioma: guarda a escolha e passa a usá-la nas caixas e nos avisos. A página se carrega de novo depois disto; a
+/// tela de abertura usa a escolha na próxima vez.
+#[tauri::command]
+fn escolher_idioma(id: String) -> Result<(), String> {
+    let escolhido = idioma::indice(&id).ok_or(idioma::t("main.idioma_desconhecido"))?;
+    let pasta = sem_rede::pasta_de_dados().ok_or(idioma::t("main.sem_pasta_dados"))?;
+    idioma::guardar(&pasta, escolhido).map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Gravar))?;
+    idioma::usar(escolhido);
+    Ok(())
 }
 
 pub const ACOES_IA: [&str; 5] = ["config", "gravar_config", "mudancas", "desfazer", "registro"];
@@ -318,7 +354,7 @@ pub const ACOES_IA: [&str; 5] = ["config", "gravar_config", "mudancas", "desfaze
 /// cópia de recuperação ("salvar sempre"), na pasta de dados do programa: uma por documento da sessão (B05).
 #[tauri::command]
 fn gravar_recuperacao(doc: String, nome: String, texto: String) -> Result<(), String> {
-    recuperacao::gravar(&sem_rede::pasta_de_dados().ok_or("sem pasta de dados")?, &doc, &nome, &texto)
+    recuperacao::gravar(&sem_rede::pasta_de_dados().ok_or(idioma::t("main.sem_pasta_dados"))?, &doc, &nome, &texto)
 }
 
 #[tauri::command]
@@ -442,7 +478,7 @@ fn criar_exportadora(app: &tauri::AppHandle) -> tauri::Result<()> {
         .ok_or_else(|| tauri::Error::WindowNotFound)?; // nenhum canto fora das telas: desiste sem aparecer
     let (r, g, b) = FUNDO_DA_FOLHA;
     let mut janela = WebviewWindowBuilder::new(app, "folha", WebviewUrl::App("index.html".into()))
-        .title("MC Livre (exportando para o agente)")
+        .title(idioma::t("main.mc_livre_exportando_agente"))
         .inner_size(exportar::LARGURA, exportar::ALTURA)
         .position(x, y)
         .decorations(false)
@@ -477,8 +513,13 @@ fn guardar_lugar(w: &tauri::Window) {
 }
 
 fn main() {
+    // o instalador usa o idioma do Windows; o programa, o escolhido em Exibir → Idioma (sem escolha, o do Windows)
+    idioma::usar_o_do_windows();
     // PDF e imagem pelo agente com o MC Livre fechado: sem instalador, sem abertura, sem caixa de aviso
-    if exportar::pedido_nos_argumentos(std::env::args()) {
+    let so_exportar = exportar::pedido_nos_argumentos(std::env::args());
+    if instalador::abertura_bloqueada(so_exportar) { std::process::exit(1); }
+    if so_exportar {
+        idioma::usar_o_guardado(sem_rede::pasta_de_dados().as_deref());
         exportar::ligar();
         exportar::vigiar_prazo();
         rodar();
@@ -488,6 +529,7 @@ fn main() {
     if let Some(codigo) = instalador::pedido() {
         std::process::exit(codigo);
     }
+    idioma::usar_o_guardado(sem_rede::pasta_de_dados().as_deref());
     // A limpeza de temporários e o registro da instalação podem esperar pela primeira pintura.
     let salvo = arquivo_do_lugar().and_then(|a| lugar::ler_de(&a));
     abertura::mostrar(lugar::centro_guardado(salvo));
@@ -501,14 +543,16 @@ fn main() {
 fn rodar() {
     let so_exportar = exportar::ligado();
     let salvo = if so_exportar { None } else { arquivo_do_lugar().and_then(|a| lugar::ler_de(&a)) };
+    let pedida = if so_exportar { None } else { dialogo::folha_dos_argumentos(std::env::args_os(), &std::env::current_dir().unwrap_or_default()) };
     let app = tauri::Builder::default()
+        .manage(FolhaDoComando(std::sync::Mutex::new(pedida)))
         .manage(Arc::new(motor::MotorDaJanela::default()))
         .manage(dialogo::Liberados::default())
         .manage(Conversa::default())
         .invoke_handler(tauri::generate_handler![guardar_prova, calcular, calcular_latex, cancelar_calculo, simplificar, folha_para_texto, texto_para_folha,
             gravar_recuperacao, ler_recuperacao, descartar_recuperacao, listar_constantes, gerar_pdf, menu_ia, sair, listar_catalogo, listar_ajuda, titulo,
-            abertura_pronta, copiar_imagem, escolher_arquivo, ler_arquivo, gravar_arquivo,
-            agente_anunciar, agente_pedido, agente_responder, escolher_pasta, modo_exportar, fechar_pagina,
+            abertura_pronta, copiar_imagem, escolher_arquivo, ler_arquivo, gravar_arquivo, folha_do_comando,
+            agente_anunciar, agente_pedido, agente_responder, escolher_pasta, modo_exportar, fechar_pagina, idioma_da_tela, escolher_idioma,
             pagina::abrir_pagina])
         .setup(move |app| {
             // o motor abre em paralelo com o WebView2; se não abrir, a tela some e fica o aviso
@@ -536,6 +580,10 @@ fn rodar() {
                     return Err(e.into());
                 }
             }
+            let h = app.handle().clone();
+            abertura::vigiar_folha(move || {
+                if let Some(folha) = h.get_webview_window("folha") { let _ = folha.reload(); }
+            });
             Ok(())
         })
         .on_window_event(|w, ev| {

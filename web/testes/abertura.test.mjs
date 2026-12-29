@@ -6,7 +6,7 @@
 // à da folha (janela/src/main.rs e src/global.css), sem janela.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { avisarQuePintou } from '../src/abertura.ts';
 
 const ler = (c) => readFileSync(new URL(`../../${c}`, import.meta.url), 'utf8');
@@ -27,7 +27,7 @@ test('abertura nativa ganha a primeira pintura antes da manutenção e do WebVie
   const laco = nativa.split('unsafe fn laco(')[1].split('unsafe extern')[0];
   assert.ok(laco.indexOf('ShowWindow(h,') < laco.indexOf('UpdateWindow(h);'));
   assert.ok(laco.indexOf('UpdateWindow(h);') < laco.indexOf('DwmSetWindowAttribute(h,'), 'D05 a borda pode esperar');
-  assert.match(nativa, /Abrindo o motor de cálculo/);
+  assert.match(nativa, /abertura\.abrindo_motor_calculo/);
 });
 
 // A entrada real, trocando apenas os módulos que dependem de uma janela.

@@ -47,11 +47,12 @@ await limpa(); await n.digitar('abnt2', 'a+10='); await enter(); r = await ver()
 await clique(FORM); await limpa(); await n.digitar('abnt2', 'a*4='); await clique('[data-id=r1]'); r = await ver(); certo('mudar e clicar fora', r, /8$/.test(r.mostra) && !r.aberto);
 await menu('Desfazer'); r = await ver(); certo('Desfazer: a tela e a conta voltam juntas', r, r.latex === 'a+3=' && /5$/.test(r.mostra)); // as mudanças seguidas de um texto voltam de uma vez
 // o número na escrita da folha
-for (const [t, latex, fim_] of [['1.234,5*2=', '1234{,}5', /2469$/], ['2.5*2=', '2{,}5', /5$/], ['1.234.567=', '1234567', /1234567$/], ['12 500=', '12', /12500$/]]) {
+for (const [t, latex, fim_] of [['1.234,5*2=', '1234{,}5', /2\{\.\}469$/], ['2.5*2=', '2{,}5', /5$/], ['1.234.567=', '1234567', /1\{\.\}234\{\.\}567$/]]) {
   await abrir(F1 + TEXTO('Vale [a=]{formula} aqui.')); await clique(FORM, 2); if (!(await ver()).aberto) await clique(FORM); await limpa(); await n.digitar('abnt2', t); await enter(); r = await ver();
   certo(`digitar ${t}`, r, r.latex?.includes(latex) && !r.latex.includes('mathord') && fim_.test(r.mostra));
 }
 await abrir(F1 + TEXTO('Vale [a=]{formula} aqui.')); await clique(FORM, 2); if (!(await ver()).aberto) await clique(FORM); await limpa(); await n.digitar('abnt2', '1.000='); await enter(); r = await ver(); certo('1.000 recusa com as duas leituras', r, /1000 .*1,000/.test(r.nota ?? ''));
+await abrir(F1 + TEXTO('Vale [a=]{formula} aqui.')); await clique(FORM, 2); if (!(await ver()).aberto) await clique(FORM); await limpa(); await n.digitar('abnt2', '12 500='); await enter(); r = await ver(); certo('12 500 digitado recusa e ensina 12500', r, /12500/.test(r.nota ?? '') && !/=.*\d/.test(r.mostra));
 } catch (e) { ruins++; console.log('PAROU', e.message); } finally { await n.fim(); fs.rmSync(pasta, { recursive: true, force: true }); }
 console.log(`fórmula no texto: ${total} provas, ${ruins} erradas`);
 process.exit(ruins ? 1 : 0);

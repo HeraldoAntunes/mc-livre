@@ -6,6 +6,8 @@
   as teclas continuam na fórmula, e a folha (Folha.svelte) cuida de setas, Tab, Enter e Esc. Desenho nosso.
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
+  import { doMotor } from "../mensagens.ts";
   import MathField from "../MathField.svelte";
   import { ROTULO_TIPO, type ItemCatalogo } from "../autocompletar";
 
@@ -38,7 +40,7 @@
   const LETRA = { variavel: "v", funcao: "f", constante: "c", unidade: "u" } as const;
 </script>
 
-<div class="auto" bind:this={caixa} role="listbox" aria-label="Sugestões" tabindex="-1"
+<div class="auto" bind:this={caixa} role="listbox" aria-label={t('autocompletar.sugestoes')} tabindex="-1"
   onmousedown={(e) => e.preventDefault()}>
   <ul bind:this={lista}>
     {#each itens as it, i (it.tipo + it.nome)}
@@ -52,12 +54,12 @@
   {#if atual}
     <div class="ficha">
       <div class="titulo"><b>{atual.titulo}</b> <span class="tipo">{ROTULO_TIPO[atual.tipo]}</span></div>
-      {#if atual.descricao}<div class="descricao">{atual.descricao}</div>{/if}
+      {#if atual.descricao}<div class="descricao">{doMotor(atual.descricao)}</div>{/if}
       {#if atual.definicao}<div class="definicao"><MathField latex={atual.definicao} /></div>{/if}
-      {#if atual.selo}<div class="selo-calculo" class:conferido={atual.selo === "conferido"}>{atual.selo}</div>{/if}
+      {#if atual.selo}<div class="selo-calculo" class:conferido={atual.selo === "conferido"}>{doMotor(atual.selo)}</div>{/if}
       {#if atual.aviso}<div class="descricao">{atual.aviso}</div>{/if}
       {#if atual.uso}<div class="uso"><code>{atual.uso}</code></div>{/if}
-      <div class="dica">Tab ou Enter insere · Esc fecha</div>
+      <div class="dica">{t('autocompletar.tab_enter_insere_esc_fecha')}</div>
     </div>
   {/if}
 </div>

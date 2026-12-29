@@ -17,7 +17,7 @@ pub const MAX_MM: f64 = 1200.0;
 pub fn papel_em_polegadas(largura_mm: f64, altura_mm: f64) -> Result<(f64, f64), String> {
     for v in [largura_mm, altura_mm] {
         if !v.is_finite() || !(MIN_MM..=MAX_MM).contains(&v) {
-            return Err(format!("tamanho de papel fora do aceito ({MIN_MM} a {MAX_MM} mm)"));
+            return Err(crate::idioma::diz!("pdf.tamanho_papel_fora_aceito_mm", MIN_MM = MIN_MM, MAX_MM = MAX_MM));
         }
     }
     Ok((largura_mm / 25.4, altura_mm / 25.4))
@@ -39,7 +39,7 @@ pub fn imprimir_em_pdf(janela: &WebviewWindow, destino: std::path::PathBuf, larg
         let resultado = (|| -> Result<(), String> {
             unsafe {
                 let core = wv.controller().CoreWebView2().map_err(|e| e.to_string())?;
-                let core7: ICoreWebView2_7 = core.cast().map_err(|_| "WebView2 antigo demais para gerar PDF".to_string())?;
+                let core7: ICoreWebView2_7 = core.cast().map_err(|_| crate::idioma::t("pdf.webview2_antigo_demais_gerar_pdf").to_string())?;
                 let env6: ICoreWebView2Environment6 = wv.environment().cast().map_err(|e| e.to_string())?;
                 let ajustes = env6.CreatePrintSettings().map_err(|e| e.to_string())?;
                 ajustes.SetOrientation(COREWEBVIEW2_PRINT_ORIENTATION_PORTRAIT).map_err(|e| e.to_string())?;
@@ -54,7 +54,7 @@ pub fn imprimir_em_pdf(janela: &WebviewWindow, destino: std::path::PathBuf, larg
                 ajustes.SetShouldPrintHeaderAndFooter(false).map_err(|e| e.to_string())?; // cabeçalho e rodapé são da página
                 let tx_fim = tx.clone();
                 let manipulador = PrintToPdfCompletedHandler::create(Box::new(move |hr, ok| {
-                    let _ = tx_fim.send(if hr.is_ok() && ok { Ok(()) } else { Err("o WebView2 não gerou o PDF".into()) });
+                    let _ = tx_fim.send(if hr.is_ok() && ok { Ok(()) } else { Err(crate::idioma::t("pdf.nao_webview2_gerou_pdf").into()) });
                     Ok(())
                 }));
                 core7.PrintToPdf(&HSTRING::from(destino.as_os_str()), &ajustes, &manipulador)
@@ -66,7 +66,7 @@ pub fn imprimir_em_pdf(janela: &WebviewWindow, destino: std::path::PathBuf, larg
             let _ = tx_erro.send(Err(e));
         }
     }).map_err(|e| e.to_string())?;
-    rx.recv_timeout(Duration::from_secs(120)).map_err(|_| "o PDF demorou demais".to_string())?
+    rx.recv_timeout(Duration::from_secs(120)).map_err(|_| crate::idioma::t("pdf.pdf_demorou_demais").to_string())?
 }
 
 #[cfg(test)]

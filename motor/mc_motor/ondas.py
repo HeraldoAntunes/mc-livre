@@ -12,9 +12,10 @@ import math
 
 import sympy as sp
 
+from .mensagens import diz
 from . import calculo as C
 
-NAO_ACHEI = "não achei a primitiva desta expressão (tente a integral definida, pelo =)"
+NAO_ACHEI = diz("ondas.nao_achei_primitiva_desta_expressao", "não achei a primitiva desta expressão (tente a integral definida, pelo =)")
 PONTOS = 40000  # da soma direta, sem letras; com letras, a décima parte em cada sorteio
 SORTEIOS = 6
 VALORES = [sp.Rational(*p) for p in ((1, 2), (-1, 2), (3, 1), (-2, 1), (12, 1), (-7, 1), (40, 1), (-25, 1), (7, 3))]
@@ -91,6 +92,11 @@ def conferida(corpo, x, de, ate, r, conds, integrar):
         return r
     if de.is_infinite or ate.is_infinite:
         raise C.ErroDeCalculo(NAO_ACHEI)
+    ondas = [t for t in sp.Add.make_args(sp.expand(corpo)) if _quebra(t, x)[0]]
+    if len(ondas) > 1:  # cada parcela se confere sozinha: a onda de 0,0001 some na folga da de 1000
+        fundo = sp.expand(corpo) - sp.Add(*ondas)
+        partes = [conferida(t, x, de, ate, integrar(t, (x, de, ate))[0], conds, integrar) for t in ondas]
+        return sp.Add(*partes) + (integrar(fundo, (x, de, ate))[0] if fundo != 0 else 0)
     simbolos = (corpo.free_symbols | de.free_symbols | ate.free_symbols | r.free_symbols) - {x}
     unidades = {s: sp.S.One for s in simbolos if nome_da_unidade(s) is not None}
     letras = sorted(simbolos - set(unidades), key=str)

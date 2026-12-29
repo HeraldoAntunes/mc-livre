@@ -1,0 +1,9 @@
+# Texto do projeto em LF.
+*.md text eol=lf
+*.json text eol=lf
+*.py text eol=lf
+# testes da janela procuram trechos no próprio código
+*.rs text eol=lf
+licencas/** -text
+web/package-lock.json text eol=lf
+*.mcl text eol=lf

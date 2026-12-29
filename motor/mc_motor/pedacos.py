@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import mpmath
 import sympy as sp
 
+from .mensagens import INTEGRAL_NAO_EXISTE, tem
 from . import calculo as C
 from . import linear as L
 from . import unidades as U
@@ -225,7 +226,7 @@ def _integral(no, amb, locais):
             try:
                 parte = C._numerica_sem_relogio(L.Chamada("integral", (corpo, no.args[1], _arvore(p), _arvore(q))), C.Ambiente(), {})
             except C.ErroDeCalculo as motivo:
-                if "a integral não existe" in str(motivo):
+                if tem(motivo, *INTEGRAL_NAO_EXISTE):
                     raise
                 return None  # um pico estreito no pedaço, por exemplo: o caminho de sempre sabe procurar
             valor, aqui = parte.valor, C._num(C.avaliar_grandeza(corpo, C.Ambiente(), {x.name: U.pura(sp.N(meio, C._dps()))})).valor

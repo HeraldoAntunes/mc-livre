@@ -1,0 +1,1392 @@
+{
+ "_sobre": "Nome de cada função em cada idioma. A chave é o nome oficial do motor, o que vai para o arquivo .mcl. 'en' é o nome mostrado na tela em inglês. 'en_ja_lido_pelo_motor': o motor já lê esse nome; se for false, a tela converte para o oficial antes de gravar. 'apelidos': outros nomes que o motor lê. 'es', 'zh' e 'ru' usam os nomes em inglês. 'apelidos_em_portugues': os que a tela em outro idioma mostra com o nome dela.",
+ "funcoes": {
+  "sqrt": {
+   "pt-BR": "sqrt",
+   "en": "sqrt",
+   "es": "sqrt",
+   "zh": "sqrt",
+   "ru": "sqrt",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "raiz"
+   ],
+   "apelidos_em_portugues": [
+    "raiz"
+   ]
+  },
+  "root": {
+   "pt-BR": "root",
+   "en": "root",
+   "es": "root",
+   "zh": "root",
+   "ru": "root",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "ln": {
+   "pt-BR": "ln",
+   "en": "ln",
+   "es": "ln",
+   "zh": "ln",
+   "ru": "ln",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "log": {
+   "pt-BR": "log",
+   "en": "log",
+   "es": "log",
+   "zh": "log",
+   "ru": "log",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "exp": {
+   "pt-BR": "exp",
+   "en": "exp",
+   "es": "exp",
+   "zh": "exp",
+   "ru": "exp",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "sin": {
+   "pt-BR": "sin",
+   "en": "sin",
+   "es": "sin",
+   "zh": "sin",
+   "ru": "sin",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "sen"
+   ],
+   "apelidos_em_portugues": [
+    "sen"
+   ]
+  },
+  "cos": {
+   "pt-BR": "cos",
+   "en": "cos",
+   "es": "cos",
+   "zh": "cos",
+   "ru": "cos",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "tan": {
+   "pt-BR": "tan",
+   "en": "tan",
+   "es": "tan",
+   "zh": "tan",
+   "ru": "tan",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "tg"
+   ],
+   "apelidos_em_portugues": [
+    "tg"
+   ]
+  },
+  "cot": {
+   "pt-BR": "cot",
+   "en": "cot",
+   "es": "cot",
+   "zh": "cot",
+   "ru": "cot",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "cotg"
+   ],
+   "apelidos_em_portugues": [
+    "cotg"
+   ]
+  },
+  "sec": {
+   "pt-BR": "sec",
+   "en": "sec",
+   "es": "sec",
+   "zh": "sec",
+   "ru": "sec",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "csc": {
+   "pt-BR": "csc",
+   "en": "csc",
+   "es": "csc",
+   "zh": "csc",
+   "ru": "csc",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "cosec",
+    "cossec"
+   ],
+   "apelidos_em_portugues": [
+    "cosec",
+    "cossec"
+   ]
+  },
+  "asin": {
+   "pt-BR": "asin",
+   "en": "asin",
+   "es": "asin",
+   "zh": "asin",
+   "ru": "asin",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "arcsen",
+    "arcsin"
+   ],
+   "apelidos_em_portugues": [
+    "arcsen"
+   ]
+  },
+  "acos": {
+   "pt-BR": "acos",
+   "en": "acos",
+   "es": "acos",
+   "zh": "acos",
+   "ru": "acos",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "arccos"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "atan": {
+   "pt-BR": "atan",
+   "en": "atan",
+   "es": "atan",
+   "zh": "atan",
+   "ru": "atan",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "arctan",
+    "arctg"
+   ],
+   "apelidos_em_portugues": [
+    "arctg"
+   ]
+  },
+  "acot": {
+   "pt-BR": "acot",
+   "en": "acot",
+   "es": "acot",
+   "zh": "acot",
+   "ru": "acot",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "arccot"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "asec": {
+   "pt-BR": "asec",
+   "en": "asec",
+   "es": "asec",
+   "zh": "asec",
+   "ru": "asec",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "acsc": {
+   "pt-BR": "acsc",
+   "en": "acsc",
+   "es": "acsc",
+   "zh": "acsc",
+   "ru": "acsc",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "atan2": {
+   "pt-BR": "atan2",
+   "en": "atan2",
+   "es": "atan2",
+   "zh": "atan2",
+   "ru": "atan2",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "sinh": {
+   "pt-BR": "sinh",
+   "en": "sinh",
+   "es": "sinh",
+   "zh": "sinh",
+   "ru": "sinh",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "senh"
+   ],
+   "apelidos_em_portugues": [
+    "senh"
+   ]
+  },
+  "cosh": {
+   "pt-BR": "cosh",
+   "en": "cosh",
+   "es": "cosh",
+   "zh": "cosh",
+   "ru": "cosh",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "tanh": {
+   "pt-BR": "tanh",
+   "en": "tanh",
+   "es": "tanh",
+   "zh": "tanh",
+   "ru": "tanh",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "tgh"
+   ],
+   "apelidos_em_portugues": [
+    "tgh"
+   ]
+  },
+  "coth": {
+   "pt-BR": "coth",
+   "en": "coth",
+   "es": "coth",
+   "zh": "coth",
+   "ru": "coth",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "cotgh"
+   ],
+   "apelidos_em_portugues": [
+    "cotgh"
+   ]
+  },
+  "sech": {
+   "pt-BR": "sech",
+   "en": "sech",
+   "es": "sech",
+   "zh": "sech",
+   "ru": "sech",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "csch": {
+   "pt-BR": "csch",
+   "en": "csch",
+   "es": "csch",
+   "zh": "csch",
+   "ru": "csch",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "asinh": {
+   "pt-BR": "asinh",
+   "en": "asinh",
+   "es": "asinh",
+   "zh": "asinh",
+   "ru": "asinh",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "arcsenh",
+    "arcsinh"
+   ],
+   "apelidos_em_portugues": [
+    "arcsenh"
+   ]
+  },
+  "acosh": {
+   "pt-BR": "acosh",
+   "en": "acosh",
+   "es": "acosh",
+   "zh": "acosh",
+   "ru": "acosh",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "arccosh"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "atanh": {
+   "pt-BR": "atanh",
+   "en": "atanh",
+   "es": "atanh",
+   "zh": "atanh",
+   "ru": "atanh",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "arctanh",
+    "arctgh"
+   ],
+   "apelidos_em_portugues": [
+    "arctgh"
+   ]
+  },
+  "acoth": {
+   "pt-BR": "acoth",
+   "en": "acoth",
+   "es": "acoth",
+   "zh": "acoth",
+   "ru": "acoth",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "asech": {
+   "pt-BR": "asech",
+   "en": "asech",
+   "es": "asech",
+   "zh": "asech",
+   "ru": "asech",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "acsch": {
+   "pt-BR": "acsch",
+   "en": "acsch",
+   "es": "acsch",
+   "zh": "acsch",
+   "ru": "acsch",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "abs": {
+   "pt-BR": "abs",
+   "en": "abs",
+   "es": "abs",
+   "zh": "abs",
+   "ru": "abs",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "sign": {
+   "pt-BR": "sign",
+   "en": "sign",
+   "es": "sign",
+   "zh": "sign",
+   "ru": "sign",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "sgn",
+    "sinal"
+   ],
+   "apelidos_em_portugues": [
+    "sinal"
+   ]
+  },
+  "round": {
+   "pt-BR": "round",
+   "en": "round",
+   "es": "round",
+   "zh": "round",
+   "ru": "round",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "arred"
+   ],
+   "apelidos_em_portugues": [
+    "arred"
+   ]
+  },
+  "floor": {
+   "pt-BR": "floor",
+   "en": "floor",
+   "es": "floor",
+   "zh": "floor",
+   "ru": "floor",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "piso"
+   ],
+   "apelidos_em_portugues": [
+    "piso"
+   ]
+  },
+  "ceil": {
+   "pt-BR": "ceil",
+   "en": "ceil",
+   "es": "ceil",
+   "zh": "ceil",
+   "ru": "ceil",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "ceiling",
+    "teto"
+   ],
+   "apelidos_em_portugues": [
+    "teto"
+   ]
+  },
+  "trunc": {
+   "pt-BR": "trunc",
+   "en": "trunc",
+   "es": "trunc",
+   "zh": "trunc",
+   "ru": "trunc",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "mod": {
+   "pt-BR": "mod",
+   "en": "mod",
+   "es": "mod",
+   "zh": "mod",
+   "ru": "mod",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "fact": {
+   "pt-BR": "fact",
+   "en": "fact",
+   "es": "fact",
+   "zh": "fact",
+   "ru": "fact",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "fatorial"
+   ],
+   "apelidos_em_portugues": [
+    "fatorial"
+   ]
+  },
+  "max": {
+   "pt-BR": "max",
+   "en": "max",
+   "es": "max",
+   "zh": "max",
+   "ru": "max",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "min": {
+   "pt-BR": "min",
+   "en": "min",
+   "es": "min",
+   "zh": "min",
+   "ru": "min",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "sum": {
+   "pt-BR": "sum",
+   "en": "sum",
+   "es": "sum",
+   "zh": "sum",
+   "ru": "sum",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "prod": {
+   "pt-BR": "prod",
+   "en": "prod",
+   "es": "prod",
+   "zh": "prod",
+   "ru": "prod",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "se": {
+   "pt-BR": "se",
+   "en": "if",
+   "es": "if",
+   "zh": "if",
+   "ru": "if",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "if"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "gcd": {
+   "pt-BR": "gcd",
+   "en": "gcd",
+   "es": "gcd",
+   "zh": "gcd",
+   "ru": "gcd",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "mdc"
+   ],
+   "apelidos_em_portugues": [
+    "mdc"
+   ]
+  },
+  "lcm": {
+   "pt-BR": "lcm",
+   "en": "lcm",
+   "es": "lcm",
+   "zh": "lcm",
+   "ru": "lcm",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "mmc"
+   ],
+   "apelidos_em_portugues": [
+    "mmc"
+   ]
+  },
+  "div": {
+   "pt-BR": "div",
+   "en": "div",
+   "es": "div",
+   "zh": "div",
+   "ru": "div",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "hypot": {
+   "pt-BR": "hypot",
+   "en": "hypot",
+   "es": "hypot",
+   "zh": "hypot",
+   "ru": "hypot",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "mround": {
+   "pt-BR": "mround",
+   "en": "mround",
+   "es": "mround",
+   "zh": "mround",
+   "ru": "mround",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "nCr": {
+   "pt-BR": "nCr",
+   "en": "nCr",
+   "es": "nCr",
+   "zh": "nCr",
+   "ru": "nCr",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "comb"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "nPr": {
+   "pt-BR": "nPr",
+   "en": "nPr",
+   "es": "nPr",
+   "zh": "nPr",
+   "ru": "nPr",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "arranjo"
+   ],
+   "apelidos_em_portugues": [
+    "arranjo"
+   ]
+  },
+  "log10": {
+   "pt-BR": "log10",
+   "en": "log10",
+   "es": "log10",
+   "zh": "log10",
+   "ru": "log10",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "log2": {
+   "pt-BR": "log2",
+   "en": "log2",
+   "es": "log2",
+   "zh": "log2",
+   "ru": "log2",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "graus": {
+   "pt-BR": "graus",
+   "en": "deg",
+   "es": "deg",
+   "zh": "deg",
+   "ru": "deg",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "rad": {
+   "pt-BR": "rad",
+   "en": "rad",
+   "es": "rad",
+   "zh": "rad",
+   "ru": "rad",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "gamma": {
+   "pt-BR": "gamma",
+   "en": "gamma",
+   "es": "gamma",
+   "zh": "gamma",
+   "ru": "gamma",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "gama",
+    "Γ",
+    "γ"
+   ],
+   "apelidos_em_portugues": [
+    "gama"
+   ]
+  },
+  "erf": {
+   "pt-BR": "erf",
+   "en": "erf",
+   "es": "erf",
+   "zh": "erf",
+   "ru": "erf",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "erfc": {
+   "pt-BR": "erfc",
+   "en": "erfc",
+   "es": "erfc",
+   "zh": "erfc",
+   "ru": "erfc",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "J0": {
+   "pt-BR": "J0",
+   "en": "J0",
+   "es": "J0",
+   "zh": "J0",
+   "ru": "J0",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "J1": {
+   "pt-BR": "J1",
+   "en": "J1",
+   "es": "J1",
+   "zh": "J1",
+   "ru": "J1",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "Jn": {
+   "pt-BR": "Jn",
+   "en": "Jn",
+   "es": "Jn",
+   "zh": "Jn",
+   "ru": "Jn",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "Y0": {
+   "pt-BR": "Y0",
+   "en": "Y0",
+   "es": "Y0",
+   "zh": "Y0",
+   "ru": "Y0",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "Y1": {
+   "pt-BR": "Y1",
+   "en": "Y1",
+   "es": "Y1",
+   "zh": "Y1",
+   "ru": "Y1",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "Yn": {
+   "pt-BR": "Yn",
+   "en": "Yn",
+   "es": "Yn",
+   "zh": "Yn",
+   "ru": "Yn",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "derivada": {
+   "pt-BR": "derivada",
+   "en": "derivative",
+   "es": "derivative",
+   "zh": "derivative",
+   "ru": "derivative",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "integral": {
+   "pt-BR": "integral",
+   "en": "integral",
+   "es": "integral",
+   "zh": "integral",
+   "ru": "integral",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "isolar": {
+   "pt-BR": "isolar",
+   "en": "isolate",
+   "es": "isolate",
+   "zh": "isolate",
+   "ru": "isolate",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "resolver": {
+   "pt-BR": "resolver",
+   "en": "solve",
+   "es": "solve",
+   "zh": "solve",
+   "ru": "solve",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "Re": {
+   "pt-BR": "Re",
+   "en": "Re",
+   "es": "Re",
+   "zh": "Re",
+   "ru": "Re",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "Im": {
+   "pt-BR": "Im",
+   "en": "Im",
+   "es": "Im",
+   "zh": "Im",
+   "ru": "Im",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "arg": {
+   "pt-BR": "arg",
+   "en": "arg",
+   "es": "arg",
+   "zh": "arg",
+   "ru": "arg",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "ang",
+    "âng"
+   ],
+   "apelidos_em_portugues": [
+    "âng"
+   ]
+  },
+  "conj": {
+   "pt-BR": "conj",
+   "en": "conj",
+   "es": "conj",
+   "zh": "conj",
+   "ru": "conj",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "conjugado"
+   ],
+   "apelidos_em_portugues": [
+    "conjugado"
+   ]
+  },
+  "polar": {
+   "pt-BR": "polar",
+   "en": "polar",
+   "es": "polar",
+   "zh": "polar",
+   "ru": "polar",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "ret": {
+   "pt-BR": "ret",
+   "en": "rect",
+   "es": "rect",
+   "zh": "rect",
+   "ru": "rect",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "det": {
+   "pt-BR": "det",
+   "en": "det",
+   "es": "det",
+   "zh": "det",
+   "ru": "det",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "traço": {
+   "pt-BR": "traço",
+   "en": "trace",
+   "es": "trace",
+   "zh": "trace",
+   "ru": "trace",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "tr",
+    "traco"
+   ],
+   "apelidos_em_portugues": [
+    "traco"
+   ]
+  },
+  "posto": {
+   "pt-BR": "posto",
+   "en": "rank",
+   "es": "rank",
+   "zh": "rank",
+   "ru": "rank",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "rank"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "norma": {
+   "pt-BR": "norma",
+   "en": "norm",
+   "es": "norm",
+   "zh": "norm",
+   "ru": "norm",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "norm"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "linhas": {
+   "pt-BR": "linhas",
+   "en": "rows",
+   "es": "rows",
+   "zh": "rows",
+   "ru": "rows",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "rows"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "colunas": {
+   "pt-BR": "colunas",
+   "en": "cols",
+   "es": "cols",
+   "zh": "cols",
+   "ru": "cols",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "cols"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "identidade": {
+   "pt-BR": "identidade",
+   "en": "identity",
+   "es": "identity",
+   "zh": "identity",
+   "ru": "identity",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "eye"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "matriz": {
+   "pt-BR": "matriz",
+   "en": "matrix",
+   "es": "matrix",
+   "zh": "matrix",
+   "ru": "matrix",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "aumentar": {
+   "pt-BR": "aumentar",
+   "en": "augment",
+   "es": "augment",
+   "zh": "augment",
+   "ru": "augment",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "augment"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "empilhar": {
+   "pt-BR": "empilhar",
+   "en": "stack",
+   "es": "stack",
+   "zh": "stack",
+   "ru": "stack",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "stack"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "submatriz": {
+   "pt-BR": "submatriz",
+   "en": "submatrix",
+   "es": "submatrix",
+   "zh": "submatrix",
+   "ru": "submatrix",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "submatrix"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "autovalores": {
+   "pt-BR": "autovalores",
+   "en": "eigenvals",
+   "es": "eigenvals",
+   "zh": "eigenvals",
+   "ru": "eigenvals",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "eigenvals"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "transposta": {
+   "pt-BR": "transposta",
+   "en": "transpose",
+   "es": "transpose",
+   "zh": "transpose",
+   "ru": "transpose",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "inversa": {
+   "pt-BR": "inversa",
+   "en": "inverse",
+   "es": "inverse",
+   "zh": "inverse",
+   "ru": "inverse",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "resolverlin": {
+   "pt-BR": "resolverlin",
+   "en": "linsolve",
+   "es": "linsolve",
+   "zh": "linsolve",
+   "ru": "linsolve",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "linsolve"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "raizes": {
+   "pt-BR": "raizes",
+   "en": "roots",
+   "es": "roots",
+   "zh": "roots",
+   "ru": "roots",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "raízes",
+    "roots"
+   ],
+   "apelidos_em_portugues": [
+    "raízes"
+   ]
+  },
+  "media": {
+   "pt-BR": "media",
+   "en": "mean",
+   "es": "mean",
+   "zh": "mean",
+   "ru": "mean",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "mean",
+    "média"
+   ],
+   "apelidos_em_portugues": [
+    "média"
+   ]
+  },
+  "mediana": {
+   "pt-BR": "mediana",
+   "en": "median",
+   "es": "median",
+   "zh": "median",
+   "ru": "median",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "median"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "moda": {
+   "pt-BR": "moda",
+   "en": "mode",
+   "es": "mode",
+   "zh": "mode",
+   "ru": "mode",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "mode"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "soma": {
+   "pt-BR": "soma",
+   "en": "total",
+   "es": "total",
+   "zh": "total",
+   "ru": "total",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "desvio": {
+   "pt-BR": "desvio",
+   "en": "stdev",
+   "es": "stdev",
+   "zh": "stdev",
+   "ru": "stdev",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "desvpad",
+    "dp",
+    "stdev"
+   ],
+   "apelidos_em_portugues": [
+    "desvpad",
+    "dp"
+   ]
+  },
+  "desviop": {
+   "pt-BR": "desviop",
+   "en": "stdevp",
+   "es": "stdevp",
+   "zh": "stdevp",
+   "ru": "stdevp",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "dpp"
+   ],
+   "apelidos_em_portugues": [
+    "dpp"
+   ]
+  },
+  "variancia": {
+   "pt-BR": "variancia",
+   "en": "var",
+   "es": "var",
+   "zh": "var",
+   "ru": "var",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "var",
+    "variância"
+   ],
+   "apelidos_em_portugues": [
+    "variância"
+   ]
+  },
+  "variancap": {
+   "pt-BR": "variancap",
+   "en": "varp",
+   "es": "varp",
+   "zh": "varp",
+   "ru": "varp",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "variânciap",
+    "varp"
+   ],
+   "apelidos_em_portugues": [
+    "variânciap"
+   ]
+  },
+  "quartil": {
+   "pt-BR": "quartil",
+   "en": "quartile",
+   "es": "quartile",
+   "zh": "quartile",
+   "ru": "quartile",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "quartile"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "percentil": {
+   "pt-BR": "percentil",
+   "en": "percentile",
+   "es": "percentile",
+   "zh": "percentile",
+   "ru": "percentile",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "percentile"
+   ],
+   "apelidos_em_portugues": []
+  },
+  "correlacao": {
+   "pt-BR": "correlacao",
+   "en": "correl",
+   "es": "correl",
+   "zh": "correl",
+   "ru": "correl",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "correl",
+    "correlação"
+   ],
+   "apelidos_em_portugues": [
+    "correlação"
+   ]
+  },
+  "regressao": {
+   "pt-BR": "regressao",
+   "en": "linfit",
+   "es": "linfit",
+   "zh": "linfit",
+   "ru": "linfit",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "ajustereta",
+    "regressão"
+   ],
+   "apelidos_em_portugues": [
+    "ajustereta",
+    "regressão"
+   ]
+  },
+  "ajusteparabola": {
+   "pt-BR": "ajusteparabola",
+   "en": "quadfit",
+   "es": "quadfit",
+   "zh": "quadfit",
+   "ru": "quadfit",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "ajusteparábola"
+   ],
+   "apelidos_em_portugues": [
+    "ajusteparábola"
+   ]
+  },
+  "ajusteexp": {
+   "pt-BR": "ajusteexp",
+   "en": "expfit",
+   "es": "expfit",
+   "zh": "expfit",
+   "ru": "expfit",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "ajusteexponencial"
+   ],
+   "apelidos_em_portugues": [
+    "ajusteexponencial"
+   ]
+  },
+  "simplificar": {
+   "pt-BR": "simplificar",
+   "en": "simplify",
+   "es": "simplify",
+   "zh": "simplify",
+   "ru": "simplify",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "expandir": {
+   "pt-BR": "expandir",
+   "en": "expand",
+   "es": "expand",
+   "zh": "expand",
+   "ru": "expand",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "fatorar": {
+   "pt-BR": "fatorar",
+   "en": "factor",
+   "es": "factor",
+   "zh": "factor",
+   "ru": "factor",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "lim": {
+   "pt-BR": "lim",
+   "en": "lim",
+   "es": "lim",
+   "zh": "lim",
+   "ru": "lim",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "juntar": {
+   "pt-BR": "juntar",
+   "en": "concat",
+   "es": "concat",
+   "zh": "concat",
+   "ru": "concat",
+   "en_ja_lido_pelo_motor": true,
+   "apelidos": [
+    "concat",
+    "concatenar"
+   ],
+   "apelidos_em_portugues": [
+    "concatenar"
+   ]
+  },
+  "comprimento": {
+   "pt-BR": "comprimento",
+   "en": "length",
+   "es": "length",
+   "zh": "length",
+   "ru": "length",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "tamanho"
+   ],
+   "apelidos_em_portugues": [
+    "tamanho"
+   ]
+  },
+  "maiusculas": {
+   "pt-BR": "maiusculas",
+   "en": "upper",
+   "es": "upper",
+   "zh": "upper",
+   "ru": "upper",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "maiúsculas"
+   ],
+   "apelidos_em_portugues": [
+    "maiúsculas"
+   ]
+  },
+  "minusculas": {
+   "pt-BR": "minusculas",
+   "en": "lower",
+   "es": "lower",
+   "zh": "lower",
+   "ru": "lower",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "minúsculas"
+   ],
+   "apelidos_em_portugues": [
+    "minúsculas"
+   ]
+  },
+  "trocar": {
+   "pt-BR": "trocar",
+   "en": "replace",
+   "es": "replace",
+   "zh": "replace",
+   "ru": "replace",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "texto": {
+   "pt-BR": "texto",
+   "en": "text",
+   "es": "text",
+   "zh": "text",
+   "ru": "text",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [],
+   "apelidos_em_portugues": []
+  },
+  "numero": {
+   "pt-BR": "numero",
+   "en": "number",
+   "es": "number",
+   "zh": "number",
+   "ru": "number",
+   "en_ja_lido_pelo_motor": false,
+   "apelidos": [
+    "número"
+   ],
+   "apelidos_em_portugues": [
+    "número"
+   ]
+  }
+ },
+ "logicos": {
+  "e": {
+   "pt-BR": "e",
+   "en": "and",
+   "es": "and",
+   "zh": "and",
+   "ru": "and"
+  },
+  "ou": {
+   "pt-BR": "ou",
+   "en": "or",
+   "es": "or",
+   "zh": "or",
+   "ru": "or"
+  },
+  "xor": {
+   "pt-BR": "xor",
+   "en": "xor",
+   "es": "xor",
+   "zh": "xor",
+   "ru": "xor"
+  },
+  "não": {
+   "pt-BR": "não",
+   "en": "not",
+   "es": "not",
+   "zh": "not",
+   "ru": "not"
+  }
+ }
+}

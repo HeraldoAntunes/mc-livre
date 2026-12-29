@@ -5,15 +5,16 @@
 // O ajuste de curva na folha. Quem calcula é o motor (motor/mc_motor/ajuste.py); aqui se escrevem as fórmulas: os coeficientes, o
 // R², a função ajustada e o gráfico com os pontos e a curva. São fórmulas comuns, que a pessoa lê, muda e usa em outra conta.
 // Funções puras; testes em testes/ajuste-na-folha.test.mjs.
+import { t } from '../textos.ts';
 import { criarRegiao, tamanhoPagina, type Folha, type TipoRegiao } from './modelo.ts';
 import { nomeLatex } from './tabelaDados.ts';
 import { nomesQueJaExistem } from './dadosNaFolha.ts';
 
 export type Modelo = 'reta' | 'parabola' | 'exponencial';
 export const MODELOS: { id: Modelo; rotulo: string; funcao: string; coeficientes: string[]; minimo: number }[] = [
-  { id: 'reta', rotulo: 'Reta: y = a·x + b', funcao: 'regressao', coeficientes: ['inclinação a', 'intercepto b', 'R²'], minimo: 2 },
-  { id: 'parabola', rotulo: 'Parábola: y = a·x² + b·x + c', funcao: 'ajusteparabola', coeficientes: ['coeficiente a', 'coeficiente b', 'coeficiente c', 'R²'], minimo: 3 },
-  { id: 'exponencial', rotulo: 'Exponencial: y = A·e^(k·x)', funcao: 'ajusteexp', coeficientes: ['coeficiente A', 'expoente k', 'R² (na reta de ln y)'], minimo: 2 },
+  { id: 'reta', rotulo: t('ajuste.reta_ax'), funcao: 'regressao', coeficientes: [t('ajuste.inclinacao'), t('ajuste.intercepto'), 'R²'], minimo: 2 },
+  { id: 'parabola', rotulo: t('ajuste.parabola_ax_bx'), funcao: 'ajusteparabola', coeficientes: [t('ajuste.coeficiente'), t('ajuste.coeficiente_2'), t('ajuste.coeficiente_3'), 'R²'], minimo: 3 },
+  { id: 'exponencial', rotulo: t('ajuste.exponencial_ae_kx'), funcao: 'ajusteexp', coeficientes: [t('ajuste.coeficiente_4'), t('ajuste.expoente'), t('ajuste.reta_ln')], minimo: 2 },
 ];
 const modeloDe = (m: Modelo) => MODELOS.find((q) => q.id === m)!;
 
@@ -23,16 +24,16 @@ const numero = (t: string) => Number(t.replace(',', '.'));
 
 /** O motivo de o modelo não servir para estes pontos (null: serve), e o aviso quando a curva passa por todos eles. O motor confere de novo. */
 export function conferirAjuste(m: Modelo, x: Serie, y: Serie): { recusa: string | null; aviso: string | null } {
-  const { minimo } = modeloDe(m), nome = m === 'reta' ? 'A reta' : m === 'parabola' ? 'A parábola' : 'A exponencial';
-  if (x.nome === y.nome) return { recusa: 'Escolha colunas diferentes para x e y.', aviso: null };
+  const { minimo } = modeloDe(m);
+  if (x.nome === y.nome) return { recusa: t('ajuste.escolha_colunas_diferentes'), aviso: null };
   const diferentes = new Set(x.valores.map(numero)).size;
-  if (diferentes < minimo) return { recusa: `${nome} pede ao menos ${minimo} valores diferentes de x; aqui há ${diferentes}.`, aviso: null };
+  if (diferentes < minimo) return { recusa: t(`ajuste.poucos.${m}`, { minimo, n: diferentes }), aviso: null };
   if (m === 'exponencial') {
     const k = y.valores.findIndex((v) => !(numero(v) > 0));
-    if (k >= 0) return { recusa: `A exponencial pede y maior que zero, e o ${k + 1}º valor de ${y.nome} é ${y.valores[k]}.`, aviso: null };
+    if (k >= 0) return { recusa: t('ajuste.exponencial_pede_maior_zero_valor', { k: k + 1, nome: y.nome, k2: y.valores[k] }), aviso: null };
   }
   return { recusa: null, aviso: diferentes === minimo && x.valores.length === minimo
-    ? `Com ${minimo} pontos, a curva passa por todos, e R² = 1 não diz se o modelo é bom.` : null };
+    ? t('ajuste.pontos_curva_passa_todos_1', { minimo }) : null };
 }
 
 export interface RegiaoDoAjuste { tipo: TipoRegiao; conteudo: string; legenda: string; tamanho: [number, number] }
@@ -75,6 +76,7 @@ export function inserirAjuste(f: Folha, regioes: RegiaoDoAjuste[], depoisDe: str
   for (const r of regioes) {
     if (y + r.tamanho[1] > altura - f.margem) { pagina++; y = f.margem; }
     const [nova, id] = criarRegiao(folha, r.tipo, pagina, x, Math.ceil(y / f.grade) * f.grade, r.conteudo, r.tamanho);
+    if (!id) return [f, []];
     folha = { ...nova, regioes: nova.regioes.map((q) => (q.id === id && r.legenda ? { ...q, legenda: r.legenda } : q)) };
     ids.push(id);
     y = Math.ceil(y / f.grade) * f.grade + r.tamanho[1];

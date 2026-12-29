@@ -5,8 +5,8 @@
 // Caixas de abrir e salvar do próprio Windows, pela janela (prova no PC). As do WebView2
 // (showOpenFilePicker e showSaveFilePicker) tinham dois defeitos: o título era o do WebView2, um aviso em inglês ou
 // em português de navegador, e numa pasta "de sistema" (dentro de AppData) o seletor ficava preso até fechar o
-// programa, sem aviso nenhum, porque o WebView2 não mostra a mensagem que o Chrome mostra. Aqui o título é nosso, em
-// português, e qualquer pasta da conta serve.
+// programa, sem aviso nenhum, porque o WebView2 não mostra a mensagem que o Chrome mostra. Aqui o título é nosso, no
+// idioma da tela, e qualquer pasta da conta serve.
 //
 // A página nunca escolhe caminho: ela pede a caixa (o tipo e o nome sugerido) e recebe o caminho que a pessoa
 // escolheu. A janela só lê ou grava caminhos que passaram por uma caixa nesta sessão, ou memoriais (.mcl) da lista
@@ -19,15 +19,15 @@ pub struct Tipo { pub abrir: &'static str, pub salvar: &'static str, pub filtro:
 
 pub fn tipo(nome: &str) -> Option<Tipo> {
     Some(match nome {
-        "mcl" => Tipo { abrir: "Abrir memória de cálculo", salvar: "Salvar memória de cálculo",
-            filtro: "Memória de cálculo do MC Livre (*.mcl)", extensoes: &["mcl"] },
-        "pdf" => Tipo { abrir: "Abrir PDF", salvar: "Salvar em PDF", filtro: "PDF (*.pdf)", extensoes: &["pdf"] },
-        "png" => Tipo { abrir: "Abrir imagem", salvar: "Salvar como imagem", filtro: "Imagem PNG (*.png)", extensoes: &["png"] },
-        "svg" => Tipo { abrir: "Abrir imagem", salvar: "Salvar como imagem", filtro: "Imagem SVG (*.svg)", extensoes: &["svg"] },
-        "imagem" => Tipo { abrir: "Inserir imagem", salvar: "Salvar como imagem", filtro: "Imagem (PNG, JPG ou SVG)",
+        "mcl" => Tipo { abrir: crate::idioma::t("dialogo.abrir_memoria_calculo"), salvar: crate::idioma::t("dialogo.salvar_memoria_calculo"),
+            filtro: crate::idioma::t("dialogo.memoria_calculo_mc_livre_mcl"), extensoes: &["mcl"] },
+        "pdf" => Tipo { abrir: crate::idioma::t("dialogo.abrir_pdf"), salvar: crate::idioma::t("dialogo.salvar_pdf"), filtro: crate::idioma::t("dialogo.pdf_pdf"), extensoes: &["pdf"] },
+        "png" => Tipo { abrir: crate::idioma::t("dialogo.abrir_imagem"), salvar: crate::idioma::t("dialogo.salvar_como_imagem"), filtro: crate::idioma::t("dialogo.imagem_png_png"), extensoes: &["png"] },
+        "svg" => Tipo { abrir: crate::idioma::t("dialogo.abrir_imagem"), salvar: crate::idioma::t("dialogo.salvar_como_imagem"), filtro: crate::idioma::t("dialogo.imagem_svg_svg"), extensoes: &["svg"] },
+        "imagem" => Tipo { abrir: crate::idioma::t("dialogo.inserir_imagem"), salvar: crate::idioma::t("dialogo.salvar_como_imagem"), filtro: crate::idioma::t("dialogo.imagem_png_jpg_svg"),
             extensoes: &["png", "jpg", "jpeg", "svg"] },
-        "tabela" => Tipo { abrir: "Abrir tabela de dados", salvar: "Salvar tabela de dados",
-            filtro: "Tabela em texto (*.csv, *.txt, *.tsv)", extensoes: &["csv", "txt", "tsv"] },
+        "tabela" => Tipo { abrir: crate::idioma::t("dialogo.abrir_tabela_dados"), salvar: crate::idioma::t("dialogo.salvar_tabela_dados"),
+            filtro: crate::idioma::t("dialogo.tabela_texto_csv_txt_tsv"), extensoes: &["csv", "txt", "tsv", "xlsx"] },
         _ => return None,
     })
 }
@@ -87,21 +87,34 @@ pub fn lembrar(pasta_dados: &Path, p: &Path) -> Result<(), String> {
     std::fs::rename(&tmp, pasta_dados.join(ARQUIVO_RECENTES)).map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Gravar))
 }
 
+/// A folha que veio na linha de comando (o "Abrir com" do Windows, ou o arquivo solto em cima do programa): o caminho inteiro, ou o motivo de não abrir. `aqui`: de onde vale um caminho relativo.
+/// None: o programa foi aberto sem folha.
+pub fn folha_dos_argumentos(args: impl IntoIterator<Item = std::ffi::OsString>, aqui: &Path) -> Option<Result<PathBuf, String>> {
+    let pedido = args.into_iter().skip(1).find(|a| !a.is_empty() && !a.to_string_lossy().starts_with("--") && !a.eq_ignore_ascii_case("/S"))?;
+    let p = aqui.join(&pedido); // um caminho inteiro fica como está
+    let nome = p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| pedido.to_string_lossy().into_owned());
+    if !p.extension().is_some_and(|e| e.eq_ignore_ascii_case("mcl")) {
+        return Some(Err(format!("{nome}: {}", crate::idioma::diz!("main.escolha_arquivo_tipo", valor = "*.mcl"))));
+    }
+    if !p.is_file() { return Some(Err(format!("{nome}: {}", crate::idioma::t("main.nao_arquivo_la")))); }
+    Some(Ok(p))
+}
+
 /// O pedido de gravação chega num corpo só: 4 bytes com o tamanho do caminho (little-endian), o caminho em UTF-8 e
 /// os bytes do arquivo.
 pub fn partir_pedido(corpo: &[u8]) -> Result<(PathBuf, &[u8]), String> {
-    let n = corpo.get(..4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize).ok_or("pedido inválido")?;
-    if n == 0 || n > 4096 || corpo.len() < 4 + n { return Err("pedido inválido".into()); }
-    let caminho = std::str::from_utf8(&corpo[4..4 + n]).map_err(|_| "pedido inválido")?;
+    let n = corpo.get(..4).map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]) as usize).ok_or(crate::idioma::t("dialogo.pedido_invalido"))?;
+    if n == 0 || n > 4096 || corpo.len() < 4 + n { return Err(crate::idioma::t("dialogo.pedido_invalido").into()); }
+    let caminho = std::str::from_utf8(&corpo[4..4 + n]).map_err(|_| crate::idioma::t("dialogo.pedido_invalido"))?;
     Ok((PathBuf::from(caminho), &corpo[4 + n..]))
 }
 
 /// Grava inteiro ou nada: num temporário ao lado, depois troca (o arquivo velho só some quando o novo está pronto).
 pub fn gravar_inteiro(destino: &Path, bytes: &[u8]) -> Result<(), String> {
-    let pasta = destino.parent().ok_or("caminho sem pasta")?;
-    let nome = destino.file_name().ok_or("caminho sem nome")?.to_string_lossy();
+    let pasta = destino.parent().ok_or(crate::idioma::t("dialogo.caminho_sem_pasta"))?;
+    let nome = destino.file_name().ok_or(crate::idioma::t("dialogo.caminho_sem_nome"))?.to_string_lossy();
     let tmp = pasta.join(format!(".{nome}.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, bytes).map_err(|e| format!("não consegui gravar: {}", crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Gravar)))?;
+    std::fs::write(&tmp, bytes).map_err(|e| crate::idioma::diz!("dialogo.nao_consegui_gravar", valor = crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Gravar)))?;
     if let Err(e) = std::fs::rename(&tmp, destino) {
         let _ = std::fs::remove_file(&tmp);
         return Err(crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Substituir));
@@ -122,7 +135,7 @@ pub fn pasta_da_caixa() -> Option<PathBuf> {
 
 pub fn escolher(dono: isize, salvar: bool, t: Tipo, sugerido: String) -> Result<Option<PathBuf>, String> {
     std::thread::spawn(move || unsafe { caixa(dono, salvar, &t, &sugerido) })
-        .join().map_err(|_| "a caixa de arquivo falhou".to_string())?
+        .join().map_err(|_| crate::idioma::t("dialogo.caixa_arquivo_falhou").to_string())?
 }
 
 #[cfg(windows)]
@@ -139,7 +152,7 @@ unsafe fn caixa(dono: isize, salvar: bool, t: &Tipo, sugerido: &str) -> Result<O
 
     let iniciou = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok();
     let r = (|| -> Result<Option<PathBuf>, String> {
-        let e = |x: windows::core::Error| format!("a caixa de arquivo falhou ({})", x.message());
+        let e = |x: windows::core::Error| crate::idioma::diz!("dialogo.caixa_arquivo_falhou_2", valor = x.message());
         let caixa: IFileDialog = if salvar {
             CoCreateInstance::<_, IFileSaveDialog>(&FileSaveDialog, None, CLSCTX_INPROC_SERVER).map_err(e)?.cast().map_err(e)?
         } else {
@@ -171,16 +184,13 @@ unsafe fn caixa(dono: isize, salvar: bool, t: &Tipo, sugerido: &str) -> Result<O
         }
         let item = caixa.GetResult().map_err(e)?;
         let p = item.GetDisplayName(SIGDN_FILESYSPATH).map_err(e)?;
-        let caminho = p.to_string().map_err(|_| "caminho com letras inválidas".to_string());
+        let caminho = p.to_string().map_err(|_| crate::idioma::t("dialogo.caminho_letras_invalidas").to_string());
         CoTaskMemFree(Some(p.0 as *const _));
         Ok(Some(PathBuf::from(caminho?)))
     })();
     if iniciou { CoUninitialize(); }
     r
 }
-
-/// Menu IA → Pasta dos memoriais (falta para a 1.0): a caixa de escolher pasta do Windows, em vez de colar o caminho.
-pub const TITULO_PASTA: &str = "Pasta dos memoriais que o agente de IA pode ver";
 
 /// As opções da caixa de pasta: só pastas de verdade do disco, que existam.
 #[cfg(windows)]
@@ -189,12 +199,13 @@ pub fn opcoes_de_pasta(base: windows::Win32::UI::Shell::FILEOPENDIALOGOPTIONS) -
     base | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM | FOS_PATHMUSTEXIST | FOS_NOCHANGEDIR
 }
 
+/// Menu IA → Pasta dos memoriais (falta para a 1.0): a caixa de escolher pasta do Windows, em vez de colar o caminho.
 /// Mostra a caixa de escolher pasta e devolve a pasta escolhida (None: cancelou). `inicial`: onde começa (a pasta de
 /// agora, se houver); MCLIVRE_PASTA_CAIXA, na prova, vale mais.
 #[cfg(windows)]
 pub fn escolher_pasta(dono: isize, inicial: Option<PathBuf>) -> Result<Option<PathBuf>, String> {
     std::thread::spawn(move || unsafe { caixa_de_pasta(dono, inicial) })
-        .join().map_err(|_| "a caixa de pasta falhou".to_string())?
+        .join().map_err(|_| crate::idioma::t("dialogo.caixa_pasta_falhou").to_string())?
 }
 
 #[cfg(windows)]
@@ -207,11 +218,11 @@ unsafe fn caixa_de_pasta(dono: isize, inicial: Option<PathBuf>) -> Result<Option
 
     let iniciou = CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_ok();
     let r = (|| -> Result<Option<PathBuf>, String> {
-        let e = |x: windows::core::Error| format!("a caixa de pasta falhou ({})", x.message());
+        let e = |x: windows::core::Error| crate::idioma::diz!("dialogo.caixa_pasta_falhou_2", valor = x.message());
         let caixa: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).map_err(e)?;
         caixa.SetOptions(opcoes_de_pasta(caixa.GetOptions().map_err(e)?)).map_err(e)?;
-        caixa.SetTitle(&HSTRING::from(TITULO_PASTA)).map_err(e)?;
-        caixa.SetOkButtonLabel(&HSTRING::from("Escolher esta pasta")).map_err(e)?;
+        caixa.SetTitle(&HSTRING::from(crate::idioma::t("dialogo.pasta_memoriais_agente_ia_pode"))).map_err(e)?;
+        caixa.SetOkButtonLabel(&HSTRING::from(crate::idioma::t("dialogo.escolher_pasta"))).map_err(e)?;
         if let Some(pasta) = pasta_da_caixa().or(inicial.filter(|p| p.is_dir())) {
             let item: windows::Win32::UI::Shell::IShellItem =
                 windows::Win32::UI::Shell::SHCreateItemFromParsingName(&HSTRING::from(pasta.as_os_str()), None).map_err(e)?;
@@ -224,7 +235,7 @@ unsafe fn caixa_de_pasta(dono: isize, inicial: Option<PathBuf>) -> Result<Option
         }
         let item = caixa.GetResult().map_err(e)?;
         let p = item.GetDisplayName(SIGDN_FILESYSPATH).map_err(e)?;
-        let caminho = p.to_string().map_err(|_| "caminho com letras inválidas".to_string());
+        let caminho = p.to_string().map_err(|_| crate::idioma::t("dialogo.caminho_letras_invalidas").to_string());
         CoTaskMemFree(Some(p.0 as *const _));
         Ok(Some(PathBuf::from(caminho?)))
     })();
@@ -242,7 +253,6 @@ mod testes {
         use windows::Win32::UI::Shell::{FILEOPENDIALOGOPTIONS, FOS_FORCEFILESYSTEM, FOS_PATHMUSTEXIST, FOS_PICKFOLDERS};
         let o = opcoes_de_pasta(FILEOPENDIALOGOPTIONS(0));
         assert!(o.contains(FOS_PICKFOLDERS) && o.contains(FOS_FORCEFILESYSTEM) && o.contains(FOS_PATHMUSTEXIST));
-        assert!(TITULO_PASTA.starts_with("Pasta dos memoriais"));
     }
 
     #[test]
@@ -253,7 +263,8 @@ mod testes {
         assert_eq!(tipo("imagem").unwrap().abrir, "Inserir imagem");
         assert_eq!(tipo("tabela").unwrap().abrir, "Abrir tabela de dados");
         assert!(extensao_do_tipo(Path::new(r"C:\a\dados.CSV"), &tipo("tabela").unwrap()));
-        assert!(!extensao_do_tipo(Path::new(r"C:\a\dados.xlsx"), &tipo("tabela").unwrap()));
+        assert!(extensao_do_tipo(Path::new(r"C:\a\dados.xlsx"), &tipo("tabela").unwrap()));
+        assert!(!extensao_do_tipo(Path::new(r"C:\a\dados.xls"), &tipo("tabela").unwrap()));
         assert!(tipo("exe").is_none() && tipo("").is_none());
         assert!(extensao_do_tipo(Path::new(r"C:\a\conta.MCL"), &m));
         assert!(!extensao_do_tipo(Path::new(r"C:\a\conta.mcl.exe"), &m));
@@ -280,6 +291,26 @@ mod testes {
     }
 
     // só o que passou por uma caixa nesta sessão, ou memorial da lista de recentes da janela
+    #[test]
+    fn a_folha_da_linha_de_comando() {
+        let d = std::env::temp_dir().join(format!("mclivre-comando-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("aula 1.MCL");
+        std::fs::write(&f, "mc-livre 1\n").unwrap();
+        std::fs::write(d.join("nota.txt"), "x").unwrap();
+        let com = |a: &[&str]| folha_dos_argumentos(std::iter::once("MCLivre.exe").chain(a.iter().copied()).map(Into::into), &d);
+        assert_eq!(com(&[]), None);
+        assert_eq!(com(&["--abrir-qualquer", ""]), None);
+        assert_eq!(com(&[f.to_str().unwrap()]), Some(Ok(f.clone())));
+        assert_eq!(com(&["aula 1.MCL"]), Some(Ok(f.clone())), "caminho relativo");
+        for ruim in ["sumiu.mcl", "nota.txt"] {
+            let e = com(&[ruim]).unwrap().unwrap_err();
+            assert!(e.starts_with(ruim) && e.len() > ruim.len() + 5, "diz qual e por quê: {e}");
+        }
+        assert!(com(&[d.to_str().unwrap()]).unwrap().is_err(), "uma pasta não é folha");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn so_caminhos_escolhidos_ou_recentes() {
         let d = std::env::temp_dir().join(format!("mclivre-liberados-{}", std::process::id()));

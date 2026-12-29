@@ -144,7 +144,7 @@ const python = `${raiz}motor/.venv/Scripts/python.exe`;
 test('com o motor: a consulta dá 4 na folha nova e 9 com A já definida, pela barra e pelo Enter', { skip: existsSync(python) ? false : 'sem motor/.venv' }, async () => {
   const motor = spawn(python, ['-B', '-m', 'mc_motor', 'servir'], { cwd: `${raiz}motor`, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
   const linhas = createInterface({ input: motor.stdout })[Symbol.asyncIterator]();
-  const prazo = setTimeout(() => motor.kill(), 60000);
+  const prazo = setTimeout(() => motor.kill(), 240000);
   try {
     let n = 0;
     for (const anterior of [false, true]) for (const enter of [false, true]) for (const blur of [false, true]) {

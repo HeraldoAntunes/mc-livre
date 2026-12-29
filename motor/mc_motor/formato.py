@@ -17,8 +17,9 @@ import os
 import re
 from pathlib import Path
 
+from .mensagens import diz
 from .arquivo import (A_ESCAPAR, ESCAPADA, MAX_BLOCOS, MAX_BYTES, ArquivoInvalido, Bloco, Memorial, juntar_opcoes,
-                      ler_texto)
+                      ler_texto, separar_opcoes)
 from .calculo import ordem_com_secoes
 
 VERSAO_FORMATO = 1
@@ -237,11 +238,15 @@ def preencher_campos(texto: str, valores: dict) -> str:
 
 def texto_para_folha(texto: str) -> dict:
     """Lê o .mcl e devolve a folha da janela (fórmulas em LaTeX, para o editor 2D)."""
+    return memorial_para_folha(ler_texto(texto))
+
+
+def memorial_para_folha(m: Memorial, *, conferir_gravacao: bool = True) -> dict:
+    """Leitura comum ao editor, à linha de comando e ao agente."""
     from .escrita import latex as escrever_latex
     from .latex import cru
     from .linear import ErroDeLeitura, ler_formula
 
-    m = ler_texto(texto)
     papel_txt = m.cabecalho.get("papel", "A4 retrato").split()
     folha = {
         "versao": m.versao,
@@ -345,10 +350,10 @@ def texto_para_folha(texto: str) -> dict:
     if m.versao > VERSAO_FORMATO:  # só aqui: a folha de um arquivo de hoje sai igual a antes, sem chave nova
         folha["somente_leitura"] = True
         folha["motivo_somente_leitura"] = motivo_somente_leitura(m.versao)
-    elif (diferente := _voltaria_diferente(m.blocos, folha["regioes"])) is not None:
+    elif conferir_gravacao and (diferente := _voltaria_diferente(m.blocos, folha["regioes"])) is not None:
         folha["somente_leitura"] = True
-        folha["motivo_somente_leitura"] = (f"a fórmula {diferente} seria gravada com outra escrita. A folha abre só para leitura, e Salvar fica desligado, para nada "
-                                           "mudar sem você saber")
+        folha["motivo_somente_leitura"] = (diz("formato.formula_seria_gravada_outra_escrita", f"a fórmula {diferente} seria gravada com outra escrita. A folha abre só para leitura, e Salvar fica desligado, para nada "
+                                           "mudar sem você saber", diferente=diferente))
     return folha
 
 
@@ -372,9 +377,37 @@ def _voltaria_diferente(blocos, regioes: list) -> str | None:
     return None
 
 
+def _voltaria_como_conta(conteudo: str, letras: str, nomes) -> bool:
+    """O texto colado que a tela recusou, como 25/12/2031 ou 3,0·108: num arquivo, essas letras são uma conta, e a folha reaberta mostraria um número. Ele vai no atributo latex, e volta recusado."""
+    from .latex import ler_latex
+    from .linear import ErroDeLeitura, do_arquivo, ler_formula
+    try:
+        ler_latex(conteudo, nomes)
+        return False
+    except ErroDeLeitura:
+        pass
+    try:
+        ler_formula(do_arquivo(letras))
+        return True
+    except ErroDeLeitura:
+        return False
+
+
+def _corrigido_no_campo(conteudo: str, nomes) -> str | None:
+    """O texto já corrigido, salvo com o cursor ainda no campo de letras: vai a leitura que a tela dá ao sair do campo (3/4 [in] é (3/4) in). None: o motor ainda
+    não lê o texto, e ele vai letra por letra."""
+    from .escrita import linear as escrever_linear
+    from .latex import ler_latex
+    from .linear import ErroDeLeitura
+    try:
+        return escrever_linear(ler_latex(conteudo, nomes))
+    except ErroDeLeitura:
+        return None
+
+
 def motivo_somente_leitura(versao: int) -> str:
-    return (f"este arquivo é da versão {versao} do formato, mais nova que a deste MC Livre (versão {VERSAO_FORMATO}): "
-            "abre só para leitura, e Salvar fica desligado; para mudar, atualize o MC Livre")
+    return (diz("formato.arquivo_versao_formato_nova_deste", f"este arquivo é da versão {versao} do formato, mais nova que a deste MC Livre (versão {VERSAO_FORMATO}): "
+            "abre só para leitura, e Salvar fica desligado; para mudar, atualize o MC Livre", versao=versao, VERSAO_FORMATO=VERSAO_FORMATO))
 
 
 def _recusar_somente_leitura(folha: dict) -> None:
@@ -385,9 +418,9 @@ def _recusar_somente_leitura(folha: dict) -> None:
     except (TypeError, ValueError):
         versao = VERSAO_FORMATO
     if folha.get("somente_leitura") or versao > VERSAO_FORMATO:
-        raise ArquivoInvalido(f"não gravei: {motivo_somente_leitura(versao)}"
+        raise ArquivoInvalido(diz("formato.nao_gravei", f"não gravei: {motivo_somente_leitura(versao)}", versao=motivo_somente_leitura(versao))
                               if versao > VERSAO_FORMATO else
-                              "não gravei: este memorial foi aberto só para leitura (versão mais nova do formato)")
+                              diz("formato.nao_gravei_memorial_aberto_so", "não gravei: este memorial foi aberto só para leitura (versão mais nova do formato)"))
 
 
 # ---------- folha -> texto (canônico) ----------
@@ -455,8 +488,8 @@ def _mb(n: int) -> str:
 def conferir_blocos(n: int) -> None:
     """O escritor segue o limite de blocos do leitor (arquivo.MAX_BLOCOS), contando os anexos das imagens."""
     if n > MAX_BLOCOS:
-        raise ArquivoInvalido(f"o memorial ficou com blocos demais para gravar ({n}; o limite é {MAX_BLOCOS}, e cada "
-                              "imagem conta dois): tire regiões ou imagens")
+        raise ArquivoInvalido(diz("formato.memorial_ficou_blocos_demais_gravar", f"o memorial ficou com blocos demais para gravar ({n}; o limite é {MAX_BLOCOS}, e cada "
+                              "imagem conta dois): tire regiões ou imagens", n=n, MAX_BLOCOS=MAX_BLOCOS))
 
 
 def conferir_tamanho(texto: str) -> None:
@@ -464,8 +497,8 @@ def conferir_tamanho(texto: str) -> None:
     abrir. Quem grava (a janela, o agente, a recuperação) recebe o erro antes de tocar no arquivo de antes."""
     n = len(texto.encode("utf-8"))
     if n > MAX_BYTES:
-        raise ArquivoInvalido(f"o memorial ficou grande demais para gravar ({_mb(n)}; o limite é {_mb(MAX_BYTES)}): "
-                              "reduza ou tire imagens")
+        raise ArquivoInvalido(diz("formato.memorial_ficou_grande_demais_gravar", f"o memorial ficou grande demais para gravar ({_mb(n)}; o limite é {_mb(MAX_BYTES)}): "
+                              "reduza ou tire imagens", n=_mb(n), MAX_BYTES=_mb(MAX_BYTES)))
 
 
 def folha_para_texto(folha: dict) -> str:
@@ -529,7 +562,14 @@ def folha_para_texto(folha: dict) -> str:
             blocos.append(Bloco("imagem", attrs, ""))
             continue
         if r["tipo"] == "formula" and (letras := texto_cru(conteudo)) is not None:
-            conteudo = letras
+            if (corrigido := _corrigido_no_campo(conteudo, nomes)) is not None:
+                conteudo = corrigido
+            elif not letras.strip() or separar_opcoes("formula", letras)[1] or _voltaria_como_conta(conteudo, letras, nomes):
+                # Não deixe as letras virarem uma opção do bloco (como "casas: 3")
+                # nem deixe um campo visível desaparecer da faixa de cálculo.
+                attrs["latex"], conteudo = conteudo, ""
+            else:
+                conteudo = letras
         elif r["tipo"] == "formula" and conteudo.strip():
             try:
                 conteudo = escrever_linear(ler_latex(conteudo, nomes))

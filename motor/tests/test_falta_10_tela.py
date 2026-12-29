@@ -130,5 +130,5 @@ def test_botao_divisao_da_paleta():
     from pathlib import Path
     paleta = json.loads((Path(__file__).resolve().parents[2] / "web" / "src" / "paleta.json").read_text(encoding="utf-8"))
     b = next(b for g in paleta["grupos"] for b in g["botoes"] if b["id"] == "divisao")
-    assert b["rotulo"] == "÷" and not b.get("emBreve") and b["latex"].startswith("\\div")
+    assert b["rotulo"] == "÷" and not b.get("emBreve") and b["latex"] == "\\frac{#@}{#?}"  # fração em pé
     assert _calcular([b["exemplo"]])[0]["valor"] == "2"

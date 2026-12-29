@@ -5,9 +5,10 @@
 // fórmula em linha dentro do texto. Marcação `[LaTeX]{formula}` (texto.ts, FORMATO 7), editor
 // na barrinha e no Ctrl+Shift+F (TextoRico.svelte), pedido ao motor na posição do texto (Folha.svelte) e desenho 2D
 // na cópia como imagem (copiaImagem.ts). Sem janela; o cálculo está em motor/tests/test_falta_10_tela.py.
+import { itensDoMotor, novaFolha } from '../src/folha/modelo.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { lerTexto, escreverTexto, textoParaHtml, htmlParaTexto, formulasDoTexto, idDaFormulaNoTexto, latexSeguro,
   formulaHtml, PASSO_DA_FORMULA_NO_TEXTO } from '../src/folha/texto.ts';
 import { comandoDoAtalho, atalhoDoTexto, secoesDeAtalhos } from '../src/menus.ts';
@@ -61,7 +62,12 @@ test('o pedido ao motor leva cada fórmula na posição do texto, com o id combi
   assert.match(motor, /return f"\{id_texto\}~f\{k\}"/, 'o motor usa o mesmo id');
   assert.match(motor, /PASSO_X_MM = 0\.001/);
   assert.equal(PASSO_DA_FORMULA_NO_TEXTO, 0.001);
-  assert.match(folhaSvelte, /formulasDoTexto\(r\.conteudo\)\.forEach\(\(latex, k\) => \{/);
+  assert.match(folhaSvelte, /itensDoMotor\(folha, /);
+  const r = { id: 't1', tipo: 'texto', pagina: 2, x: 20, y: 25, w: 35, h: 9, conteudo: '[q=]{formula} e [r=]{formula}' };
+  assert.deepEqual(itensDoMotor({ ...novaFolha(), regioes: [r] }), [
+    { id: 't1~f1', x: 20.001, y: 25, pagina: 2, latex: 'q=' },
+    { id: 't1~f2', x: 20.002, y: 25, pagina: 2, latex: 'r=' },
+  ]);
   assert.match(folhaSvelte, /resultadosDoTexto=\{r\.tipo === "texto"/, 'o resultado volta para o texto');
   assert.match(folhaSvelte, /if \(mf\.closest\("\.editor-formula"\)\) return;/, 'o autocompletar não grava a fórmula no lugar do texto');
 });

@@ -14,9 +14,10 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
+from ..mensagens import diz
 
 IDENTIFICADOR = "br.gizlivre.mclivre"
-NIVEIS = {1: "Só ler", 2: "Criar novos", 3: "Editar fechados", 4: "Editar, apagar e trabalhar no aberto"}
+NIVEIS = {1: diz("agente.nivel.so_ler", "Só ler"), 2: diz("agente.nivel.criar_novos", "Criar novos"), 3: diz("agente.nivel.editar_fechados", "Editar fechados"), 4: diz("agente.nivel.editar_apagar_trabalhar_aberto", "Editar, apagar e trabalhar no aberto")}
 EXTENSOES = {".mcl", ".pdf", ".png", ".jpg", ".jpeg", ".svg"}
 RESERVADOS = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10)), *(f"LPT{i}" for i in range(1, 10))}
 MAX_ARQUIVO = 20 * 1024 * 1024

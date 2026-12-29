@@ -41,18 +41,24 @@ def test_conferido_so_no_contrato(formula, esperado):
 
 
 @pytest.mark.parametrize("formula", [
-    "integral(se(x < 1; 2; 0); x; 0; 2) =",
-    "derivada(se(x<0;x;x);x;1) =",
+    "integral(se(sin(x)<0;1;2);x;0;1) =",
+    "derivada(se(sin(x)>0;x;2*x);x;1) =",
     "derivada(10000000000*x;x;2) =",
     "derivada(x/10000000000;x;3) =",
     "derivada(1/100000*x+100000;x;2) =",
-    "integral(abs(t-1 [s]);t;0 [s]; 2 [s]) =",
-    "integral(x;x;0;1) + 2 =",
+    "integral(abs(sin(t/(1 [s])));t;0 [s];2 [s]) =",
+    "integral(x;x;0;1) + sin(1) =",
 ])
 def test_fora_do_contrato_mantem_numero_ou_expressao_e_avisa(formula):
     r, = calcular(formula)
     assert r.valor is not None and not r.erro
     assert r.selo == ALERTA
+
+
+def test_soma_com_constante_racional():
+    # A área 1/2 e o inteiro 2 têm cercos exatos. A vizinha com seno acima não tem essa prova.
+    r, = calcular("integral(x;x;0;1) + 2 =")
+    assert r.valor == "2,5" and r.selo == "conferido"
 
 
 # Dezesseis contas que saíam certas e com aviso, e passaram a conferidas. O valor esperado é o de antes; só o estado mudou. O aviso não dizia que
@@ -122,19 +128,36 @@ def test_h01_potencias_no_corpo_e_nos_limites(pedido, valor, selo):
     assert r.selo == selo
 
 
+@pytest.mark.parametrize("formula,alvo", [
+    # Antes ALERTA. Um corte racional e duas áreas exatas.
+    ("integral(se(x < 1; 2; 0); x; 0; 2) =", 2),
+    # Antes ALERTA. Derivada local em um trecho provado.
+    ("derivada(se(x<0;x;x);x;1) =", 1),
+    # Antes ALERTA. Duas áreas triangulares depois da conversão dimensional.
+    ("integral(abs(t-1 [s]);t;0 [s]; 2 [s]) =", 1),
+])
+def test_fronteira_racional_provada(formula, alvo):
+    r, = calcular(formula)
+    assert r.selo == "conferido" and r.numero == alvo
+
+
 def test_dependencia_funcao_redefinicao_e_regiao_desligada():
     rs = calcular("a := integral(se(x<1;2;0);x;0;2)", "a =", "b := a + 1", "f(t) := b*t",
                   "a := 7", "a =", "f(3) =", "f(t) := t", "f(3) =", "2+2 =")
     assert [r.valor for r in rs] == ["2", "2", "3", None, "7", "7", "9", None, "3", "4"]
-    assert [r.selo for r in rs] == [ALERTA, ALERTA, ALERTA, None, None, None, ALERTA, None, None, None]
+    assert [r.selo for r in rs] == ["conferido"] + [None]*9
+    vizinhas = calcular("a := integral(se(sin(x)<0;1;2);x;0;1)", "a =", "b := a+1", "f(t) := b*t", "f(3) =")
+    assert [r.selo for r in vizinhas] == [ALERTA, ALERTA, ALERTA, None, ALERTA]
     r, = C.calcular_formulas([("a", "derivada(x;x;0) =", "formula", {"desligada": True})])
     assert r.selo is None
     assert "selo" not in r.como_dict()
 
 
-def test_nao_confere_funcao_do_usuario_nem_quando_coincide():
+def test_funcao_da_folha_com_fronteira_provada():
     r = calcular("g(t) := se(t<0;0;t)", "derivada(g(x);x;1) =")[-1]
-    assert r.valor == "1" and r.selo == ALERTA
+    assert r.valor == "1" and r.selo == "conferido"
+    vizinha = calcular("g(t) := se(sin(t)<0;0;t)", "derivada(g(x);x;1) =")[-1]
+    assert vizinha.valor == "1" and vizinha.selo == ALERTA
 
 
 def test_nao_confunde_inexistencia_com_tempo_esgotado():
@@ -146,6 +169,9 @@ def test_nao_confunde_inexistencia_com_tempo_esgotado():
 
 def test_grafico_dependente_traz_aviso():
     r = C.calcular_formulas([("a", "a := integral(abs(x);x;0;1)"),
+                             ("g", "variavel: t\nde: 0\nate: 1\npontos: 10\ncurva: a*t", "grafico")])[-1]
+    assert r.grafico and r.selo is None  # o módulo afim tem área exata 1/2
+    r = C.calcular_formulas([("a", "a := integral(abs(sin(x));x;0;1)"),
                              ("g", "variavel: t\nde: 0\nate: 1\npontos: 10\ncurva: a*t", "grafico")])[-1]
     assert r.grafico and r.selo == ALERTA
 

@@ -11,7 +11,7 @@
 // verdade, por profundidade (cada pedacinho da curva se confere contra os triângulos da superfície na tela), e é
 // desenhada depois da superfície.
 
-import { esc, formatarNumero, marcas, CORES, tamanhoDaLegenda, textoDaLegenda, cantoDaLegenda, LEGENDA } from './desenhoGrafico.ts';
+import { esc, formatarNumero, marcas, CORES, tamanhoDaLegenda, textoDaLegenda, cantoDaLegenda, letraQueCabe, paraCaber, LEGENDA } from './desenhoGrafico.ts';
 
 export interface Superficie {
   nome: string; x: (number | null)[]; y: (number | null)[]; z: (number | null)[][]; legenda?: string;
@@ -307,7 +307,7 @@ export function desenharGrafico3D(d: Dados3D, largura = 480, altura = 320): stri
   const grade = d.grade !== false;
 
   const p: string[] = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${largura} ${altura}" width="${largura}" height="${altura}" font-family="Segoe UI, sans-serif" font-size="11">`];
-  if (d.titulo) p.push(`<text x="${largura / 2}" y="18" text-anchor="middle" font-size="13" font-weight="600">${esc(d.titulo)}</text>`);
+  if (d.titulo) p.push(`<text x="${largura / 2}" y="18" text-anchor="middle"${paraCaber(d.titulo, largura - 12, 13) || ' font-size="13"'} font-weight="600">${esc(d.titulo)}</text>`);
 
   // ---- as paredes do fundo (as faces da caixa mais longe de quem olha), com a grade nas marcas ----
   const H = ALTURA;
@@ -406,7 +406,21 @@ export function desenharGrafico3D(d: Dados3D, largura = 480, altura = 320): stri
   };
   const porRotulos = () => {
     const postas: ReturnType<typeof caixaDoTexto>[] = [];
+    const fim = sup ? largura - m.dir + 16 : largura - 4; // a barra de cores fica à direita
     for (const r of [...titulosDosEixos, ...numerosDosEixos]) {
+      const espaco = r.ancora === 'start' ? fim - r.x : r.ancora === 'end' ? r.x - 4 : 2 * Math.min(r.x - 4, fim - r.x);
+      if (r.titulo && letraQueCabe(r.texto, espaco, 11).tam < 11) { // o rótulo comprido: o do z fica em pé, ao lado do eixo; o do chão encolhe e anda para dentro
+        if (r.texto === rotuloZ) {
+          const x = Math.min(Math.max(r.x, 10), fim - 8), topo = d.titulo ? 28 : 8, pe = Math.min(altura - 30, r.y + 70) - topo, l = letraQueCabe(r.texto, pe, 11), y = Math.max(r.y - 20, topo + l.largura / 2) + l.largura / 2 > topo + pe ? topo + pe - l.largura / 2 : Math.max(r.y - 20, topo + l.largura / 2); // para cima do rótulo do chão
+          postas.push({ x0: x - l.tam, x1: x + l.tam, y0: y - l.largura / 2, y1: y + l.largura / 2 });
+          p.push(`<text x="${f(x)}" y="${f(y)}" text-anchor="middle" dominant-baseline="middle" font-weight="600" transform="rotate(-90 ${f(x)} ${f(y)})"${paraCaber(r.texto, pe, 11)}>${esc(r.texto)}</text>`);
+        } else {
+          const l = letraQueCabe(r.texto, Math.max(espaco, Math.min(fim - 8, 220)), 11), x = Math.min(Math.max(r.ancora === 'start' ? r.x + l.largura / 2 : r.ancora === 'end' ? r.x - l.largura / 2 : r.x, 4 + l.largura / 2), fim - l.largura / 2);
+          postas.push({ x0: x - l.largura / 2, x1: x + l.largura / 2, y0: r.y - l.tam / 2, y1: r.y + l.tam / 2 });
+          p.push(`<text x="${f(x)}" y="${f(r.y)}" text-anchor="middle" dominant-baseline="middle" font-weight="600"${paraCaber(r.texto, Math.max(espaco, Math.min(fim - 8, 220)), 11)}>${esc(r.texto)}</text>`);
+        }
+        continue;
+      }
       const cx = caixaDoTexto(r.x, r.y, r.texto, r.ancora);
       if (!r.titulo && postas.some((c) => seTocam(c, cx))) continue;
       postas.push(cx);
@@ -414,6 +428,7 @@ export function desenharGrafico3D(d: Dados3D, largura = 480, altura = 320): stri
     }
     return postas;
   };
+  const rotuloZ = rotulo(d.rotulo_z, d.nome_z, d.unidade_z, 'z');
   const zc = fz * H; // o chão do desenho é a face z do fundo (de cima, a de baixo)
   eixo([-1, -fy, zc], [1, -fy, zc], mx, nx, (t) => [t, -fy, zc], rotulo(d.rotulo_x, d.nome_x, d.unidade_x, 'x'));
   eixo([-fx, -1, zc], [-fx, 1, zc], my, ny, (t) => [-fx, t, zc], rotulo(d.rotulo_y, d.nome_y, d.unidade_y, 'y'));
@@ -427,7 +442,7 @@ export function desenharGrafico3D(d: Dados3D, largura = 480, altura = 320): stri
   const choca = (c: [number, number], lado: number) =>
     (c[1] === -fy && foraX[0] * lado > 0.5) || (c[0] === -fx && foraY[0] * lado > 0.5);
   const [vx, vy] = choca(esquerda, -1) && !choca(direita, 1) ? direita : esquerda;
-  eixo([vx, vy, -H], [vx, vy, H], mz, nz, (t) => [vx, vy, t], rotulo(d.rotulo_z, d.nome_z, d.unidade_z, 'z'));
+  eixo([vx, vy, -H], [vx, vy, H], mz, nz, (t) => [vx, vy, t], rotuloZ);
   const caixasDosRotulos = porRotulos();
 
   // ---- a barra de cores (só com superfície), com as alturas ----

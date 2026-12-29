@@ -6,7 +6,7 @@
 // existir, os endereços "em breve" sem link e o que o Sobre tem de mostrar.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { MENUS } from '../src/menus.ts';
 import { PUBLICACAO } from '../src/versaoNova.ts';
 import { VERSAO, PAGINA, ISSUES, AVISOS_TERCEIROS, DOI, INPI, enderecos, citacao, AVISO_IA, PRIVACIDADE, CREDITO_EP,
@@ -29,7 +29,10 @@ test('endereços: GitHub só com o repositório criado; DOI e INPI "em breve", s
   const com = enderecos(true);
   assert.equal(com[0].url, PAGINA);
   assert.equal(PAGINA, `https://github.com/${PUBLICACAO.repositorio}`);
-  if (DOI === null) assert.equal(com[1].url, null);
+  assert.equal(com[1].url, `https://doi.org/${DOI}`);
+  assert.match(readFileSync(new URL('../../README.md', import.meta.url), 'utf8'), new RegExp(DOI.replaceAll('.', '\\.')), 'o mesmo DOI geral do README');
+  // a janela só abre o DOI com este começo (janela/src/pagina.rs)
+  assert.match(readFileSync(new URL('../../janela/src/pagina.rs', import.meta.url), 'utf8'), new RegExp(com[1].url.replace(/\d+$/, '').replaceAll('.', '\\.')));
   if (INPI === null) assert.equal(com[2].texto, 'em breve');
   assert.equal(ISSUES, `${PAGINA}/issues/new/choose`);
   assert.equal(AVISOS_TERCEIROS, `${PAGINA}/blob/main/THIRD-PARTY-NOTICES.md`);

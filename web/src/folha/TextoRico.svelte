@@ -11,11 +11,15 @@
   fórmula aparece em 2D com o resultado (o motor calcula na posição do texto; resultados chegam em `resultados`).
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
+  import { doMotor } from "../mensagens.ts";
   import { onMount, tick, untrack } from "svelte";
   import { lerTexto, escreverTexto, textoParaHtml, htmlParaTexto, formulaHtml, latexSeguro } from "./texto";
   import Icone from "../Icone.svelte";
   import MathField from "../MathField.svelte";
-  import { semPontoDigitado } from "../teclasFormula";
+  import { copiaSemMilhar } from "../copiaDoResultado.ts";
+  import { formulaNaTela, resultadoNaTela, valorDoEditor, funcoesDaFolha, avisoDaVirgula } from "../naTela.ts";
+  import { CONFIRMAR } from "./confirmar.ts";
   import { atalhoDoEvento, atalhoDoTexto } from "../menus";
   import { desenhoDoResultado, type BlocoResultado } from "./resultado";
   import { marcasNoTexto } from "./mensagensPapel";
@@ -56,27 +60,39 @@
         if (mf) mf.replaceWith(novo); else span.append(novo);
         mf = novo;
       }
-      if (mf.value !== latex + depois) mf.value = latex + depois;
+      const mostrado = formulaNaTela(latex) + resultadoNaTela(depois);
+      copiaSemMilhar(mf, mostrado !== formulaNaTela(latex) + formulaNaTela(depois));
+      if (mf.value !== mostrado) mf.value = mostrado;
       let selo = span.querySelector<HTMLElement>(".selo-calculo");
       if (b?.selo) {
         if (!selo) { selo = document.createElement("span"); span.append(selo); }
         selo.className = b.selo === "conferido" ? "selo-calculo conferido" : "selo-calculo";
-        selo.textContent = b.selo;
+        selo.textContent = doMotor(b.selo);
       } else selo?.remove();
       // o motivo da falha fica à vista, na tela e no papel, e não só na dica do ponteiro
       const marcas = marcasNoTexto(b);
-      let nota = span.querySelector<HTMLElement>(".nota");
+      let nota = span.querySelector<HTMLElement>(".nota:not(.virgula)");
       if (marcas.nota) {
         if (!nota) { nota = document.createElement("span"); span.append(nota); }
         nota.className = marcas.informativa ? "nota informativa" : "nota";
         nota.textContent = marcas.nota;
       } else nota?.remove();
+      // a nota da vírgula, como na fórmula solta; recusada, a frase dela fica no lugar da do motor
+      const virgula = avisoDaVirgula(latex);
+      let separou = span.querySelector<HTMLElement>(".virgula");
+      if (virgula?.recusa && nota?.isConnected) nota.textContent = virgula.texto;
+      if (virgula && !(virgula.recusa && nota?.isConnected)) {
+        if (!separou) { separou = document.createElement("span"); span.append(separou); }
+        separou.className = "nota informativa";
+        separou.classList.add("virgula");
+        separou.textContent = virgula.texto;
+      } else separou?.remove();
       span.classList.toggle("vazia", !latex.trim());
       span.classList.toggle("com-erro", !!marcas.nota && !marcas.informativa);
-      span.title = marcas.nota ? `${marcas.nota} (clique para editar)` : "Clique para editar a fórmula";
+      span.title = marcas.nota ? t('texto.clique_editar', { nota: marcas.nota }) : t('texto.clique_editar_formula');
     });
   }
-  $effect(() => { void resultados; desenharFormulas(); });
+  $effect(() => { void resultados; void $funcoesDaFolha; desenharFormulas(); });
 
   let editor: { span: HTMLElement; latex: string; x: number; y: number } | null = $state(null);
 
@@ -100,7 +116,7 @@
     // o valor do editor, lido dele mesmo: o MathLive nem sempre dispara o "input" da última tecla antes do Enter
     const mf = quadroFormula?.querySelector("math-field") as any;
     // 1.234,5 digitado fica 1234,5, como na fórmula comum
-    const latex = semPontoDigitado(String(mf?.value ?? editor.latex));
+    const latex = mf ? valorDoEditor(mf) : editor.latex;
     editor = null;
     const limpo = latexSeguro(latex).trim();
     const vivo = caixa.contains(span);
@@ -147,6 +163,21 @@
     const span = (e.target as HTMLElement).closest?.(".formula-em-linha") as HTMLElement | null;
     if (span && caixa.contains(span)) { e.preventDefault(); abrirEditor(span); }
   }
+
+  /** Antes de salvar ou fechar: a fórmula aberta entra no texto como está, e o quadro continua. */
+  function confirmar() {
+    const mf = editor && (quadroFormula?.querySelector("math-field") as any);
+    const limpo = mf ? latexSeguro(valorDoEditor(mf)).trim() : "";
+    if (!editor || !limpo || !caixa.contains(editor.span)) return;
+    editor.span.dataset.latex = limpo;
+    lido();
+    desenharFormulas(); // o papel mostra o desenho, e não o quadro
+  }
+
+  onMount(() => {
+    window.addEventListener(CONFIRMAR, confirmar);
+    return () => window.removeEventListener(CONFIRMAR, confirmar);
+  });
 
   onMount(() => {
     document.execCommand("styleWithCSS", false, "true");
@@ -216,32 +247,32 @@
   const TAMANHOS: [string, string][] = [["1", "8"], ["2", "10"], ["3", "12"], ["4", "14"], ["5", "18"], ["6", "24"], ["7", "36"]];
   // [ícone, dica, comando do editor, valor]
   const BOTOES: [string, string, string, string][] = [
-    ["negrito", "Negrito (Ctrl+B)", "bold", ""], ["italico", "Itálico (Ctrl+I)", "italic", ""],
-    ["sublinhado", "Sublinhado (Ctrl+U)", "underline", ""],
-    ["titulo-1", "Título 1", "formatBlock", "h1"], ["titulo-2", "Título 2", "formatBlock", "h2"],
-    ["titulo-3", "Título 3", "formatBlock", "h3"], ["paragrafo", "Parágrafo", "formatBlock", "div"],
-    ["lista", "Lista com marcadores", "insertUnorderedList", ""], ["lista-numerada", "Lista numerada", "insertOrderedList", ""],
-    ["texto-esquerda", "Alinhar à esquerda", "justifyLeft", ""], ["texto-centro", "Centralizar", "justifyCenter", ""],
-    ["texto-direita", "Alinhar à direita", "justifyRight", ""], ["texto-justificado", "Justificar", "justifyFull", ""],
+    ["negrito", t('texto.negrito_ctrl'), "bold", ""], ["italico", t('texto.italico_ctrl'), "italic", ""],
+    ["sublinhado", t('texto.sublinhado_ctrl'), "underline", ""],
+    ["titulo-1", t('texto.titulo_1'), "formatBlock", "h1"], ["titulo-2", t('texto.titulo_2'), "formatBlock", "h2"],
+    ["titulo-3", t('texto.titulo_3'), "formatBlock", "h3"], ["paragrafo", t('texto.paragrafo'), "formatBlock", "div"],
+    ["lista", t('texto.lista_marcadores'), "insertUnorderedList", ""], ["lista-numerada", t('texto.lista_numerada'), "insertOrderedList", ""],
+    ["texto-esquerda", t('texto.alinhar_esquerda'), "justifyLeft", ""], ["texto-centro", t('texto.centralizar'), "justifyCenter", ""],
+    ["texto-direita", t('texto.alinhar_direita'), "justifyRight", ""], ["texto-justificado", t('texto.justificar'), "justifyFull", ""],
   ];
 </script>
 
 <div class="rico" onfocusin={() => (ativo = true)} onfocusout={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) ativo = false; }}>
   {#if ativo}
-    <div class="ferramentas" role="toolbar" aria-label="Formatação do texto">
+    <div class="ferramentas" role="toolbar" aria-label={t('texto.formatacao_texto')}>
       {#each BOTOES as [icone, dica, nome, valor] (icone)}
         <button title={dica} aria-label={dica} onmousedown={(e) => e.preventDefault()} onclick={() => comando(nome, valor)}><Icone nome={icone} tamanho={14} /></button>
       {/each}
-      <label class="cor" title="Cor do texto"><Icone nome="cor-texto" tamanho={14} />
-        <input type="color" aria-label="Cor do texto" onchange={(e) => comando("foreColor", (e.target as HTMLInputElement).value)} /></label>
-      <label class="tamanho" title="Tamanho (pt)"><Icone nome="tamanho-texto" tamanho={14} />
-        <select aria-label="Tamanho (pt)" onchange={(e) => comando("fontSize", (e.target as HTMLSelectElement).value)}>
+      <label class="cor" title={t('texto.cor_texto')}><Icone nome="cor-texto" tamanho={14} />
+        <input type="color" aria-label={t('texto.cor_texto')} onchange={(e) => comando("foreColor", (e.target as HTMLInputElement).value)} /></label>
+      <label class="tamanho" title={t('texto.tamanho_pt')}><Icone nome="tamanho-texto" tamanho={14} />
+        <select aria-label={t('texto.tamanho_pt')} onchange={(e) => comando("fontSize", (e.target as HTMLSelectElement).value)}>
           {#each TAMANHOS as [v, pt]}<option value={v} selected={v === "3"}>{pt}</option>{/each}
         </select></label>
-      <select title="Fonte" aria-label="Fonte" onchange={(e) => comando("fontName", (e.target as HTMLSelectElement).value)}>
+      <select title={t('texto.fonte')} aria-label={t('texto.fonte')} onchange={(e) => comando("fontName", (e.target as HTMLSelectElement).value)}>
         {#each FONTES as f}<option value={f}>{f}</option>{/each}
       </select>
-      <button title="Fórmula no texto (Ctrl+Shift+F): calcula como as outras" aria-label="Fórmula no texto"
+      <button title={t('texto.formula_texto_ctrl_shift_calcula')} aria-label={t('texto.formula_texto')}
         onmousedown={(e) => e.preventDefault()} onclick={inserirFormula}><Icone nome="formula" tamanho={14} /></button>
     </div>
   {/if}
@@ -249,7 +280,7 @@
     oninput={lido} onpaste={colar} onkeydown={teclaNoTexto} onclickcapture={cliqueNoTexto}></div>
   {#if editor}
     <!-- o editor da fórmula em linha, logo abaixo dela; Enter ou sair daqui grava -->
-    <div class="editor-formula" bind:this={quadroFormula} style="left: {editor.x}px; top: {editor.y}px" role="dialog" aria-label="Fórmula no texto"
+    <div class="editor-formula" bind:this={quadroFormula} style="left: {editor.x}px; top: {editor.y}px" role="dialog" aria-label={t('texto.formula_texto')}
       onfocusout={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) fecharEditor(); }}>
       <MathField editable={true} autofocus={true} latex={editor.latex} update={(e) => { if (editor) editor.latex = e.latex; }}
         enter={fecharEditor} />

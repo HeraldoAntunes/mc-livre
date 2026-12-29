@@ -6,7 +6,7 @@
 // sem janela. Dados sintéticos.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import {
   deFabrica, faixasDaPagina, usaPrimeira, partesDaFaixa, comPartes, faixaVazia, removerFaixa, ligarParaEditar,
   dicaDaFaixa, menuDaFaixa, CAMPOS_DA_EDICAO, htmlDaParte, parteDoHtml, parteEditada, fimDaEdicao, trechosDaParte,
@@ -174,9 +174,9 @@ test('EdicaoFaixa.svelte: três partes editáveis, barrinha de formatação, Ins
   for (const i of ['negrito', 'italico', 'sublinhado', 'cor-texto', 'tamanho-texto', 'campo', 'remover-faixa']) {
     assert.ok(s.includes(`"${i}"`) || s.includes(`nome="${i}"`), i);
   }
-  assert.match(s, /Remover \{NOME_FAIXA\[faixa\]\}/);
+  assert.match(s, /t\(`faixa\.remover\.\$\{faixa\}`\)/);
   assert.match(s, /onclick=\{\(\) => \{ acabou = true; remover\(\); \}\}/);
-  assert.match(s, /if \(e\.key === "Escape"\) return;\s*e\.stopPropagation\(\);/);
+  assert.match(s, /if \(e\.key === "Escape"\) return;\s*if \(DA_FOLHA\.has\([^\n]*\n\s*e\.stopPropagation\(\);/);
   assert.match(s, /@media print \{ \.edicao-faixa \{ display: none; \} \}/);
   assert.match(s, /O logo fica no cabeçalho/);
   // ícones novos são nossos, de traço único

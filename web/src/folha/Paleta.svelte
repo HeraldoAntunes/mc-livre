@@ -7,11 +7,12 @@
   no estilo Profissional (`abas`), os mesmos grupos em abas por categoria (paleta.ts, ABAS_PALETA).
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
   import dados from "../paleta.json";
   import { tick } from "svelte";
   import Icone from "../Icone.svelte";
   import { paletaDoNivel, type NivelInterface } from "../nivel";
-  import { alternarGrupo, dentroDaTela, porGrandeza, dicaDo, abasComGrupos, MOTIVO_EM_BREVE, type EstadoPaleta, type Grupo, type Botao } from "../paleta";
+  import { alternarGrupo, comTextos, dentroDaTela, porGrandeza, dicaDo, abasComGrupos, MOTIVO_EM_BREVE, type EstadoPaleta, type Grupo, type Botao } from "../paleta";
 
   let { estado = $bindable(), inserir, comando, fechar, avisar = () => {}, apertada = false, nivel = "completo", abas = false }: {
     estado: EstadoPaleta; inserir: (latex: string) => void; comando: (id: string) => void; fechar: () => void;
@@ -25,7 +26,7 @@
   } = $props();
   let recolhida = $state(true);
   const encostada = $derived(apertada && estado.presa);
-  const GRUPOS = $derived(paletaDoNivel((dados as { grupos: Grupo[] }).grupos, nivel));
+  const GRUPOS = $derived(paletaDoNivel(comTextos((dados as { grupos: Grupo[] }).grupos), nivel));
   const ABAS = $derived(abasComGrupos(GRUPOS));
   let abaEscolhida = $state("geral");
   let grupos: HTMLDivElement | undefined = $state();
@@ -65,24 +66,24 @@
 
 {#if encostada && recolhida}
 <button class="aba" onmousedown={(e) => e.preventDefault()} onclick={() => (recolhida = false)}
-  title="Abrir a paleta (a janela está estreita: ela abre por cima da folha)" aria-label="Abrir a paleta">
-  <Icone nome="paleta" /> <span>Paleta</span>
+  title={t('paleta.abrir_paleta_janela_estreita_ela')} aria-label={t('paleta.abrir_paleta')}>
+  <Icone nome="paleta" /> <span>{t('paleta.paleta')}</span>
 </button>
 {:else}
-<aside class="paleta" class:solta={!estado.presa} class:encostada aria-label="Paleta de funções"
+<aside class="paleta" class:solta={!estado.presa} class:encostada aria-label={t('paleta.paleta_funcoes')}
   style={estado.presa ? "" : `left: ${estado.x}px; top: ${estado.y}px;`}>
-  <header role="toolbar" tabindex="-1" onpointerdown={arrastar} title={estado.presa ? "" : "Arraste para mudar de lugar"}>
-    <Icone nome="paleta" /> <b>Paleta</b>
+  <header role="toolbar" tabindex="-1" onpointerdown={arrastar} title={estado.presa ? "" : t('paleta.arraste_mudar_lugar')}>
+    <Icone nome="paleta" /> <b>{t('paleta.paleta')}</b>
     <span class="acoes">
       {#if encostada}<button onmousedown={(e) => e.preventDefault()} onclick={() => (recolhida = true)}
-        title="Recolher na borda da janela">Recolher</button>{/if}
+        title={t('paleta.recolher_borda_janela')}>{t('paleta.recolher')}</button>{/if}
       <button onmousedown={(e) => e.preventDefault()} onclick={() => (estado = { ...estado, presa: !estado.presa })}
-        title={estado.presa ? "Soltar (janela flutuante)" : "Prender ao lado da folha"}>{estado.presa ? "Soltar" : "Prender"}</button>
-      <button onmousedown={(e) => e.preventDefault()} onclick={fechar} title="Fechar (Ctrl+Shift+P)" aria-label="Fechar">×</button>
+        title={estado.presa ? t('paleta.soltar_janela_flutuante') : t('paleta.prender_lado_folha')}>{estado.presa ? t('paleta.soltar') : t('paleta.prender')}</button>
+      <button onmousedown={(e) => e.preventDefault()} onclick={fechar} title={t('paleta.fechar_ctrl_shift')} aria-label={t('paleta.fechar')}>×</button>
     </span>
   </header>
   {#if abas}
-    <div class="abas" role="tablist" aria-label="Categorias da paleta">
+    <div class="abas" role="tablist" aria-label={t('paleta.categorias_paleta')}>
       {#each ABAS as a (a.aba.id)}
         <button role="tab" aria-selected={a === abaAtual} class:atual={a === abaAtual} onmousedown={(e) => e.preventDefault()}
           onclick={() => (abaEscolhida = a.aba.id)} title={a.grupos.map((g) => g.nome).join(", ")}>{a.aba.nome}</button>

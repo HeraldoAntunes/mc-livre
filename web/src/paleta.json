@@ -127,7 +127,7 @@
     {
      "id": "abre",
      "rotulo": "(",
-     "latex": "\\left(#@\\right)",
+     "latex": "\\left(#0\\right)",
      "exemplo": "\\left(1+1\\right)=",
      "dica": "parênteses"
     },
@@ -150,7 +150,7 @@
      "rotulo": "±",
      "latex": "\\pm ",
      "exemplo": "2\\pm 1=",
-     "dica": "mais ou menos: dá os dois valores (digite +-)"
+     "dica": "mais ou menos: dá os dois valores (só por este botão ou pelo menu)"
     },
     {
      "id": "infinito",
@@ -176,9 +176,9 @@
     {
      "id": "divisao",
      "rotulo": "÷",
-     "latex": "\\div ",
-     "exemplo": "6\\div 3=",
-     "dica": "dividir (÷, na linha)"
+     "latex": "\\frac{#@}{#?}",
+     "exemplo": "\\frac{6}{3}=",
+     "dica": "dividir (÷), em fração"
     },
     {
      "id": "potencia",
@@ -193,14 +193,14 @@
      "rotulo": "√",
      "icone": "raiz",
      "dica": "Raiz quadrada",
-     "latex": "\\sqrt{#@}",
+     "latex": "\\sqrt{#0}",
      "exemplo": "\\sqrt{9}="
     },
     {
      "id": "raiz_n",
      "rotulo": "ⁿ√",
      "dica": "Raiz n-ésima",
-     "latex": "\\sqrt[#?]{#@}",
+     "latex": "\\sqrt[#?]{#0}",
      "exemplo": "\\sqrt[3]{27}="
     },
     {
@@ -232,14 +232,14 @@
      "rotulo": "( )",
      "icone": "parenteses",
      "dica": "Parênteses",
-     "latex": "\\left(#@\\right)",
+     "latex": "\\left(#0\\right)",
      "exemplo": "\\left(1+2\\right)\\cdot3="
     },
     {
      "id": "modulo",
      "rotulo": "|x|",
      "dica": "Valor absoluto",
-     "latex": "\\left|#@\\right|",
+     "latex": "\\left|#0\\right|",
      "exemplo": "\\left|-3\\right|="
     },
     {
@@ -330,7 +330,7 @@
      "rotulo": "ou",
      "latex": "\\operatorname{ou}",
      "exemplo": "\\operatorname{se}\\left(3<2\\operatorname{ou}1<2;1;0\\right)=",
-     "dica": "ou lógico: sim quando um dos dois é sim"
+     "dica": "ou lógico: sim quando ao menos um dos dois é sim"
     },
     {
      "id": "nao",
@@ -397,7 +397,7 @@
     {
      "id": "atan2",
      "rotulo": "atan2",
-     "dica": "Ângulo de (x; y), com o quadrante certo",
+     "dica": "Ângulo do ponto (x; y), com o quadrante certo: atan2(y; x), o y vem primeiro",
      "latex": "\\operatorname{atan2}\\left(#0;#?\\right)",
      "exemplo": "\\operatorname{atan2}\\left(1;1\\right)="
     },
@@ -1058,6 +1058,14 @@
      "exemplo": "2\\left\\lbrack \\mathrm{h}\\right\\rbrack ="
     },
     {
+     "id": "ano",
+     "rotulo": "ano",
+     "grandeza": "massa e tempo",
+     "latex": "\\left\\lbrack \\mathrm{ano}\\right\\rbrack ",
+     "exemplo": "2\\left\\lbrack \\mathrm{ano}\\right\\rbrack =",
+     "dica": "Ano de 365 dias (8760 h)"
+    },
+    {
      "id": "N",
      "rotulo": "N",
      "grandeza": "força e pressão",
@@ -1418,7 +1426,7 @@
      "rotulo": "±",
      "latex": "\\pm ",
      "exemplo": "2\\pm 1=",
-     "dica": "mais ou menos: dá os dois valores (digite +-)"
+     "dica": "mais ou menos: dá os dois valores (só por este botão ou pelo menu)"
     },
     {
      "id": "infinito",
@@ -1639,7 +1647,7 @@
      "rotulo": "comprimento",
      "latex": "\\operatorname{comprimento}\\left(#0\\right)",
      "exemplo": "\\operatorname{comprimento}\\left(\\text{\"aço\"}\\right)=",
-     "dica": "número de letras"
+     "dica": "número de caracteres (o espaço também conta)"
     },
     {
      "id": "maiusculas",

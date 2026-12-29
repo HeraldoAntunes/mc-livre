@@ -7,6 +7,8 @@
 // As escolhas moram onde o arquivo já as guarda sem perda (arquivo.ts): as da folha em `extras.cabecalho_extra`
 // (texto, como no cabeçalho do .mcl) e as da região em `extras.regioes[id]` (campos com tipo, como a janela manda).
 // Funções puras; testes em testes/numeros.test.mjs.
+import { t } from '../textos.ts';
+import { calculadoEscrito } from '../naTela.ts';
 import { novaFolha, type Folha, type NomePapel, type Orientacao } from './modelo.ts';
 
 export type Notacao = 'automatica' | 'fixa' | 'cientifica' | 'engenharia';
@@ -18,22 +20,22 @@ export type FormaSimbolico = 'exato' | 'decimal';
 export interface OpcoesNumero { casas: number | null; notacao: Notacao; complexo?: FormaComplexo; angulo?: UnidadeAngulo; simbolico?: FormaSimbolico }
 
 export const NOTACOES: { id: Notacao; rotulo: string; dica: string }[] = [
-  { id: 'automatica', rotulo: 'Automática', dica: 'sem zeros sobrando; potência de 10 só quando o número é muito grande ou muito pequeno' },
-  { id: 'fixa', rotulo: 'Fixa', dica: 'sempre o mesmo número de casas, com zeros (2,50)' },
-  { id: 'cientifica', rotulo: 'Científica', dica: 'um algarismo antes da vírgula e potência de 10 (1,23e4)' },
-  { id: 'engenharia', rotulo: 'Engenharia', dica: 'potência de 10 de três em três, com o prefixo na unidade (4,7 kΩ)' },
+  { id: 'automatica', rotulo: t('casas.automatica'), dica: t('casas.sem_zeros_sobrando_potencia_10') },
+  { id: 'fixa', rotulo: t('casas.fixa'), dica: t('casas.sempre_mesmo_numero_casas_zeros') },
+  { id: 'cientifica', rotulo: t('casas.cientifica'), dica: t('casas.algarismo_antes_virgula_potencia_10') },
+  { id: 'engenharia', rotulo: t('casas.engenharia'), dica: t('casas.potencia_10_tres_tres_prefixo') },
 ];
 export const PADRAO: OpcoesNumero = { casas: null, notacao: 'automatica' }; // complexo retangular e ângulo em grau, sem chave
 export const FORMAS_COMPLEXO: { id: FormaComplexo; rotulo: string; dica: string }[] = [
-  { id: 'retangular', rotulo: 'Retangular', dica: 'parte real e imaginária (3 + 4i)' },
-  { id: 'polar', rotulo: 'Polar', dica: 'módulo e ângulo (5∠53,13°)' },
+  { id: 'retangular', rotulo: t('casas.retangular'), dica: t('casas.parte_real_imaginaria_3_4') },
+  { id: 'polar', rotulo: t('casas.polar'), dica: t('casas.modulo_angulo_553_13') },
 ];
 export const UNIDADES_ANGULO: { id: UnidadeAngulo; rotulo: string }[] = [
-  { id: 'grau', rotulo: 'Grau' }, { id: 'radiano', rotulo: 'Radiano' },
+  { id: 'grau', rotulo: t('casas.grau') }, { id: 'radiano', rotulo: t('casas.radiano') },
 ];
 export const FORMAS_SIMBOLICO: { id: FormaSimbolico; rotulo: string; dica: string }[] = [
-  { id: 'exato', rotulo: 'Fração exata', dica: '2,5·x → 5x/2' },
-  { id: 'decimal', rotulo: 'Decimal', dica: '2,5·x → 2,5x (com as casas escolhidas)' },
+  { id: 'exato', rotulo: t('casas.fracao_exata'), dica: '2,5·x → 5x/2' },
+  { id: 'decimal', rotulo: t('casas.decimal'), dica: t('casas.2_5_2_5_casas') },
 ];
 export function lerSimbolico(v: unknown): FormaSimbolico { return v === 'decimal' ? 'decimal' : 'exato'; }
 export function lerComplexo(v: unknown): FormaComplexo { return v === 'polar' ? 'polar' : 'retangular'; }
@@ -198,7 +200,7 @@ export function arredondar(v: number, n: number): number {
   return Math.sign(v) * Math.round(Math.abs(v) / passo) * passo;
 }
 
-const virgula = (t: string) => t.replace('.', ',');
+const virgula = (t: string) => calculadoEscrito(t.replace('.', ','));
 const PREFIXO: Record<number, string> = { [-12]: 'p', [-9]: 'n', [-6]: 'μ', [-3]: 'm', 0: '', 3: 'k', 6: 'M', 9: 'G', 12: 'T' };
 
 function semZeros(t: string): string {

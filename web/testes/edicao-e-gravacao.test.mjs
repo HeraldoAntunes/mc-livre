@@ -4,13 +4,15 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { stripTypeScriptTypes } from 'node:module';
 import { Historico } from '../src/folha/historico.ts';
 import { mudarConteudo } from '../src/folha/modelo.ts';
 import { reescritaSemEntrada } from '../src/folha/agenteAberto.ts';
 import { FilaFormula } from '../src/teclasFormula.ts';
 import { comPrazo, PRAZO_FECHAR_MS, PRAZO_GRAVAR_MS } from '../src/folha/documento.ts';
+// as funções da Folha.svelte rodam aqui sem a tela: não há campo aberto a confirmar (confirmar.ts)
+globalThis.confirmarEdicao = () => {};
 
 // Usar as funções reais da folha. Controlar somente relógio, janelas e disco.
 const ler = nome => readFileSync(new URL('../src/'+nome+'.svelte', import.meta.url),'utf8');

@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: MIT
 [package]
 name = "mc-livre"
-version = "1.0.0"
+version = "1.1.0"
 description = "MC Livre: memória de cálculo livre"
 authors = ["Heraldo Antunes"]
 edition = "2021"

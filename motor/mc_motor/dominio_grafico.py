@@ -15,8 +15,10 @@ import time
 
 import sympy as sp
 
+from .mensagens import diz, para_json
 from . import calculo as C
 from . import dominio as D
+from . import lados
 from . import linear as L
 from . import unidades as U
 
@@ -27,6 +29,11 @@ _MAX_GRAU = 12
 _MAX_SONDAGENS = 24
 _PRAZO_LIMITES = 1.0  # segundos para todos os limites não imediatos da série
 _T = sp.Dummy("t", real=True)
+
+
+def _como(valor, ponto) -> U.Grandeza:
+    """O valor com a medida de um ponto da variável. A variável em °C ou em K continua temperatura: sem isso, T < 50 [°C] avisava."""
+    return U.Grandeza(valor, ponto.dims, papel=U.KELVIN if ponto.absoluta else ponto.papel)
 
 
 class _SemProva(Exception):
@@ -112,12 +119,12 @@ def _fronteiras(arvores, var, ts, nums, amb, avaliar, log_x, log_y, tipo):
     """Recolhe as restrições ANTES de cancelar termos, inclusive nas funções
     definidas acima. Os dois lados de se são candidatos, verificados depois."""
     t = _T
-    local = {var: U.Grandeza(t, ts[0].dims)}
+    local = {var: _como(t, ts[0])}
     lo, hi = ts[nums.index(min(nums))].valor, ts[nums.index(max(nums))].valor
     eventos = {}
     pendentes = []
     restantes = _MAX_NOS
-    tem_ramos = tem_log = False
+    tem_ramos = tem_log = tem_soma = False
 
     def registrar(raizes, causa):
         for z in raizes:
@@ -133,7 +140,7 @@ def _fronteiras(arvores, var, ts, nums, amb, avaliar, log_x, log_y, tipo):
             pendentes.append(expr)
 
     def visitar(no, ambiente, nomes):
-        nonlocal restantes, tem_ramos, tem_log
+        nonlocal restantes, tem_ramos, tem_log, tem_soma
         restantes -= 1
         if restantes < 0:
             raise _SemProva
@@ -163,6 +170,21 @@ def _fronteiras(arvores, var, ts, nums, amb, avaliar, log_x, log_y, tipo):
                 tem_ramos = True
                 zeros(C._operando(no.esq, ambiente, nomes).valor-C._operando(no.dir, ambiente, nomes).valor, "ramo")
         elif isinstance(no, L.Chamada):
+            if no.nome == "sum" and no.nome not in ambiente.nomes and len(no.args) == 4:
+                # Uma soma finita de funções contínuas é contínua no domínio
+                # comum. Visitar antes de somar, para não cancelar um furo.
+                indice, inicio, fim, corpo = no.args
+                a, b = C._fracao(inicio), C._fracao(fim)
+                if (not isinstance(indice, L.Nome) or a is None or b is None or
+                        a.denominator != 1 or b.denominator != 1 or not 0 <= b-a < restantes):
+                    raise _SemProva
+                tem_soma = True
+                try:
+                    for k in range(int(a), int(b)+1):
+                        visitar(corpo, ambiente, {**nomes, indice.nome: U.pura(sp.Integer(k))})
+                except C.ForaDoDominio as erro:
+                    raise _SemProva from erro
+                return
             for arg in no.args:
                 visitar(arg, ambiente, nomes)
             definida = ambiente.nomes.get(no.nome)
@@ -222,7 +244,7 @@ def _fronteiras(arvores, var, ts, nums, amb, avaliar, log_x, log_y, tipo):
             try:
                 with D.durante(D.coletor, (restricoes, (b-a)/2)):
                     for no in arvores:
-                        avaliar(no, amb, {var: U.Grandeza(origem, ts[0].dims)})
+                        avaliar(no, amb, {var: _como(origem, ts[0])})
             except C.ForaDoDominio:
                 continue
             except Exception:
@@ -237,7 +259,7 @@ def _fronteiras(arvores, var, ts, nums, amb, avaliar, log_x, log_y, tipo):
     # O domínio da escala se soma ao da curva. Só o ramo ativo pode
     # restringir o eixo em cada intervalo aberto. A igualdade é avaliada à parte.
     def eixos_log(p):
-        v = [avaliar(no, amb, {var: U.Grandeza(p, ts[0].dims)}).valor for no in arvores]
+        v = [avaliar(no, amb, {var: _como(p, ts[0])}).valor for no in arvores]
         if tipo == "polar":
             x, y = v[0]*sp.cos(p), v[0]*sp.sin(p)
         elif tipo == "parametrica":
@@ -267,7 +289,91 @@ def _fronteiras(arvores, var, ts, nums, amb, avaliar, log_x, log_y, tipo):
                         registrar((z for z in _zeros(expr, t, a, b) if a < z < b), "escala")
         except Exception:
             pendentes.append(None)
+    # Em somas com fronteiras ou ramos, manter os pontos até haver prova
+    # lateral de cada parcela. A soma reduzida pode esconder a restrição.
+    if tem_soma and (eventos or tem_ramos or tem_log):
+        pendentes.append(None)
     return eventos, tem_ramos, pendentes, t, lo, hi, tem_log
+
+
+# Menos de 4 pontos por volta: o gráfico liga pontos de voltas diferentes e desenha outra onda (sen(200·π·t) em 101 pontos dava uma reta em zero).
+_PONTOS_POR_VOLTA = 4
+_CONTAS = (L.Parenteses, L.Medida, L.Graus, L.Oposto, L.Operacao)
+_VOLTA = {"sin": 2, "cos": 2, "sec": 2, "csc": 2, "tan": 1, "cot": 1}  # em meias voltas
+
+
+def _fases(arvores, locais, amb, avaliar):
+    """Os ângulos (argumento, período) dos senos, cossenos e tangentes da curva, também dentro das funções definidas acima."""
+    achadas, restantes = [], [_MAX_NOS]
+
+    def visitar(no, ambiente, nomes) -> bool:  # só com contas e funções: integral, somatório e solução não se refazem aqui
+        restantes[0] -= 1
+        if restantes[0] < 0:
+            return False
+        if isinstance(no, (L.Nome, L.Numero, L.Unidade)):
+            return True
+        if isinstance(no, L.Chamada):
+            if not all([visitar(a, ambiente, nomes) for a in no.args]):
+                return False
+            definida = ambiente.nomes.get(no.nome)
+            if definida and isinstance(definida[1], C._Funcao):
+                f = definida[1]
+                return visitar(f.expr, f.ambiente, dict(zip(f.params, [avaliar(a, ambiente, nomes) for a in no.args], strict=True)))
+            if meias := _VOLTA.get(C.nome_oficial(no.nome)):
+                achadas.append((avaliar(no.args[0], ambiente, nomes).valor, meias * math.pi))
+            return True
+        filhos = [no.expr] if isinstance(no, L.Parenteses) else [no.esq, no.dir] if isinstance(no, L.Operacao) else [no.arg] if isinstance(no, _CONTAS) else None
+        return filhos is not None and all([visitar(f, ambiente, nomes) for f in filhos])
+
+    for no in arvores:
+        try:
+            visitar(no, amb, locais)
+        except Exception:
+            pass  # sem o ângulo, sem aviso
+    return achadas
+
+
+def onda_rapida(arvores, variaveis: dict, amb, avaliar, polar: bool = False, dica: str = "pontos") -> str | None:
+    """O aviso da onda que os pontos não acompanham. `variaveis`: nome -> os valores dela na malha (uma na curva, duas na superfície)."""
+    guardadas = C._usadas.copy()
+    try:
+        simbolos = {v: sp.Dummy(v, real=True) for v in variaveis}
+        fases = _fases(arvores, {v: _como(s, variaveis[v][0]) for v, s in simbolos.items()}, amb, avaliar)
+        if polar:
+            fases.append((next(iter(simbolos.values())), 2 * math.pi))
+        nums = {v: [float(q.valor) for q in qs] for v, qs in variaveis.items()}
+        pior = None
+        for angulo, volta in fases:
+            f = sp.lambdify(list(simbolos.values()), angulo, "math")
+            for v, xs in nums.items():
+                if not angulo.has(simbolos[v]):
+                    continue
+                for fixo in ((0.0,) if len(nums) == 1 else (0, 0.5, 1)):  # a outra variável da superfície: o começo, o meio e o fim
+                    local = {w: ys[int(fixo * (len(ys) - 1))] for w, ys in nums.items()}
+                    angulos = []
+                    for x in xs:
+                        try:
+                            angulos.append(float(f(*(x if w == v else local[w] for w in nums))))
+                        except Exception:
+                            angulos.append(math.nan)
+                    passos = [abs(b - a) / volta for a, b in zip(angulos, angulos[1:]) if math.isfinite(b - a)]
+                    if passos and max(passos) * _PONTOS_POR_VOLTA > 1 + 1e-9 and (pior is None or max(passos) > pior[0]):
+                        pior = max(passos), len(xs)
+        if pior is None:
+            return None
+        passo, n = pior
+        falta = math.ceil(passo * (n - 1) - 1e-6) * 10
+        teto = {"pontos": 2000, "malha": 80}[dica]
+        if falta > teto:
+            return diz("dominio_grafico.onda_rapida_intervalo", "Onda rápida demais. O desenho pode enganar. Diminua o intervalo.")
+        if dica == "malha":
+            return diz("dominio_grafico.onda_rapida_malha", f"Onda rápida demais. O desenho pode enganar. Use malha: {falta}.", falta=falta)
+        return diz("dominio_grafico.onda_rapida", f"Onda rápida demais. O desenho pode enganar. Use pontos: {falta}.", falta=falta)
+    except Exception:
+        return None
+    finally:
+        C._usadas.clear()
+        C._usadas.update(guardadas)
 
 
 def _limite_lateral(v, fim):
@@ -431,7 +537,7 @@ def analisar(traco, var, ts, amb, avaliar, xs, ys, fora_escala, log_x, log_y, in
 
             def valores(p):
                 try:
-                    local = {var: U.Grandeza(p, ts[0].dims)}
+                    local = {var: _como(p, ts[0])}
                     vv = tuple(avaliar(no, amb, local).valor for no in traco.arvores)
                     return None if any(v.is_real is False or v.is_finite is False for v in vv) else vv
                 except C.DominioIncerto:
@@ -439,6 +545,12 @@ def analisar(traco, var, ts, amb, avaliar, xs, ys, fora_escala, log_x, log_y, in
                 except Exception:
                     return None
 
+            # Só substituir a busca de zeros que ficou sem solução. Nunca
+            # apagar uma fronteira encontrada ou decidir por amostras.
+            if (pendentes and not (limites or ramos or faltam or log_x or log_y)
+                    and traco.tipo == "funcao"
+                    and lados.sem_zeros_na_faixa(pendentes, t, inferior, superior)):
+                pendentes = []
             plano["incerto"] = bool(pendentes)
             if pendentes:
                 passos = sorted(nums)
@@ -447,7 +559,7 @@ def analisar(traco, var, ts, amb, avaliar, xs, ys, fora_escala, log_x, log_y, in
                         limites.setdefault(sp.Float(p), set()).add("incerta")
             expressoes = ()
             if not ramos and any("divisor" in cs for cs in limites.values()):
-                local = {var: U.Grandeza(t,ts[0].dims)}
+                local = {var: _como(t, ts[0])}
                 expressoes = [avaliar(no,amb,local).valor for no in traco.arvores]
             eventos = []
             fim_limites = time.monotonic() + _PRAZO_LIMITES
@@ -490,12 +602,14 @@ def analisar(traco, var, ts, amb, avaliar, xs, ys, fora_escala, log_x, log_y, in
         # Sem autorização para ligar, mostrar os pontos originais e a limitação.
         refinar.update(range(len(xs)-1))
         cortes.update(refinar)
-        plano["aviso"] = "Continuidade incerta. Só pontos. Divida o intervalo."
+        plano["aviso"] = diz("dominio_grafico.continuidade_incerta_so_pontos_divida", "Continuidade incerta. Só pontos. Divida o intervalo.")
     plano["trechos"] = list(_trechos(len(xs), faltam, cortes))
     for a,b in plano["trechos"]:
         if a == b and len(xs)>1 and (a in cortes or a-1 in cortes):
             refinar.add(min(a,len(xs)-2))
     if refinar and not plano["incerto"]:
-        plano["aviso"] = "Poucos pontos entre quebras. Aumente a resolução."
+        plano["aviso"] = diz("dominio_grafico.poucos_pontos_entre_quebras_aumente", "Poucos pontos entre quebras. Aumente a resolução.")
+    if ts and len(ts) > 1 and not plano["incerto"] and (rapida := onda_rapida(traco.arvores, {var: ts}, amb, avaliar, traco.tipo == "polar")):
+        plano["aviso"], plano["aviso_partes"] = rapida, para_json(rapida)  # vale mais que o conselho das quebras: aqui a curva desenhada é outra
     plano["refinar"] = sorted(refinar)
     return plano

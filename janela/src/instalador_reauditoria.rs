@@ -628,3 +628,125 @@ fn d06_copia_do_desinstalador_conta_a_idade_da_copia() {
     std::fs::File::options().write(true).open(&zeros).unwrap().set_modified(um_dia).unwrap();
     assert_eq!((limpar_sobras_em(&r.0, SOBRAS_IDADE), zeros.exists()), (0, true), "D06: 000197 saiu");
 }
+
+// MC instalado. Um executável antigo não conhece o marcador. Ele nunca pode
+// ficar disponível sobre o motor novo. O executável novo sabe recusar a abertura.
+#[test]
+fn rc4_cada_corte_preserva_o_antigo_inteiro_ou_ja_tem_a_guarda_nova() {
+    let r = Rascunho::novo("guarda");
+    let (a, b) = (r.0.join("a"), r.0.join("b"));
+    origem_completa(&a, b"A");
+    origem_completa(&b, b"B");
+    let exe = "Instalar-MCLivre-1.0.0.exe";
+    for apos in 1..=12 {
+        let d = r.0.join(format!("corte-{apos}"));
+        copiar_programa(&a.join(exe), &a, &d).unwrap();
+        INTERROMPER_APOS.with(|f| f.set(Some(apos)));
+        let res = std::panic::catch_unwind(|| copiar_programa(&b.join(exe), &b, &d));
+        let falta = INTERROMPER_APOS.with(|f| f.replace(None));
+        assert!(res.is_err() && falta.is_none(), "corte {apos}, retorno {res:?}");
+        assert!(d.join(TROCA_EM_CURSO).exists());
+        if d.join(EXE).exists() {
+            let ativo = std::fs::read(d.join(EXE)).unwrap();
+            if ativo == b"A" {
+                assert_eq!(conjunto_inteiro(&d).as_deref(), Some(&b"A"[..]), "exe antigo parcial após {apos}");
+            } else {
+                assert_eq!(ativo, b"B");
+            }
+        }
+        copiar_programa(&b.join(exe), &b, &d).unwrap();
+        assert_eq!(conjunto_inteiro(&d).as_deref(), Some(&b"B"[..]));
+        assert!(sobras_da_troca(&d).is_empty());
+    }
+}
+
+
+#[test]
+fn rc4_o_marcador_impede_a_abertura_do_programa_mas_nao_o_instalador() {
+    let r = Rascunho::novo("marcador-abertura");
+    let exe = r.0.join(EXE);
+    assert!(!em_troca(&exe));
+    escrever(&r.0.join(TROCA_EM_CURSO), b"");
+    assert!(em_troca(&exe));
+    assert!(!em_troca(&r.0.join("Instalar-MCLivre-1.1.0.exe")));
+    assert!(!em_troca(&r.0.join("vizinho").join(EXE)));
+}
+
+#[cfg(windows)]
+#[test]
+fn rc4_marcador_preso_na_retomada_nao_anuncia_sucesso() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let r = Rascunho::novo("marcador-preso");
+    let (a, b, d) = (r.0.join("a"), r.0.join("b"), r.0.join("destino"));
+    origem_completa(&a, b"A");
+    origem_completa(&b, b"B");
+    let exe = "Instalar-MCLivre-1.0.0.exe";
+    copiar_programa(&a.join(exe), &a, &d).unwrap();
+    let m = d.join(TROCA_EM_CURSO);
+    let preso = std::fs::OpenOptions::new().read(true).write(true).create_new(true)
+        .share_mode(3).open(&m).unwrap();
+    // O bloqueio existe antes de começar. Não se deve iniciar outra troca nem anunciar sucesso.
+    assert!(copiar_programa(&b.join(exe), &b, &d).is_err());
+    assert_eq!(conjunto_inteiro(&d).as_deref(), Some(&b"A"[..]));
+    drop(preso);
+    copiar_programa(&b.join(exe), &b, &d).unwrap();
+    assert_eq!(conjunto_inteiro(&d).as_deref(), Some(&b"B"[..]));
+    assert!(!m.exists());
+}
+
+// Um instalador que já está trocando os arquivos não pode ter o marcador
+// removido por outro instalador, mesmo no intervalo em que o MC está fechado.
+#[test]
+fn rc4_segunda_troca_nao_reverte_a_que_esta_em_curso() {
+    let r = Rascunho::novo("dupla");
+    let (a, d) = (r.0.join("a"), r.0.join("instalado"));
+    origem_completa(&a, b"A");
+    escrever(&d.join(EXE), b"B");
+    escrever(&ao_lado(&d.join(EXE), "velho"), b"A");
+    escrever(&d.join(TROCA_EM_CURSO), b"tinha\tMCLivre.exe\n");
+    let trava = d.join(".troca-ativa");
+    let preso = std::fs::File::create(&trava).unwrap();
+    let antes = retrato(&d);
+    let instalador = a.join("Instalar-MCLivre-1.0.0.exe");
+    assert!(copiar_programa(&instalador, &a, &d).is_err());
+    assert_eq!(retrato(&d), antes);
+    drop(preso);
+    std::fs::remove_file(trava).unwrap();
+    copiar_programa(&instalador, &a, &d).unwrap();
+    assert_eq!(conjunto_inteiro(&d).as_deref(), Some(&b"A"[..]));
+}
+
+#[test]
+fn rc4_marcador_antigo_restaura_o_exe_depois_dos_dados() {
+    let r = Rascunho::novo("marcador-antigo");
+    let d = &r.0;
+    escrever(&d.join(TROCA_EM_CURSO), b"tinha\tmc-motor\ntinha\tMCLivre.exe\n");
+    escrever(&d.join(EXE), b"B");
+    escrever(&ao_lado(&d.join(EXE), "velho"), b"A");
+    // Sem o motor e sem sua cópia, deve parar sem reativar o executável antigo.
+    assert!(desfazer_troca_marcada(d).is_err());
+    assert_eq!(std::fs::read(d.join(EXE)).unwrap(), b"B");
+    escrever(&ao_lado(&d.join(MOTOR), "velho").join("arquivo"), b"A");
+    desfazer_troca_marcada(d).unwrap();
+    assert_eq!(std::fs::read(d.join(EXE)).unwrap(), b"A");
+    assert_eq!(std::fs::read(d.join(MOTOR).join("arquivo")).unwrap(), b"A");
+}
+
+#[test]
+fn rc4_primeira_instalacao_depende_da_origem_antes_do_corte() {
+    let r = Rascunho::novo("corte-atalho");
+    let z = r.0.join("zip");
+    origem_completa(&z, b"B");
+    for nova in [true, false] {
+        let d = r.0.join(nova.to_string());
+        if nova {
+            escrever(&d.join(EXE), b"B");
+            escrever(&d.join(TROCA_EM_CURSO), b"novo\tMCLivre.exe\n");
+        } else {
+            escrever(&ao_lado(&d.join(EXE), "velho"), b"A");
+            escrever(&d.join(TROCA_EM_CURSO), b"tinha\tMCLivre.exe\n");
+        }
+        let (_, primeira) = copiar_programa(&z.join("Instalar-MCLivre-1.0.0.exe"), &z, &d).unwrap();
+        assert_eq!(primeira, nova);
+    }
+}

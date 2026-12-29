@@ -6,23 +6,17 @@
 // nenhum nível muda o cálculo. A escolha fica no cabeçalho do arquivo (`mensagens_pdf`), ao lado de `secoes_pdf`.
 // Funções puras, testadas em testes/mensagens-papel.test.mjs.
 
-import { aviso } from '../folha.ts';
+import { t } from '../textos.ts';
+import { aviso, soInforma, type ComMensagens } from '../mensagens.ts';
 
 export type MensagensNoPapel = 'todas' | 'importantes' | 'nenhuma';
 export const NIVEIS_DE_MENSAGENS: readonly { valor: MensagensNoPapel; nome: string }[] = [
-  { valor: 'todas', nome: 'Todas' }, { valor: 'importantes', nome: 'Só as importantes' }, { valor: 'nenhuma', nome: 'Nenhuma' },
+  { valor: 'todas', nome: t('papel.todas') }, { valor: 'importantes', nome: t('papel.so_importantes') }, { valor: 'nenhuma', nome: t('papel.nenhuma') },
 ];
 
-/** Os avisos que só informam, com o resultado certo (motor/mc_motor/unidades.py, AVISO_KELVIN). O que não estiver aqui
- *  é importante e aparece. */
-export const AVISOS_INFORMATIVOS: readonly string[] = ['temperatura em °C convertida para kelvin'];
-
-/** O começo do aviso de como 2e+1 foi lido (motor/mc_motor/calculo.py, LIDO_COM_E). */
-export const LIDO_COM_E = 'lido como potência de 10: ';
-
-export interface BlocoComMarcas {
+export interface BlocoComMarcas extends ComMensagens {
   valor?: string | null; valor_latex?: string | null; grafico?: unknown;
-  selo?: string | null; erro?: string | null; aviso?: string | null;
+  selo?: string | null;
 }
 
 const temResultado = (b: BlocoComMarcas) => !!(b.valor || b.valor_latex || b.grafico);
@@ -43,7 +37,7 @@ export function comMensagensDoPapel<F extends { extras?: unknown }>(folha: F, va
 /** O aviso da região só informa? Precisa haver resultado, nenhum erro e só avisos da lista. */
 export function soInformativo(b: BlocoComMarcas | undefined): boolean {
   if (!b?.aviso || b.erro || !temResultado(b)) return false;
-  return b.aviso.split('; ').every((a) => AVISOS_INFORMATIVOS.includes(a) || a.startsWith(LIDO_COM_E));
+  return soInforma(b);
 }
 
 /** O que a fórmula dentro de um texto mostra ao lado dela: o motivo da falha ou o aviso, como a fórmula solta. */
@@ -72,12 +66,11 @@ export function marcasOcultas(blocos: (BlocoComMarcas | undefined)[], nivel: Men
 
 /** O que dizer antes de sair um papel sem marcas, ou null se não há nada importante escondido. */
 export function avisoAntesDoPapel(m: MarcasOcultas): string | null {
-  const partes = [[m.naoConferidos, 'resultado não conferido', 'resultados não conferidos'], [m.erros, 'erro', 'erros'],
-    [m.avisos, 'aviso', 'avisos']] as const;
-  const ditas = partes.filter(([n]) => n > 0).map(([n, um, varios]) => `${n} ${n === 1 ? um : varios}`);
+  const partes = [[m.naoConferidos, 'papel.nao_conferidos'], [m.erros, 'papel.erros'], [m.avisos, 'papel.avisos']] as const;
+  const ditas = partes.filter(([n]) => n > 0).map(([n, chave]) => t(chave, { n }));
   if (!ditas.length) return null;
   const lista = ditas.length === 1 ? ditas[0] : `${ditas.slice(0, -1).join(', ')} e ${ditas.at(-1)}`;
-  return `${lista} ${m.naoConferidos + m.erros + m.avisos === 1 ? 'vai' : 'vão'} sair sem marca no papel. Na tela, tudo continua marcado.`;
+  return t('papel.sem_marca', { lista }, m.naoConferidos + m.erros + m.avisos);
 }
 
 /** A classe do <html> enquanto o papel é montado (regras em src/global.css). */

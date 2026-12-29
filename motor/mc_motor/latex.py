@@ -17,7 +17,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from . import dicas
+from .mensagens import diz, frase
+from . import dicas, orientacao
 from . import linear as L
 from .escrita import COMANDOS, GREGAS
 
@@ -60,7 +61,7 @@ def _chaves(texto: str, i: int) -> int:
         nivel += {"{": 1, "}": -1}.get(texto[j], 0)
         if nivel == 0:
             return j + 1
-    raise L.ErroDeLeitura("chave sem fechar na unidade")
+    raise L.ErroDeLeitura(diz("latex.chave_sem_fechar_unidade", "chave sem fechar na unidade"))
 
 
 def _pular_espaco(s: str, i: int) -> int:
@@ -72,7 +73,7 @@ def _pular_espaco(s: str, i: int) -> int:
 def _argumento(s: str, i: int) -> int:
     """O fim do argumento que começa em i: um grupo entre chaves, um comando ou, sem chaves, um caractere só."""
     if i >= len(s):
-        raise L.ErroDeLeitura("falta uma parte da fração na unidade")
+        raise L.ErroDeLeitura(diz("latex.falta_parte_fracao_unidade", "falta uma parte da fração na unidade"))
     if s[i] == "{":
         return _chaves(s, i)
     m = _CMD.match(s, i)
@@ -83,6 +84,7 @@ def _argumento(s: str, i: int) -> int:
 
 def latex_para_unidade(raw: str) -> str:
     """LaTeX de dentro do bloco de unidade -> texto da unidade (`\\frac{\\mathrm{m}}{\\mathrm{s}^{2}}` -> `(m)/(s^(2))`)."""
+    raw = raw.replace("\\mathord{,}", ",").replace("{,}", ",")  # m^{0{,}5}: a chave da vírgula não abre grupo
     s = re.sub(r"\^\s*\{\s*\\circ\s*\}|\^\s*\\circ|\\degree|°", "°", raw)
     saida, i = [], 0
     while i < len(s):
@@ -91,7 +93,7 @@ def latex_para_unidade(raw: str) -> str:
             k = _argumento(s, j)
             j2 = _pular_espaco(s, k)
             m = _argumento(s, j2)
-            saida.append(f"({latex_para_unidade(s[j:k])})/({latex_para_unidade(s[j2:m])})")
+            saida.append(f"(({latex_para_unidade(s[j:k])})/({latex_para_unidade(s[j2:m])}))")  # a fração desenhada é um fator só
             i = m
             continue
         mw = re.match(r"\\(mathrm|text|operatorname|mathit)\s*\{", s[i:])
@@ -109,17 +111,21 @@ def latex_para_unidade(raw: str) -> str:
                 saida.append("*")
             elif cmd == "\\%":
                 saida.append("%")
-            elif cmd in ("\\left", "\\right") or cmd in _ESPACOS:
+            elif cmd in ("\\left", "\\right", "\\!"):
                 pass
+            elif cmd in _ESPACOS:  # o espaço que a pessoa digitou: m K é m·K (linear.ler_unidade)
+                saida.append(" ")
             elif cmd == "\\psi":  # a unidade de pressão, digitada letra a letra
                 saida.append("psi")
             elif cmd[1:] in GREGAS.values() or cmd == "\\Delta":
                 saida.append(_LETRA_DE_GREGA.get(cmd[1:], "Δ"))
             else:
-                raise L.ErroDeLeitura(f"não conheço {cmd} numa unidade")
+                raise L.ErroDeLeitura(diz("latex.nao_conheco_numa_unidade", f"não conheço {cmd} numa unidade", cmd=cmd))
             continue
         c = s[i]
-        saida.append({"{": "(", "}": ")"}.get(c, c) if not c.isspace() else "")
+        # o espaço comum do LaTeX não se desenha (\mu F, \mathrm{k} \Omega); entre duas letras soltas, como em \mathrm{W/(m K)}, é o da pessoa
+        solto = c.isspace() and 0 < i and s[i - 1].isalpha() and s[i + 1:i + 2].isalpha() and not re.search(r"\\[a-zA-Z]+$", s[:i])
+        saida.append(" " if solto else "" if c.isspace() else {"{": "(", "}": ")"}.get(c, c))
         i += 1
     return "".join(saida)
 
@@ -150,13 +156,13 @@ def _texto_entre_aspas(texto: str, i: int) -> tuple[str, int] | None:
             if k < len(texto) and texto[k] == "}":
                 valor = "".join(saida)
                 if len(valor) > L.MAX_TEXTO_VALOR:
-                    raise L.ErroDeLeitura(f"texto longo demais (mais de {L.MAX_TEXTO_VALOR} caracteres)", i)
+                    raise L.ErroDeLeitura(diz("latex.texto_longo_demais_caracteres", f"texto longo demais (mais de {L.MAX_TEXTO_VALOR} caracteres)", MAX_TEXTO_VALOR=L.MAX_TEXTO_VALOR), i)
                 return valor, k + 1
         if texto[j] == "\n":
             break
         saida.append(texto[j])
         j += 1
-    raise L.ErroDeLeitura("texto sem a aspa do fim", i)
+    raise L.ErroDeLeitura(diz("latex.texto_sem_aspa_fim", "texto sem a aspa do fim"), i)
 
 
 _PARTE_DE_MATRIZ = re.compile(r"\\left\s*(?:\[|\\lbrack|\(|\||\\lbrace)|\\right\s*(?:\]|\\rbrack|\)|\||\\rbrace)|\\(?:lbrack|rbrack|mid|vert)(?![a-zA-Z])|\\[a-zA-Z]+|\\.|[\[\](){};|]", re.S)
@@ -191,9 +197,29 @@ def _matriz_escrita(texto: str, i: int, antes: list) -> tuple[str, int] | None:
     return "\\begin{bmatrix}" + "\\\\".join("&".join(linha) for linha in linhas) + "\\end{bmatrix}", j
 
 
+def _ultimo_inteiro(no) -> str | None:
+    """O inteiro que está logo antes da fração montada, sem sinal entre os dois: em 1 1/2 [in], o 1."""
+    while isinstance(no, (L.Oposto, L.Operacao)):
+        if isinstance(no, L.Operacao) and no.op != "*":
+            return None
+        no = no.arg if isinstance(no, L.Oposto) else no.dir
+    return no.texto if isinstance(no, L.Numero) and no.texto.isdigit() else None
+
+
+def _fracao_de_inteiros(no) -> str | None:
+    while not (isinstance(no, L.Operacao) and no.op == "/"):  # 1/2 [in], 1/2·x e (1/2)^2 começam pela fração
+        no = no.arg if isinstance(no, (L.Medida, L.Graus, L.Fatorial)) else no.expr if isinstance(no, L.Parenteses) else no.esq if isinstance(no, L.Operacao) else None
+        if no is None:
+            return None
+    lados = no.esq, no.dir
+    if not all(isinstance(n, L.Numero) and n.texto.isdigit() for n in lados) or int(lados[0].texto) >= int(lados[1].texto):
+        return None  # 6 3/2 é produto: num número misto, a fração é menor que 1
+    return "/".join(n.texto for n in lados)
+
+
 def _simbolos(texto: str) -> list[T]:
     if len(texto) > MAX_TEXTO:
-        raise L.ErroDeLeitura("fórmula longa demais")
+        raise L.ErroDeLeitura(diz("latex.formula_longa_demais", "fórmula longa demais"))
     saida: list[T] = []
     i = 0
     while i < len(texto):
@@ -209,10 +235,10 @@ def _simbolos(texto: str) -> list[T]:
                 while (outro := _ESPACO_E_NUMERO.match(texto, m.end())):
                     escrito, m = f"{escrito} {outro.group(1)}", outro
             escrito = escrito.replace("\\mathord{,}", ".").replace("{,}", ",")
-            lido, tamanho = L.numero_escrito(escrito)
+            lido, tamanho = L.numero_escrito(escrito, depois=texto[m.end():])
             if tamanho != len(escrito):  # 1E3 500: a potência de 10 já fechou o número, e o 500 sumia
                 resto = escrito[tamanho:].split()[0]
-                raise L.ErroDeLeitura(f"há um espaço entre dois números, {lido} {resto}. Escreva {lido}*{resto}", i)
+                raise L.ErroDeLeitura(diz("latex.ha_espaco_entre_dois_numeros", f"há um espaço entre dois números, {lido} {resto}. Escreva {lido}*{resto}", lido=lido, resto=resto), i)
             saida.append(T("num", lido, i))
             i = m.end()
             continue
@@ -241,7 +267,7 @@ def _simbolos(texto: str) -> list[T]:
                     continue
                 fecha = _FECHA_UNIDADE.search(texto, mu.end())
                 if not fecha:
-                    raise L.ErroDeLeitura("unidade sem ] no fim", m.start())
+                    raise L.ErroDeLeitura(diz("latex.unidade_sem_fim", "unidade sem ] no fim"), m.start())
                 saida.append(T("unid", latex_para_unidade(texto[mu.end():fecha.start()]), m.start()))
                 i = fecha.end()
                 continue
@@ -257,7 +283,7 @@ def _simbolos(texto: str) -> list[T]:
                 elif delim in ("|", "\\vert", "\\lvert", "\\rvert"):
                     saida.append(T("sim", "|<" if lado == "abre" else "|>", m.start()))
                 else:
-                    raise L.ErroDeLeitura(f"não entendi o parêntese {delim!r}", m.start())
+                    raise L.ErroDeLeitura(diz("latex.nao_entendi_parentese", f"não entendi o parêntese {delim!r}", delim=repr(delim)), m.start())
                 continue
             if cmd in _DEFINIR:
                 saida.append(T("sim", ":=", m.start()))
@@ -265,12 +291,14 @@ def _simbolos(texto: str) -> list[T]:
             if cmd in ("\\begin", "\\end"):  # \begin{bmatrix} ... \end{bmatrix}
                 amb = re.match(r"\s*\{\s*([a-zA-Z]+)\s*\}", texto[i:])
                 if not amb or amb.group(1) not in _MATRIZES:
-                    raise L.ErroDeLeitura("só conheço as matrizes pmatrix, bmatrix, matrix e vmatrix", m.start())
+                    raise L.ErroDeLeitura(diz("latex.so_conheco_matrizes_pmatrix_bmatrix", "só conheço as matrizes pmatrix, bmatrix, matrix e vmatrix"), m.start())
                 saida.append(T("mat" if cmd == "\\begin" else "fimmat", amb.group(1), m.start()))
                 i += amb.end()
                 continue
             saida.append(T("cmd", cmd, m.start()))
             continue
+        if c == "º" and orientacao.ordinal(texto, i, saida):
+            c = "°"
         if c.isalpha():
             saida.append(T("letra", c, i))
             i += 1
@@ -287,7 +315,7 @@ def _simbolos(texto: str) -> list[T]:
                 continue
             fecha = _FECHA_UNIDADE.search(texto, i + 1)
             if not fecha:
-                raise L.ErroDeLeitura("unidade sem ] no fim", i)
+                raise L.ErroDeLeitura(diz("latex.unidade_sem_fim", "unidade sem ] no fim"), i)
             saida.append(T("unid", latex_para_unidade(texto[i + 1:fecha.start()]), i))
             i = fecha.end()
             continue
@@ -304,7 +332,7 @@ def _simbolos(texto: str) -> list[T]:
                                    "…": "\\ldots", "→": "\\to"}[c], i))
             i += 1
             continue
-        raise L.ErroDeLeitura(f"não entendi o sinal {c!r}", i)
+        raise L.ErroDeLeitura(diz("latex.nao_entendi_sinal", f"não entendi o sinal {c!r}", c=repr(c)), i)
     saida.append(T("fim", "", len(texto)))
     return saida
 
@@ -344,7 +372,7 @@ class _Leitor:
     def esperar(self, texto: str) -> T:
         t = self.pegar()
         if t.texto != texto:
-            raise L.ErroDeLeitura(f"esperava {texto!r}", t.pos)
+            raise L.ErroDeLeitura(diz("linear.esperava", f"esperava {texto!r}", texto=repr(texto)), t.pos)
         return t
 
     # ---------- expressões ----------
@@ -433,7 +461,7 @@ class _Leitor:
     def expr(self, minimo: int = 0):
         self.profundidade += 1
         if self.profundidade > L.MAX_PROFUNDIDADE:
-            raise L.ErroDeLeitura("fórmula aninhada demais")
+            raise L.ErroDeLeitura(diz("latex.formula_aninhada_demais", "fórmula aninhada demais"))
         esq = self.prefixo(minimo)
         while True:
             logico = self._logico()
@@ -458,11 +486,17 @@ class _Leitor:
                 dir_ = self.expr(p + 1)
                 esq = L.Operacao(op, esq, dir_)
                 if self._comparacao():
-                    raise L.ErroDeLeitura("uma comparação por vez", self.ver().pos)
+                    raise L.ErroDeLeitura(diz("latex.comparacao_vez", "uma comparação por vez"), self.ver().pos)
                 continue
             if op != "implicito":
                 self.pegar()
+            misto = _ultimo_inteiro(esq) if op == "implicito" and self.ver().texto in _FRACAO else None
             dir_ = self.expr(p + 1)
+            if misto is not None and (fracao := _fracao_de_inteiros(dir_)):
+                raise L.ErroDeLeitura(diz("latex.numero_misto", f"{misto} {fracao} pode ser {misto} + {fracao} ou {misto} vezes {fracao}. Escreva com o sinal: ({misto}+{fracao}) ou {misto}*({fracao})", misto=misto, fracao=fracao))
+            if op == "implicito":
+                _recusar_medidas_juntas(esq, dir_)
+                _recusar_grau_e_numero(esq, dir_)
             if op == "/":
                 esq, dir_ = L.tirar_estrutura(esq), L.tirar_estrutura(dir_)
             esq = L.Operacao("*" if op == "implicito" else op, esq, dir_)
@@ -509,7 +543,7 @@ class _Leitor:
             b = self.expr()
             n = self._reticencias()
             if not n:
-                raise L.ErroDeLeitura("faixa com passo: início; segundo..fim (0; 0,5..10)", pos)
+                raise L.ErroDeLeitura(diz("latex.faixa_passo_inicio_segundo_fim", "faixa com passo: início; segundo..fim (0; 0,5..10)"), pos)
             for _ in range(n):
                 self.pegar()
             return L.Faixa(a, b, self.expr())
@@ -572,14 +606,14 @@ class _Leitor:
         """{ expr } com as chaves de estrutura do LaTeX."""
         self.esperar("{")
         if self.e("}"):
-            raise L.ErroDeLeitura("há um lugar vazio na fórmula", self.ver().pos)
+            raise L.ErroDeLeitura(diz("latex.ha_lugar_vazio_formula", "há um lugar vazio na fórmula"), self.ver().pos)
         dentro = self.expr()
         if self.e("=") and not self.e("=", 1):  # 2^3= sem sair do expoente
-            raise L.ErroDeLeitura("o = ficou dentro do expoente, da raiz ou da fração. Apague o =, saia com a seta → do teclado e digite de novo", self.ver().pos)
+            raise L.ErroDeLeitura(diz("latex.ficou_dentro_expoente_raiz_fracao", "o = ficou dentro do expoente, da raiz ou da fração. Apague o =, saia com a seta → do teclado e digite de novo"), self.ver().pos)
         solto = next((s for s in (";", "<=", ">=", "==", "<", ">", "->", "\\to") if self.e(s)), None)
         if solto:
             solto = "->" if solto == "\\to" else solto
-            raise L.ErroDeLeitura(f"o {solto} ficou dentro do expoente, da raiz ou da fração. Apague o {solto}, saia com a seta → do teclado e digite de novo", self.ver().pos)
+            raise L.ErroDeLeitura(diz("latex.ficou_dentro_expoente_raiz_fracao_2", f"o {solto} ficou dentro do expoente, da raiz ou da fração. Apague o {solto}, saia com a seta → do teclado e digite de novo", solto=solto), self.ver().pos)
         self.esperar("}")
         return dentro
 
@@ -603,7 +637,7 @@ class _Leitor:
             return L.Nome(_LETRA_DE_GREGA[t.texto[1:]])
         if t.tipo == "cmd" and t.texto == "\\infty":
             return L.Nome("∞")
-        raise L.ErroDeLeitura("esperava o expoente", t.pos)
+        raise L.ErroDeLeitura(diz("latex.esperava_expoente", "esperava o expoente"), t.pos)
 
     def primario(self):
         t = self.ver()
@@ -667,13 +701,15 @@ class _Leitor:
                 self.pegar()
                 return L.Nome("∞")
             if t.texto == "\\placeholder":
-                raise L.ErroDeLeitura("há um lugar vazio na fórmula", t.pos)
-            raise L.ErroDeLeitura(f"não conheço {t.texto}", t.pos)
+                raise L.ErroDeLeitura(diz("latex.ha_lugar_vazio_formula", "há um lugar vazio na fórmula"), t.pos)
+            raise L.ErroDeLeitura(diz("latex.nao_conheco", f"não conheço {t.texto}", texto=t.texto), t.pos)
         if t.tipo == "letra":
             return self._depois_do_nome(self._nome())
         if t.tipo == "fim":
-            raise L.ErroDeLeitura("a fórmula terminou antes da hora", t.pos)
-        raise L.ErroDeLeitura(f"não esperava {t.texto!r} aqui", t.pos)
+            raise L.ErroDeLeitura(diz("latex.formula_terminou_antes_hora", "a fórmula terminou antes da hora"), t.pos)
+        if t.texto == "=" and self.i == 0 and self.ver(1).tipo != "fim":
+            raise L.ErroDeLeitura(dicas.igual_na_frente(self.texto), t.pos)
+        raise L.ErroDeLeitura(diz("latex.nao_esperava_aqui", f"não esperava {t.texto!r} aqui", texto=repr(t.texto)), t.pos)
 
     def _matriz(self, equacao: bool = False):
         """\\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix} (também pmatrix e matrix; vmatrix é o determinante).
@@ -684,7 +720,7 @@ class _Leitor:
             t = self.ver()
             if t.tipo == "fimmat":
                 if t.texto != abre.texto:
-                    raise L.ErroDeLeitura("a matriz fecha com outro nome", t.pos)
+                    raise L.ErroDeLeitura(diz("latex.matriz_fecha_outro_nome", "a matriz fecha com outro nome"), t.pos)
                 self.pegar()
                 if linha:
                     linhas.append(tuple(linha))
@@ -701,11 +737,11 @@ class _Leitor:
                 linhas.append(tuple(linha))
                 linha = []
             elif self.ver().tipo != "fimmat":
-                raise L.ErroDeLeitura("na matriz, & separa as colunas e \\\\ separa as linhas", self.ver().pos)
+                raise L.ErroDeLeitura(diz("latex.matriz_separa_colunas_separa_linhas", "na matriz, & separa as colunas e \\\\ separa as linhas"), self.ver().pos)
         if not linhas:
-            raise L.ErroDeLeitura("matriz vazia", abre.pos)
+            raise L.ErroDeLeitura(diz("latex.matriz_vazia", "matriz vazia"), abre.pos)
         if any(len(x) != len(linhas[0]) for x in linhas):
-            raise L.ErroDeLeitura("matriz com linhas de tamanhos diferentes", abre.pos)
+            raise L.ErroDeLeitura(diz("latex.matriz_linhas_tamanhos_diferentes", "matriz com linhas de tamanhos diferentes"), abre.pos)
         matriz = L.MatrizLiteral(tuple(linhas))
         return L.Chamada("det", (matriz,)) if abre.texto == "vmatrix" else matriz
 
@@ -721,10 +757,10 @@ class _Leitor:
             elif t.tipo == "cmd" and t.texto in ("\\mathrm", "\\text", "\\mathit", "\\operatorname"):
                 partes.append(self._texto_do_grupo())
             else:
-                raise L.ErroDeLeitura("nome com sinal estranho", t.pos)
+                raise L.ErroDeLeitura(diz("latex.nome_sinal_estranho", "nome com sinal estranho"), t.pos)
         self.esperar("}")
         if not partes:
-            raise L.ErroDeLeitura("nome vazio")
+            raise L.ErroDeLeitura(diz("latex.nome_vazio", "nome vazio"))
         return "".join(partes)
 
     def _nome(self) -> str:
@@ -766,7 +802,7 @@ class _Leitor:
                 elif s.tipo == "cmd" and s.texto[1:] in GREGAS.values():
                     sub = _LETRA_DE_GREGA[s.texto[1:]]
                 else:
-                    raise L.ErroDeLeitura("subscrito que não entendi", s.pos)
+                    raise L.ErroDeLeitura(diz("latex.nao_subscrito_entendi", "subscrito que não entendi"), s.pos)
             nome = f"{nome}_{sub}"
         return nome
 
@@ -899,10 +935,10 @@ class _Leitor:
         self.esperar("_")
         self.esperar("{")
         if not self._comeca_nome(0):
-            raise L.ErroDeLeitura("no lim, embaixo vai x \\to a", t.pos)
+            raise L.ErroDeLeitura(diz("latex.lim_embaixo_vai_to", "no lim, embaixo vai x \\to a"), t.pos)
         variavel = self._nome()
         if not (self.e("\\to") or self.e("\\rightarrow") or self.e("\\longrightarrow")):
-            raise L.ErroDeLeitura("no lim, embaixo vai x \\to a", t.pos)
+            raise L.ErroDeLeitura(diz("latex.lim_embaixo_vai_to", "no lim, embaixo vai x \\to a"), t.pos)
         self.pegar()
         ponto = self.expr()
         self.esperar("}")
@@ -965,10 +1001,10 @@ class _Leitor:
                 self.i = inicio
                 return None
             if any(tem):
-                raise L.ErroDeLeitura(f"d/d{variavel} pode ser a derivada em {variavel} ou a divisão de d por d{variavel}. Para derivar, use "
-                                      f"derivada(f; {variavel}; {variavel}); para dividir, dê valor a d e a d{variavel}")
+                raise L.ErroDeLeitura(diz("latex.pode_derivada_divisao_derivar_use", f"d/d{variavel} pode ser a derivada em {variavel} ou a divisão de d por d{variavel}. Para derivar, use "
+                                      f"derivada(f; {variavel}; {variavel}); para dividir, dê valor a d e a d{variavel}", variavel=variavel))
         if self.e("-") or self.e("+"):
-            raise L.ErroDeLeitura(f"depois de d/d{variavel} vem o que se deriva. Com sinal na frente, use parênteses: d/d{variavel}(-{variavel})")
+            raise L.ErroDeLeitura(diz("latex.depois_vem_deriva_sinal_frente", f"depois de d/d{variavel} vem o que se deriva. Com sinal na frente, use parênteses: d/d{variavel}(-{variavel})", variavel=variavel))
         corpo = L.tirar_estrutura(self.expr(_PREC["*"] - 1))
         return L.Chamada("derivada", (corpo, L.Nome(variavel), L.Nome(variavel)))
 
@@ -1030,16 +1066,16 @@ class _Leitor:
                 self.pegar()
                 limites["^"] = self.grupo_ou_simbolo()
         if len(limites) == 1:
-            raise L.ErroDeLeitura("a integral pede os dois limites (de baixo e de cima) ou nenhum (indefinida)",
+            raise L.ErroDeLeitura(diz("latex.integral_pede_dois_limites_baixo", "a integral pede os dois limites (de baixo e de cima) ou nenhum (indefinida)"),
                                   self.ver().pos)
         achados = self._diferenciais(True) or self._diferenciais(False)
         if not achados:
-            raise L.ErroDeLeitura("a integral precisa do dx no fim", self.s[self.i].pos)
+            raise L.ErroDeLeitura(diz("latex.integral_precisa_dx_fim", "a integral precisa do dx no fim"), self.s[self.i].pos)
         j = achados[0]
         if len(achados) > 1 and self._diferencial(j - self.i) == 1:
             nome = "".join(t.texto for t in self.s[j:self._fim_do_diferencial(j)])
             if nome in self.nomes:
-                raise L.ErroDeLeitura(f"{nome} pode ser o seu nome {nome} ou o fim da integral. Escreva integral(função; x; de; até), ou use a tecla &")
+                raise L.ErroDeLeitura(diz("latex.pode_seu_nome_fim_integral", f"{nome} pode ser o seu nome {nome} ou o fim da integral. Escreva integral(função; x; de; até), ou use a tecla &", nome=nome))
         if j == self.i:
             corpo = L.Numero("1", L._numero_exato("1"))  # ∫ dx
         else:
@@ -1059,10 +1095,34 @@ class _Leitor:
     def fim(self):
         t = self.ver()
         if t.tipo != "fim":
-            raise L.ErroDeLeitura(dicas.da_sobra(f"sobrou {t.texto!r} no fim da fórmula", self.s[self.i - 1].texto if self.i else "", t.texto), t.pos)
+            raise L.ErroDeLeitura(dicas.da_sobra(diz("latex.sobrou_fim_formula", f"sobrou {t.texto!r} no fim da fórmula", texto=repr(t.texto)), self.s[self.i - 1].texto if self.i else "", t.texto), t.pos)
+
+
+def _recusar_grau_e_numero(esq, dir_) -> None:
+    """45°30: quem escreve quer 45 graus e 30 minutos, e saía 45° vezes 30."""
+    while isinstance(esq, L.Operacao) and esq.op in ("*", "×"):
+        esq = esq.dir
+    if isinstance(esq, L.Graus) and isinstance(esq.arg, L.Numero) and isinstance(dir_, L.Numero):
+        a, b = esq.arg.texto, dir_.texto
+        raise L.ErroDeLeitura(diz("latex.grau_e_numero", f"{a}°{b} deixa dúvida. Para graus e minutos, escreva {a}° + ({b}/60)°; para multiplicar, {a}° * {b}", a=a, b=b))
+
+
+def _recusar_medidas_juntas(esq, dir_) -> None:
+    """1 [h] 30 [min]: quem escreve quer a soma, e sem sinal entre as duas saía o produto, em s²."""
+    from .escrita import expr_linear
+    while isinstance(esq, L.Operacao) and esq.op in ("*", "×"):
+        esq = esq.dir
+    if all(isinstance(m, L.Medida) and not m.direta and isinstance(m.arg, L.Numero) for m in (esq, dir_)):
+        a, b = expr_linear(esq), expr_linear(dir_)
+        raise L.ErroDeLeitura(diz("latex.medidas_lado_a_lado", f"há duas medidas lado a lado, sem sinal. Para somar, escreva {a} + {b}; para multiplicar, {a} * {b}", a=a, b=b))
+
+
+# 1.234E+05 digitado: o editor põe a potência, e até o =, dentro da marca do ponto. Com a potência, o ponto é decimal
+_PONTO_COM_POTENCIA = re.compile(r"\\mathord\{,(\d+\s*(?:\\times|\\cdot)\s*10\^(?:\{[^{}]*\}|\d)(?:[^{}]|\{[^{}]*\})*)\}")
 
 
 def _preparar(texto: str) -> str:
+    texto = _PONTO_COM_POTENCIA.sub(r"{,}\1", texto)
     return _trocar_indice(_trocar_transposta(_trocar_raiz_n(texto)))
 
 
@@ -1088,7 +1148,7 @@ def _alvo(leitor) -> str:
     alvo = leitor.ver()
     if alvo.tipo not in ("letra", "cmd") or (alvo.tipo == "cmd" and alvo.texto not in
                                              ("\\mathrm", "\\operatorname") and alvo.texto[1:] not in GREGAS.values()):
-        raise L.ErroDeLeitura("antes de := vem o nome a definir", alvo.pos)
+        raise L.ErroDeLeitura(diz("latex.antes_vem_nome_definir", "antes de := vem o nome a definir"), alvo.pos)
     if alvo.texto in ("\\mathrm", "\\operatorname"):
         leitor.pegar()
         return leitor._texto_do_grupo()
@@ -1118,7 +1178,7 @@ def texto_cru(latex) -> str | None:
     ele nunca passa pelo editor de fórmulas, que trocaria sinais ao montar."""
     from .escrita import sem_escape
     achado = _CRU.fullmatch(latex) if isinstance(latex, str) else None
-    return None if achado is None else sem_escape(achado.group(1))
+    return None if achado is None else sem_escape(achado.group(1)).replace("{,}", ",")  # a tela em inglês já gravou 3{,}0·108
 
 
 def nome_definido(texto: str) -> str | None:
@@ -1139,21 +1199,59 @@ def nome_definido(texto: str) -> str | None:
     return None
 
 
-def ler_latex(texto: str, nomes=frozenset()):
+def ler_latex(texto: str, nomes=frozenset(), *, em_texto: bool = False):
     """Lê o LaTeX de uma fórmula do editor e devolve Definicao, DefinicaoDeFuncao ou Pergunta. `nomes`: os que a folha define."""
     try:
-        return _ler_latex(texto, nomes)
-    except L.ErroDeLeitura:
+        return _ler_latex(texto, nomes, em_texto)
+    except L.ErroDeLeitura as erro:
+        if melhor := dicas.do_operador(erro, _em_texto(texto), L.ler_formula) or orientacao.leitura(texto, frase(erro)):
+            raise L.ErroDeLeitura(melhor, erro.posicao) from None
         raise
     except (AttributeError, IndexError, KeyError, TypeError, ValueError, ArithmeticError, RecursionError) as e:  # o erro é desta fórmula, e não da folha
-        raise L.ErroDeLeitura("não entendi esta fórmula") from e
+        raise L.ErroDeLeitura(diz("latex.nao_entendi_formula", "não entendi esta fórmula")) from e
 
 
-def _ler_latex(texto: str, nomes):
+_SINAIS_EM_TEXTO = ((r"\\(?:left|right)(?![A-Za-z])", ""), (r"\\(?:le|leq|leqslant)(?![A-Za-z])", "<="), (r"\\(?:ge|geq|geqslant)(?![A-Za-z])", ">="),
+                    (r"\\lt(?![A-Za-z])", "<"), (r"\\gt(?![A-Za-z])", ">"), (r"\\(?:ne|neq)(?![A-Za-z])", "<>"), (r"\\(?:lvert|rvert|vert|mid)(?![A-Za-z])", "|"), (r"\\(?:cdot|times)(?![A-Za-z])", "*"),
+                    (r"\\equiv(?![A-Za-z])", "=="), (r"\\(?:to|rightarrow)(?![A-Za-z])", "->"), (r"\\Rightarrow(?![A-Za-z])", "=>"), (r"\\Leftarrow(?![A-Za-z])", "=<"), (r"\\coloneqq?(?![A-Za-z])", ":="), (r"\\&", "&"), (r"\\(?:[:;,! ]|quad(?![A-Za-z]))", " "),
+                    (r"\{([,;.])\}", r"\1"), (r"\^\{(-?\w+)\}", r"^\1"), (r"\\(pi|alpha|beta|gamma|delta|theta|lambda|mu|rho|sigma|tau|phi|omega)(?![A-Za-z])", r"\1"),
+                    (r"_\{(\w+)\}", r"_\1"), (r"\\(?:operatorname|mathrm)\{([^{}]*)\}", r"\1"))
+
+
+def _em_texto(latex: str) -> str | None:
+    """A fórmula simples, de uma linha só, como se digita; None se há fração, raiz, matriz ou outra coisa que não cabe numa linha."""
+    if texto_cru(latex) is not None:
+        return None  # já passou por ler_formula
+    for forma, troca in _SINAIS_EM_TEXTO:
+        latex = re.sub(forma, troca, latex)
+    junto = lambda t: t if re.fullmatch(r"\w+", t) else f"({t})"  # noqa: E731
+    for _ in range(6):  # de dentro para fora: a fração, a raiz e a potência de uma conta
+        antes, latex = latex, re.sub(r"(?<![/^])\\d?frac\{([^{}]*)\}\{([^{}]*)\}", lambda m: f"{junto(m[1])}/{junto(m[2])}", latex)
+        latex = re.sub(r"\^\{([^{}]*)\}", r"^(\1)", re.sub(r"\\sqrt\{([^{}]*)\}", r"raiz(\1)", latex))
+        if latex == antes:
+            break
+    return None if re.search(r"[\\{}]", latex) else latex
+
+
+def _ler_latex(texto: str, nomes, em_texto: bool = False):
     if (letras := texto_cru(texto)) is not None:
-        return L.ler_formula(letras)
+        try:
+            return L.ler_campo(letras, em_texto=em_texto)
+        except L.ErroDeLeitura as e:
+            if dicas.letras_de_fora(letras):  # 𝐹 = 𝑚𝑎, copiado de um PDF: há dois consertos a fazer
+                raise L.ErroDeLeitura(dicas.com_letras_de_fora(frase(e), letras)) from None
+            raise
+    if m := re.search(r"(?<![A-Za-z\\])PI\s*\\left\(\s*\\right\)", texto, re.I):  # PI() da planilha
+        raise L.ErroDeLeitura(dicas.escrita_do_caderno("PI()"))
+    if "\\texttt" in texto:  # o texto colado no meio de uma fórmula; o editor parte a caixa em várias
+        from .escrita import sem_escape
+        letras = re.sub(r"\\textasciicircum(?:\{\})?", "^", texto)
+        letras = sem_escape(re.sub(r"\}\s*(?:\{\}\s*)?\\texttt\{", "", letras).replace("\\texttt{", " ")).replace("}", "").replace("{", "")
+        L.recusar_colado(letras)
+        for m in re.finditer(r"(?<![\w.,])\d+\.10(?=\s*\^)", letras):
+            L.numero_escrito(letras, m.start())
     if not texto.strip():
-        raise L.ErroDeLeitura("fórmula vazia")
+        raise L.ErroDeLeitura(diz("latex.formula_vazia", "fórmula vazia"))
     texto = _preparar(texto)
     leitor = _Leitor(texto)
     leitor.nomes = frozenset(nomes)
@@ -1168,7 +1266,7 @@ def _ler_latex(texto: str, nomes):
                 indices.append(leitor.expr())
             leitor.esperar("}")
             if len(indices) > 2:
-                raise L.ErroDeLeitura("o índice tem uma posição (vetor) ou duas (linha; coluna)")
+                raise L.ErroDeLeitura(diz("latex.indice_posicao_vetor_duas_linha", "o índice tem uma posição (vetor) ou duas (linha; coluna)"))
             leitor.esperar(":=")
             expr = leitor.expr()
             simbolica = _seta(leitor)  # falta 1.0: v_{[2]} := expr \to guarda o elemento na forma simbólica
@@ -1177,10 +1275,10 @@ def _ler_latex(texto: str, nomes):
         if leitor.e("("):
             params = leitor._argumentos()
             if not all(isinstance(p, L.Nome) for p in params):
-                raise L.ErroDeLeitura("os parâmetros da função são nomes, separados por ;")
+                raise L.ErroDeLeitura(diz("latex.parametros_funcao_nomes_separados", "os parâmetros da função são nomes, separados por ;"))
             nomes = tuple(p.nome for p in params)
             if len(set(nomes)) != len(nomes):
-                raise L.ErroDeLeitura("parâmetro repetido")
+                raise L.ErroDeLeitura(diz("latex.parametro_repetido", "parâmetro repetido"))
             leitor.nomes |= {*nomes}
             leitor.esperar(":=")
             expr = leitor.expr()
@@ -1205,7 +1303,7 @@ def _ler_latex(texto: str, nomes):
         leitor.fim()
         return L.Pergunta(expr, unidade)
     leitor.fim()
-    raise L.ErroDeLeitura("falta := para definir, = para ver o resultado ou → para o resultado simbólico")
+    raise L.ErroDeLeitura(diz("latex.falta_definir_ver_resultado_resultado", "falta := para definir, = para ver o resultado ou → para o resultado simbólico"))
 
 
 _RAIZ_N = re.compile(r"\\sqrt\s*\[")
@@ -1214,7 +1312,7 @@ _RAIZ_N = re.compile(r"\\sqrt\s*\[")
 def _trocar_raiz_n(texto: str, nivel: int = 0) -> str:
     r"""\sqrt[n]{x} vira \mcraiz{n}{x} antes dos símbolos (o "[" sozinho é reservado às unidades)."""
     if nivel > L.MAX_PROFUNDIDADE:
-        raise L.ErroDeLeitura("fórmula aninhada demais")
+        raise L.ErroDeLeitura(diz("latex.formula_aninhada_demais", "fórmula aninhada demais"))
     m = _RAIZ_N.search(texto)
     if not m:
         return texto
@@ -1223,7 +1321,7 @@ def _trocar_raiz_n(texto: str, nivel: int = 0) -> str:
         abertos += {"[": 1, "]": -1}.get(texto[j], 0)
         j += 1
     if abertos:
-        raise L.ErroDeLeitura("raiz n-ésima sem ]")
+        raise L.ErroDeLeitura(diz("latex.raiz_esima_sem", "raiz n-ésima sem ]"))
     indice = _trocar_raiz_n(texto[m.end():j - 1], nivel + 1)
     return texto[:m.start()] + "\\mcraiz{" + indice + "}" + _trocar_raiz_n(texto[j:], nivel + 1)
 
@@ -1245,7 +1343,7 @@ def _trocar_indice(texto: str, nivel: int = 0) -> str:
     r"""o índice é um subscrito só com o colchete, v_{\left\lbrack i\right\rbrack} (ou v_{[i]}); vira
     v\mcindice{i} antes dos símbolos, porque o "[" sozinho é das unidades."""
     if nivel > L.MAX_PROFUNDIDADE:
-        raise L.ErroDeLeitura("fórmula aninhada demais")
+        raise L.ErroDeLeitura(diz("latex.formula_aninhada_demais", "fórmula aninhada demais"))
     m = _INDICE.search(texto)
     if not m:
         return texto
@@ -1266,12 +1364,12 @@ def _trocar_indice(texto: str, nivel: int = 0) -> str:
             continue
         pos += 1
     if nivel_colchete:
-        raise L.ErroDeLeitura("índice sem ] no fim")
+        raise L.ErroDeLeitura(diz("latex.indice_sem_fim", "índice sem ] no fim"))
     dentro = texto[abre.end():pos]
     depois = fecha.end()
     while depois < len(texto) and texto[depois].isspace():
         depois += 1
     if depois >= len(texto) or texto[depois] != "}":
-        raise L.ErroDeLeitura("no subscrito do índice vai só o colchete: v_{[i]}")
+        raise L.ErroDeLeitura(diz("latex.subscrito_indice_vai_so_colchete", "no subscrito do índice vai só o colchete: v_{[i]}"))
     return (texto[:m.start()] + "\\mcindice{" + _trocar_indice(dentro, nivel + 1) + "}" +
             _trocar_indice(texto[depois + 1:], nivel + 1))

@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 from .. import VERSAO
+from ..em_json import em_json
 from ..arquivo import ArquivoInvalido, Bloco, Memorial, ler_texto
 from ..calculo import APELIDOS, CONSTANTES_DESCRICAO, FUNCOES_PRONTAS
 from ..cli import calcular_memorial
@@ -441,7 +442,8 @@ def editar_blocos(a: dict) -> dict:
         erros += [e.replace("bloco 1", f"mudança {i + 1}") for e in M.validar_bloco(0, teste)]
     if erros:
         raise Recusa("nada foi gravado; o lote tem erros:\n" + "\n".join(erros))
-    movidos = []
+    movidos, ordem = [], M.ordem_dos_blocos(m)
+    posicoes = {}
     for mud in mudancas:
         b = por_id[mud["id"]]
         if "conteudo" in mud:
@@ -449,9 +451,15 @@ def editar_blocos(a: dict) -> dict:
         if "legenda" in mud:
             b.atributos["legenda"] = mud["legenda"]
         if "x" in mud or "y" in mud:
-            M._por(m, b, x=float(mud.get("x", M._caixa(b)["x"])), y=float(mud.get("y", M._caixa(b)["y"])))
+            posicoes.setdefault(b.id, {}).update({k: float(mud[k]) for k in ("x", "y") if k in mud})
+    for i, posicao in posicoes.items():
+        b = por_id[i]
+        caixa = M._caixa(b)
+        # Repetir a coordenada original não autoriza mover a conta ao arredondar para gravar.
+        if any(v != caixa[k] and M._ler_mm(M._mm(v)) != caixa[k] for k, v in posicao.items()):
+            M._por(m, b, x=posicao.get("x", caixa["x"]), y=posicao.get("y", caixa["y"]))
             movidos.append(b)
-    M.empurrar(m, movidos)
+    M.assentar(m, movidos, ordem_antes=ordem)
     return _gravar(cfg, "editar_blocos", alvo, [mud["id"] for mud in mudancas])
 
 
@@ -480,7 +488,9 @@ def definir_variavel(a: dict) -> dict:
             bloco = b  # a definição mais de baixo? não: a primeira, que é a que vale para quem vem depois dela
             break
     if bloco is not None:
+        ordem = M.ordem_dos_blocos(m)
         bloco.conteudo = escrever_linear(formula)
+        M.assentar(m, [], ordem_antes=ordem)
         ids = [bloco.atributos["id"]]
     else:
         ids = M.inserir(m, [{"tipo": "formula", "conteudo": escrever_linear(formula)}])
@@ -513,7 +523,9 @@ def mudar_unidade_resultado(a: dict) -> dict:
         raise Recusa(str(e)) from e
     if not isinstance(f, Pergunta):
         raise Recusa("esse bloco não pede resultado (não termina em =)")
+    ordem = M.ordem_dos_blocos(m)
     b.conteudo = escrever_linear(Pergunta(f.expr, unidade))
+    M.assentar(m, [], ordem_antes=ordem)
     return _gravar(cfg, "mudar_unidade_resultado", alvo, [b.atributos["id"]])
 
 
@@ -782,7 +794,7 @@ def tratar(msg: dict) -> dict | None:
             dados, erro = {"recusado": f"não consegui ({type(e).__name__}): {e}"}, True
         except Exception as e:  # um defeito nosso não derruba o servidor: o agente recebe o erro e segue
             dados, erro = {"recusado": f"erro interno do MC Livre ({type(e).__name__}); nada foi gravado"}, True
-        resultado = {"content": [{"type": "text", "text": json.dumps(dados, ensure_ascii=False, indent=1)}],
+        resultado = {"content": [{"type": "text", "text": em_json(dados, indent=1)}],
                      "isError": erro}
     else:
         return {"jsonrpc": "2.0", "id": ident, "error": {"code": -32601, "message": f"método desconhecido: {metodo}"}}
@@ -805,7 +817,7 @@ def servir_mcp() -> int:
             except (ValueError, UnicodeDecodeError) as e:
                 resposta = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": str(e)}}
             if resposta is not None:
-                out.write(json.dumps(resposta, ensure_ascii=False).encode("utf-8") + b"\n")
+                out.write(em_json(resposta).encode("utf-8") + b"\n")
                 out.flush()
     finally:
         _trabalhadores.fechar()

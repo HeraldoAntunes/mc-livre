@@ -19,26 +19,30 @@ def _preciso(texto):
     return mpmath.mpf(r.preciso), r
 
 
-@pytest.mark.parametrize("texto, certo", [
-    ("integral(integral(x*y; y; 0; 1); x; 0; 1)", "0.25"), ("integral(integral(x^2+y^2; y; 0; x); x; 0; 2)", "5.33333333333333333333"),
-    ("integral(integral(6-2*x-3*y; y; 0; 2-2*x/3); x; 0; 3)", "6"), ("integral(integral(r; r; 0; 2+cos(θ)); θ; 0; 2*π)", "14.1371669411540695730818952248"),
-    ("integral(integral(5 [kPa]*x*y/(4 [m^2]); y; 0 [m]; 2 [m]); x; 0 [m]; 3 [m])", "11250")])
-def test_integral_dupla_de_polinomio_responde_certo_e_logo(texto, certo):
+@pytest.mark.parametrize("texto, certo, conferido", [
+    ("integral(integral(x*y; y; 0; 1); x; 0; 1)", "0.25", True), ("integral(integral(x^2+y^2; y; 0; x); x; 0; 2)", "5.33333333333333333333", True),
+    ("integral(integral(6-2*x-3*y; y; 0; 2-2*x/3); x; 0; 3)", "6", True), ("integral(integral(r; r; 0; 2+cos(θ)); θ; 0; 2*π)", "14.1371669411540695730818952248", False),
+    ("integral(integral(5 [kPa]*x*y/(4 [m^2]); y; 0 [m]; 2 [m]); x; 0 [m]; 3 [m])", "11250", False)])
+def test_integral_dupla_de_polinomio_responde_certo_e_logo(texto, certo, conferido):
     inicio = time.process_time()
     v, r = _preciso(texto)
-    assert abs(v - mpmath.mpf(certo)) <= mpmath.mpf("1e-10") * abs(v) and "não conferido" in r.selo, r
+    assert abs(v - mpmath.mpf(certo)) <= mpmath.mpf("1e-10") * abs(v), r
+    # Só o polinômio racional com limites internos afins tem a nova prova.
+    assert r.selo == ("conferido" if conferido else C.selos.ALERTA), r
     assert time.process_time() - inicio < 6  # antes, de 7 a 10 s, ou recusa
 
 
 def _dentro(corpo, a, b, x):
     no = L.ler_expressao(f"integral({corpo}; y; {a}; {b})")
-    C._relogio.fim, C._relogio.reserva = time.monotonic() + 60, (None, 0)
+    antes = {k: getattr(C._relogio, k, None) for k in ("fim", "parede", "reserva")}
+    C._relogio.fim, C._relogio.parede, C._relogio.reserva = time.process_time() + 60, time.monotonic() + 60, (None, 0)  # os dois prazos: o do processador e o do relógio
     try:
         r = C._integral_de_dentro(no, C.Ambiente(), {"x": U.Grandeza(sp.Rational(x), U.SEM)}, "y")
     except (C.ErroDeCalculo, ArithmeticError, ValueError, TypeError):
         r = None
     finally:
-        C._relogio.fim = C._relogio.reserva = None
+        for k, v in antes.items():
+            setattr(C._relogio, k, v)
     return None if r is None else mpmath.mpf(sp.N(r.valor, 30)._mpf_)
 
 
@@ -95,3 +99,10 @@ def test_a_regiao_entre_duas_curvas_que_se_encontram(conta, certo):
     """Onde as curvas se tocam o trecho de dentro tem largura zero, ou quase, e a conta parava com erro."""
     r = C.calcular_formulas([("a", f"integral(integral({conta}) =")])[0]
     assert r.erro is None and abs(r.numero - certo) <= 1e-9 * abs(certo)
+
+
+def test_a_integral_dupla_de_limites_fixos():
+    """∫∫ x·y em [0; 1]² = 1/4, e a área do círculo de raio 3 em polares, ∫∫ r = 9π = 28,27433388."""
+    from mc_motor.calculo import calcular_formulas
+    r = calcular_formulas([("a", "integral(integral(x*y; y; 0; 1); x; 0; 1) ="), ("b", "integral(integral(r; r; 0; 3); θ; 0; 2*π) =")])
+    assert [x.valor for x in r] == ["0,25", "28,27433388"]

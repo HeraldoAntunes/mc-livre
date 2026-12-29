@@ -20,7 +20,7 @@
   ordem alfabética (as do cabeçalho e rodapé da página estão na seção 10). Uma chave de valor vazio é gravada
   `chave:`, sem espaço depois.
 - Escolhas da folha, também no cabeçalho, valendo para toda região que não escolher outra coisa:
-  `so_campos: sim` (só os campos do aluno mudam; é da tela, sem senha), `casas: 3` e `notacao: engenharia` (seção 3.1) e `substituir: sim` (a escolha "Mostrar a substituição nas
+  `so_campos: sim` (só os campos do aluno mudam; é da tela, sem senha), `empurrar: nao` (a região que cresce não empurra as de baixo; é da tela, e sem a chave ela empurra), `secoes_recuo: s1 35 40` (da tela: quanto subiram as regiões abaixo de uma seção fechada, e o topo da primeira), `casas: 3` e `notacao: engenharia` (seção 3.1) e `substituir: sim` (a escolha "Mostrar a substituição nas
   contas" de Arquivo → Configurar página). Na folha da janela elas ficam em `cabecalho_extra`, como texto
   (`{"casas": "3", "substituir": "sim"}`). Sem a chave, `substituir` vale `nao`; a janela grava `substituir: sim` nas
   folhas novas (proposta que o professor confirma na prova).
@@ -130,6 +130,9 @@ linha     := expr (";" expr)*
 - **Espaços** canônicos: `a + b`, `a - b`, `a * b`, `a / b`, `a^b`, `f(x; y)`, `x := 2`, `x =`, `4,7 [kΩ]`,
   `u × w`, `5 ∠ 30°`, `[1; 2 | 3; 4]`, `v_[2]`, `M_[1; 2]`, `0..10`, `0; 0,5..10`, `a ± b`, `±x`, `v_[2] := 5`,
   `sum(n; 1; ∞; 1 / n^2)`, `x^2 ->`, `lim(sin(x) / x; x; 0) =`, `t := "aço 1020"`.
+
+A notação que a tela mostra (decimal, separador de argumentos e milhar) é uma preferência do programa, em Exibir → Números, e não entra no arquivo: aqui o decimal é sempre a vírgula, os argumentos
+se separam com `;` e não há separador de milhar. As respostas do motor também seguem esta forma.
 
 ### 3.1 Opções da região
 
@@ -253,7 +256,8 @@ No complexo, `valor` é o texto (`3 + 4i`, `5∠53,13°`) e `numero` fica vazio.
 - **Elemento a elemento (regra):** as funções prontas de número (`sin`, `sqrt`, `exp`, `ln`, `round`...) valem
   elemento a elemento em vetor e matriz comuns também (`sin(v)`, `sqrt(M)`); os argumentos que são vetor têm o mesmo
   tamanho, e um número vale para todos (`round(v; 1)`). Exceções: `max`, `min`, `mdc`, `mmc` e `hypot` juntam todos
-  os elementos (`max(v)` é o maior); `abs` de vetor comum continua dando erro (use `norma` ou `det`), e de faixa ou
+  os elementos (`max(v)` é o maior, e `max(0; [3 | 7 | 5])` dá 7). Com outro argumento e uma faixa ou um ±, elas valem valor a valor, como no gráfico: com `x := -1..3`,
+  `max(0; x)` dá 0, 0, 1, 2 e 3, e `max(x)` sozinho continua o maior; `abs` de vetor comum continua dando erro (use `norma` ou `det`), e de faixa ou
   ± vale por elemento. Operadores: em faixa e ±, todos valem valor a valor; em vetor e matriz comuns continuam as
   regras da seção 3.3 (`*` é o produto de matrizes, `v^2` de vetor dá erro com a dica da faixa, `A^2` de matriz
   quadrada é a potência).
@@ -302,8 +306,8 @@ No complexo, `valor` é o texto (`3 + 4i`, `5∠53,13°`) e `numero` fica vazio.
   integral indefinida (no 2D, `\int e\,\mathrm{d}x`, sem limites; a constante não aparece; com casos, como
   `x^n`, fica o caso geral); `integral(e; x; a; b)` é a definida; `lim(e; x; a)`; `sum` e `prod` com símbolos dão
   a forma fechada quando o SymPy a acha. As funções que só calculam com números (estatística, matriz, `resolver`)
-  valem no `→` quando todos os nomes delas estão definidos acima. Comparação, lógico, `se`, faixa, `±` e texto dão
-  erro claro no `→`.
+  valem no `→` quando todos os nomes delas estão definidos acima. Comparação, lógico, `se` e texto dão
+  erro claro no `→`. Faixa e `±` valem valor a valor (`x^2 →`), menos em `max`, `min`, `mdc`, `mmc` e `hypot`, que mandam usar o `=`.
 - **Vetor e matriz:** valem no `→` elemento a elemento, com as regras do `=`: `+` e `−` entre
   matrizes do mesmo tamanho, número vezes matriz, produto de matrizes, produto escalar entre dois vetores da mesma
   forma, `×` vetorial, `M^T`, `M^-1` e potência inteira, índice (`v_[2]`), `transposta`, `inversa`, `det` e `traço`;
@@ -352,7 +356,8 @@ No complexo, `valor` é o texto (`3 + 4i`, `5∠53,13°`) e `numero` fica vazio.
   `tamanho`.
 - **Comparação:** `==` (`≡`) e `<>` entre dois textos, dentro e fora do `se`. Texto com número, `<`, `>`, conta de
   número, função de número, vetor e matriz dão erro claro. Um `se` pode devolver texto.
-- **Resultado:** `tipo_valor: texto`, `valor` é o texto (sem aspas) e `valor_latex` o `\text{"..."}`.
+- **Resultado:** `tipo_valor: texto`, `valor` é o texto (sem aspas) e `valor_latex` o `\text{"..."}`. Se `texto()` escreveu uma vírgula decimal nele, vem também
+  `texto_com_ponto`, com os dois escritos com ponto, para a tela em inglês e em chinês. Comparar, contar, trocar e gravar usam sempre a vírgula.
 
 ## 4. Unidade
 

@@ -6,6 +6,7 @@
   do repositório e os créditos das bibliotecas livres (dados em src/sobre.ts; licenças em THIRD-PARTY-NOTICES.md).
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
   import { secoesDeAtalhos } from "../menus";
   import Icone from "../Icone.svelte";
   import icone from "../assets/icone-programa.svg";
@@ -15,18 +16,26 @@
   type Tela = "atalhos" | "sobre" | "licencas";
   let { tipo = $bindable(), fechar, versaoNova = () => {}, abrir = () => {} }: { tipo: Tela; fechar: () => void;
     versaoNova?: () => void; abrir?: (url: string) => void } = $props();
-  const TITULOS: Record<Tela, string> = { atalhos: "Atalhos do teclado", sobre: "Sobre", licencas: "Licenças" };
+  let caixa: HTMLElement | undefined = $state();
+  $effect(() => { caixa?.focus(); }); // o quadro recebe o foco: Tab anda por ele, e não pela folha
+  /** O Esc fecha, esteja o foco onde estiver. */
+  function esc(e: KeyboardEvent) {
+    if (e.key !== "Escape") return;
+    e.preventDefault();
+    e.stopPropagation();
+    fechar();
+  }
+  const TITULOS: Record<Tela, string> = { atalhos: t('sobre.atalhos_teclado'), sobre: t('sobre.sobre'), licencas: t('sobre.licencas') };
 </script>
 
+<svelte:window onkeydowncapture={esc} />
 <div class="fundo" role="presentation" onclick={fechar}>
-  <div class="caixa" role="dialog" tabindex="-1" aria-label={TITULOS[tipo]}
-    onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === "Escape") fechar(); }}>
-    <button class="fechar" onclick={fechar} aria-label="Fechar">×</button>
+  <div class="caixa" role="dialog" tabindex="-1" aria-label={TITULOS[tipo]} bind:this={caixa}
+    onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
+    <button class="fechar" onclick={fechar} aria-label={t('sobre.fechar')}>×</button>
     {#if tipo === "atalhos"}
-      <h2>Atalhos do teclado</h2>
-      <p>Dentro de uma fórmula, as teclas do editor vêm primeiro: lá, <kbd>Ctrl+G</kbd> troca a letra pela grega e
-        <kbd>Ctrl+=</kbd> põe o ≡; fora dela, são Gráfico e Aumentar. A fórmula nova nasce clicando na folha e
-        digitando; o <kbd>Ctrl+M</kbd> cria uma matriz.</p>
+      <h2>{t('sobre.atalhos_teclado')}</h2>
+      <p>{#each t('sobre.atalhos.explicacao').split(/(Ctrl\+[A-Z=])/) as pedaco, k}{#if k % 2}<kbd>{pedaco}</kbd>{:else}{pedaco}{/if}{/each}</p>
       <div class="colunas">
         {#each secoesDeAtalhos() as sec (sec.titulo)}
           <section>
@@ -38,9 +47,9 @@
         {/each}
       </div>
     {:else if tipo === "licencas"}
-      <h2>Licenças</h2>
-      <p>O MC Livre é software livre, licença MIT. {LICENCA.split(". ").slice(1).join(". ")}</p>
-      <h3>Componentes de terceiros</h3>
+      <h2>{t('sobre.licencas')}</h2>
+      <p>{t('sobre.mc_livre_software_livre_licenca', { slice: LICENCA.split(". ").slice(1).join(". ") })}</p>
+      <h3>{t('sobre.componentes_terceiros')}</h3>
       <table><tbody>
         {#each CREDITOS as [nome, licenca, uso]}
           <tr><td>{nome}</td><td>{licenca}</td><td>{uso}</td></tr>
@@ -48,30 +57,29 @@
       </tbody></table>
       <p class="nota">{CREDITO_EP}</p>
       <p class="nota">{ONDE_ESTAO_AS_LICENCAS}</p>
-      <p class="nota">Avisos de terceiros no GitHub:
+      <p class="nota">{t('sobre.avisos_terceiros_github')}
         {#if PUBLICACAO.repositorioExiste}<button class="link" onclick={() => abrir(AVISOS_TERCEIROS)}>THIRD-PARTY-NOTICES.md</button>
-        {:else}<span class="breve">em breve</span>{/if}</p>
+        {:else}<span class="breve">{t('sobre.breve')}</span>{/if}</p>
       <p class="nota">{AVISO_MARCAS}</p>
     {:else}
       <div class="cab">
         <img src={icone} alt="" width="56" height="56">
-        <div><h2>MC Livre</h2><p class="versao">Versão {VERSAO}{versaoDeTeste() ? " · versão de teste" : ""}</p></div>
+        <div><h2>MC Livre</h2><p class="versao">{versaoDeTeste() ? t('sobre.versao_de_teste', { versao: VERSAO }) : t('sobre.versao', { versao: VERSAO })}</p></div>
       </div>
-      <p>Memória de Cálculo Livre: folha que calcula sozinha, de cima para baixo, com fórmulas em notação matemática,
-        unidades, gráfico, PDF e cópia como imagem. Programa livre e gratuito, sem internet.</p>
+      <p>{t('sobre.memoria_calculo_livre_folha_calcula')}</p>
       <dl>
-        <dt>Autor</dt><dd>© 2026 {AUTOR}</dd>
-        <dt>Licença</dt><dd>{LICENCA}</dd>
+        <dt>{t('sobre.autor')}</dt><dd>© 2026 {AUTOR}</dd>
+        <dt>{t('sobre.licenca')}</dt><dd>{LICENCA}</dd>
         {#each enderecos() as e (e.rotulo)}
           <dt>{e.rotulo}</dt>
           <dd>{#if e.url}<button class="link" onclick={() => abrir(e.url ?? "")}>{e.texto}</button>{:else}<span class="breve">{e.texto}</span>{/if}</dd>
         {/each}
-        <dt>Atualizações</dt><dd>Esta é a versão {VERSAO}. <button onclick={versaoNova}>Ver se há versão nova</button></dd>
-        <dt>Privacidade</dt><dd>{PRIVACIDADE}</dd>
-        <dt>Como foi feito</dt><dd>{AVISO_IA}</dd>
-        <dt>Créditos</dt><dd>{CREDITO_EP} Bibliotecas: {CREDITOS.slice(1).map((c) => c[0]).join(", ")}.
-          <button class="link" onclick={() => (tipo = "licencas")}>Ver as licenças</button></dd>
-        <dt>Como citar</dt><dd class="citar">{citacao()}</dd>
+        <dt>{t('sobre.atualizacoes')}</dt><dd>{t('sobre.versao_2', { VERSAO })} <button onclick={versaoNova}>{t('sobre.ver_ha_versao_nova')}</button></dd>
+        <dt>{t('sobre.privacidade')}</dt><dd>{PRIVACIDADE}</dd>
+        <dt>{t('sobre.como_feito')}</dt><dd>{AVISO_IA}</dd>
+        <dt>{t('sobre.creditos')}</dt><dd>{t('sobre.bibliotecas', { CREDITO_EP, c: CREDITOS.slice(1).map((c) => c[0]).join(", ") })}
+          <button class="link" onclick={() => (tipo = "licencas")}>{t('sobre.ver_licencas')}</button></dd>
+        <dt>{t('sobre.como_citar')}</dt><dd class="citar">{citacao()}</dd>
       </dl>
       <p class="nota">{AVISO_MARCAS}</p>
     {/if}

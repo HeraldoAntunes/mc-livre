@@ -30,6 +30,7 @@ from fractions import Fraction
 import mpmath
 import sympy as sp
 
+from .mensagens import diz, frase, ou
 from . import calculo as C
 from . import dominio as D
 from . import linear as L
@@ -131,7 +132,7 @@ def unidade_para_sympy(no, dentro=False):
         return unidade_para_sympy(no.esq, True) / unidade_para_sympy(no.dir, True)
     if isinstance(no, L.Operacao) and no.op == "^":
         return unidade_para_sympy(no.esq, True) ** U._expoente_da_unidade(no.dir)
-    raise NaoSimbolico("unidade escrita de um jeito que o → não conhece")
+    raise NaoSimbolico(diz("simbolico.unidade_escrita_jeito_conhece", "unidade escrita de um jeito que o → não conhece"))
 
 
 def _unidades_da_dimensao(dims: tuple):
@@ -143,10 +144,10 @@ def _unidades_da_dimensao(dims: tuple):
 def grandeza_para_sympy(q):
     """Um valor da folha no →: o número exato vezes a unidade (do SI, com o nome derivado quando há: V, Ω, W)."""
     if isinstance(q, T.Texto):
-        raise C.ErroDeCalculo("o → não trabalha com texto")
+        raise C.ErroDeCalculo(diz("simbolico.nao_trabalha_texto", "o → não trabalha com texto"))
     if isinstance(q, M.Matriz):  # etapa 4: vetor e matriz elemento a elemento
         if q.lista:
-            raise C.ErroDeCalculo("o → não trabalha com faixa nem com ±")
+            raise C.ErroDeCalculo(diz("simbolico.nao_trabalha_faixa_nem", "o → não trabalha com faixa nem com ±"))
         return sp.Matrix([[grandeza_para_sympy(e) for e in linha] for linha in q.linhas])
     q = C._num(q)
     return q.valor * _unidades_da_dimensao(q.dims)
@@ -161,9 +162,9 @@ def sympy_para_grandeza(e) -> U.Grandeza:
     for s in e.free_symbols:
         nome = nome_da_unidade(s)
         if nome is None:
-            raise C.Aviso(f"{s.name} ainda não foi definido acima")
+            raise C.Aviso(diz("simbolico.nao_ainda_definido_acima_2", f"{s.name} ainda não foi definido acima", nome=s.name))
         if nome in U.TEMPERATURAS:
-            raise U.ErroDeUnidade(f"{nome} só pode aparecer sozinho; numa conta use K ou Δ{nome}")
+            raise U.ErroDeUnidade(diz("simbolico.so_pode_aparecer_sozinho_numa", f"{nome} só pode aparecer sozinho; numa conta use K ou Δ{nome}", nome=nome))
         fator, dims = U.resolver(nome)
         trocas[s] = fator * sp.Mul(*(b ** d for b, d in zip(_BASES, dims)))
     e = sp.expand(sp.powsimp(e.subs(trocas), force=True))
@@ -172,7 +173,7 @@ def sympy_para_grandeza(e) -> U.Grandeza:
         potencias = termo.as_powers_dict()
         d = tuple(sp.Rational(potencias.get(b, 0)) for b in _BASES)
         if dims is not None and d != dims:
-            raise U.ErroDeUnidade("soma de grandezas com unidades que não combinam")
+            raise U.ErroDeUnidade(diz("simbolico.soma_grandezas_unidades_combinam", "soma de grandezas com unidades que não combinam"))
         dims = d
     valor = e.subs({b: 1 for b in _BASES})
     return U.Grandeza(valor, dims or U.SEM)
@@ -195,13 +196,13 @@ def _funcao_de_matriz(oficial: str, A):
     if oficial == "transposta":
         return A.T
     if not A.is_square:
-        raise C.ErroDeCalculo(f"{oficial} pede uma matriz quadrada (esta é {A.rows}×{A.cols})")
+        raise C.ErroDeCalculo(diz("simbolico.pede_matriz_quadrada", f"{oficial} pede uma matriz quadrada (esta é {A.rows}×{A.cols})", oficial=oficial, rows=A.rows, cols=A.cols))
     if oficial == "det":
         return A.det()
     if oficial == "traço":
         return A.trace()
     if A.det() == 0:
-        raise C.ErroDeCalculo("a matriz não tem inversa (determinante zero)")
+        raise C.ErroDeCalculo(diz("simbolico.nao_matriz_inversa_determinante_zero", "a matriz não tem inversa (determinante zero)"))
     return A.inv()
 
 
@@ -212,13 +213,13 @@ def _operar_matriz(op: str, a, b):
     ma, mb = _matriz(a), _matriz(b)
     if op in ("+", "-"):
         if not (ma and mb):
-            raise C.ErroDeCalculo("soma de matriz com número não vale (some matrizes do mesmo tamanho)")
+            raise C.ErroDeCalculo(diz("simbolico.soma_matriz_numero_vale_some", "soma de matriz com número não vale (some matrizes do mesmo tamanho)"))
         if a.shape != b.shape:
-            raise C.ErroDeCalculo(f"soma de matrizes de tamanhos diferentes ({a.rows}×{a.cols} e {b.rows}×{b.cols})")
+            raise C.ErroDeCalculo(diz("simbolico.soma_matrizes_tamanhos_diferentes", f"soma de matrizes de tamanhos diferentes ({a.rows}×{a.cols} e {b.rows}×{b.cols})", rows=a.rows, cols=a.cols, rows2=b.rows, cols2=b.cols))
         return a + b if op == "+" else a - b
     if op == "×":
         if not (ma and mb) or len(a) != 3 or len(b) != 3 or not (1 in a.shape and 1 in b.shape):
-            raise C.ErroDeCalculo("o produto vetorial × pede dois vetores de 3 elementos")
+            raise C.ErroDeCalculo(diz("simbolico.produto_vetorial_pede_dois_vetores", "o produto vetorial × pede dois vetores de 3 elementos"))
         r = sp.Matrix(list(a)).cross(sp.Matrix(list(b)))
         return r.T if a.rows == 1 else r
     if op == "*":
@@ -227,29 +228,37 @@ def _operar_matriz(op: str, a, b):
         if a.shape == b.shape and 1 in a.shape and a.cols != b.rows:  # dois vetores da mesma forma: escalar
             return sum(x * y for x, y in zip(a, b))
         if a.cols != b.rows:
-            raise C.ErroDeCalculo(f"produto de matrizes {a.rows}×{a.cols} e {b.rows}×{b.cols}: as colunas da primeira "
-                                  "têm de ser as linhas da segunda")
+            raise C.ErroDeCalculo(diz("simbolico.produto_matrizes_colunas_primeira_linhas", f"produto de matrizes {a.rows}×{a.cols} e {b.rows}×{b.cols}: as colunas da primeira "
+                                  "têm de ser as linhas da segunda", rows=a.rows, cols=a.cols, rows2=b.rows, cols2=b.cols))
         r = a * b
         return r[0, 0] if r.shape == (1, 1) else r
     if op == "/":
         if mb:
-            raise C.ErroDeCalculo("divisão por matriz não vale (use a inversa, M^-1)")
+            raise C.ErroDeCalculo(diz("simbolico.divisao_matriz_vale_use_inversa", "divisão por matriz não vale (use a inversa, M^-1)"))
         if b == 0:
-            raise C.ErroDeCalculo("divisão por zero")
+            raise C.ErroDeCalculo(diz("simbolico.divisao_zero", "divisão por zero"))
         return a / b
     if op == "^":
         if mb or not ma:
-            raise C.ErroDeCalculo("potência com matriz: a base é a matriz e o expoente, um número inteiro")
+            raise C.ErroDeCalculo(diz("simbolico.potencia_matriz_base_matriz_expoente", "potência com matriz: a base é a matriz e o expoente, um número inteiro"))
         if not a.is_square:
-            raise C.ErroDeCalculo(f"potência pede uma matriz quadrada (esta é {a.rows}×{a.cols})")
+            raise C.ErroDeCalculo(diz("simbolico.potencia_pede_matriz_quadrada", f"potência pede uma matriz quadrada (esta é {a.rows}×{a.cols})", rows=a.rows, cols=a.cols))
         if not (isinstance(b, sp.Basic) and b.is_Integer):
-            raise C.ErroDeCalculo("a potência de matriz no → pede um expoente inteiro")
+            raise C.ErroDeCalculo(diz("simbolico.potencia_matriz_pede_expoente_inteiro", "a potência de matriz no → pede um expoente inteiro"))
         if b < 0:
             if a.det() == 0:
-                raise C.ErroDeCalculo("a matriz não tem inversa (determinante zero)")
+                raise C.ErroDeCalculo(diz("simbolico.nao_matriz_inversa_determinante_zero", "a matriz não tem inversa (determinante zero)"))
             return a.inv() ** int(-b)
         return a ** int(b)
-    raise C.ErroDeCalculo(f"{op} não vale com vetor ou matriz no →")
+    raise C.ErroDeCalculo(diz("simbolico.nao_vale_vetor_matriz", f"{op} não vale com vetor ou matriz no →", op=op))
+
+
+def _ponta(e, soma: str | None = None):
+    """O limite, ou o ponto, de uma integral, soma, limite ou derivada: um número, com as mensagens do =."""
+    if _matriz(e):
+        raise C.ErroDeCalculo(diz("calculo.pede_numero_vetor_nem_matriz", f"{soma} pede um número, não um vetor nem uma matriz", nome=soma) if soma else
+                              diz("calculo.limite_numero_vetor_nem_matriz", "o limite é um número, não um vetor nem uma matriz"))
+    return e
 
 
 def _contar(no) -> int:
@@ -273,6 +282,7 @@ class _Conversor:
     def __init__(self, modo: str):
         self.modo = modo
         self.condicoes: list = []  # condicoes.Condicao: quando vale a fórmula que está sendo montada
+        self._na_conta = 0  # dentro de quantas contas está o nó: 20 [°C] só vale sozinho
 
     def nome(self, nome: str, amb, livres: dict):
         if nome in livres:
@@ -283,9 +293,9 @@ class _Conversor:
                 if self.modo == "simbolico" and valor.expr is not None:
                     self.condicoes += valor.condicoes
                     return self.expr(valor.expr, valor.ambiente, {})
-                raise C.Aviso(valor.motivo or f"{nome} não pôde ser calculado (região {valor.regiao})")
+                raise C.Aviso(valor.motivo or diz("simbolico.nao_pode_calculado_regiao", f"{nome} não pôde ser calculado (região {valor.regiao})", nome=nome, regiao=valor.regiao))
             if isinstance(valor, C._Funcao):
-                raise C.ErroDeCalculo(f"{nome} é uma função: use {nome}(...)")
+                raise C.ErroDeCalculo(diz("simbolico.funcao_use", f"{nome} é uma função: use {nome}(...)", nome=nome))
             return grandeza_para_sympy(valor)
         if nome == "∞":
             return sp.oo
@@ -298,9 +308,20 @@ class _Conversor:
             return grandeza_para_sympy(fisica)
         if self.modo == "simbolico":
             return sp.Symbol(nome)
-        raise C.Aviso(f"{nome} ainda não foi definido acima")
+        raise C.Aviso(diz("simbolico.nao_ainda_definido_acima_2", f"{nome} ainda não foi definido acima", nome=nome))
 
     def expr(self, no, amb, livres: dict):
+        if isinstance(no, L.Medida) and self._na_conta and isinstance(no.unidade.expr, L.Nome) and U.normalizar(no.unidade.expr.nome) in U.TEMPERATURAS:
+            nome = no.unidade.expr.nome  # com o °C como letra, 20 [°C] - 10 [°C] dava 10 °C, e a conta certa é em kelvin
+            raise U.ErroDeUnidade(diz("simbolico.so_pode_aparecer_sozinho_numa", f"{nome} só pode aparecer sozinho; numa conta use K ou Δ{nome}", nome=nome))
+        conta = isinstance(no, (L.Operacao, L.Chamada, L.Fatorial, L.Graus, L.Indice, L.Medida)) or isinstance(no, L.Oposto) and isinstance(no.arg, L.Parenteses)  # -10 [°C] é a medida; -(10 [°C]) é conta
+        self._na_conta += conta
+        try:
+            return self._expr(no, amb, livres)
+        finally:
+            self._na_conta -= conta
+
+    def _expr(self, no, amb, livres: dict):
         if isinstance(no, L.Numero):
             if "E" in no.texto or "e" in no.texto:
                 C.recusar_nome_no_numero(no, amb, livres)
@@ -318,12 +339,17 @@ class _Conversor:
         if isinstance(no, L.Graus):
             a = _sem_porcento(self.expr(no.arg, amb, livres))
             if not _matriz(a) and _tem_unidade(a):
-                raise U.ErroDeUnidade("o grau (°) vai num número sem unidade")
+                raise U.ErroDeUnidade(diz("simbolico.grau_vai_num_numero_sem", "o grau (°) vai num número sem unidade"))
             return a * sp.pi / 180
         if isinstance(no, L.Fatorial):
+            if self.modo == "numerico" and C._nomes_em(no, set()).isdisjoint(livres):
+                return grandeza_para_sympy(C.confirmar.fixa(no, amb))
             a = _sem_porcento(self.expr(no.arg, amb, livres))
-            if not _matriz(a) and _tem_unidade(a):
-                raise U.ErroDeUnidade("o fatorial não pode ter unidade")
+            if _matriz(a):
+                nome = diz("calculo.fatorial", "o fatorial")
+                raise C.ErroDeCalculo(diz("calculo.pede_numero_vetor_nem_matriz", f"{nome} pede um número, não um vetor nem uma matriz", nome=nome))
+            if _tem_unidade(a):
+                raise U.ErroDeUnidade(diz("simbolico.nao_fatorial_pode_ter_unidade", "o fatorial não pode ter unidade"))
             return C._fatorial(a) if a.is_number else sp.factorial(a)
         if isinstance(no, L.Operacao) and no.op in ("+", "-", "*", "/", "^", "×", "∠"):
             if no.op in ("/", "^") and not D.preservar.get():
@@ -347,51 +373,57 @@ class _Conversor:
                 return a * sp.exp(sp.I * b)
             if b.is_negative:
                 a = C._valor_divisor(a)
+            if a.is_zero and b.is_zero:
+                raise C.ErroDeCalculo(diz("calculo.nao_0_0_valor_definido", "0^0 não tem valor definido"))
             return a ** b
         if isinstance(no, L.Operacao) or isinstance(no, L.Nao):
-            raise NaoSimbolico("o → não trabalha com comparações nem com lógicos: use =")
+            if self.modo == "numerico" and C._nomes_em(no, set()).isdisjoint(livres):
+                return grandeza_para_sympy(C._num(C.confirmar.fixa(no, amb)))
+            raise NaoSimbolico(diz("simbolico.nao_trabalha_comparacoes_nem_logicos", "o → não trabalha com comparações nem com lógicos: use ="))
         if isinstance(no, L.Texto):
-            raise C.ErroDeCalculo("o → não trabalha com texto")
+            raise C.ErroDeCalculo(diz("simbolico.nao_trabalha_texto", "o → não trabalha com texto"))
         if isinstance(no, L.MatrizLiteral):
             linhas = [[self.expr(x, amb, livres) for x in linha] for linha in no.linhas]
             if any(_matriz(x) for linha in linhas for x in linha):
-                raise C.ErroDeCalculo("matriz dentro de matriz não vale no →")
+                raise C.ErroDeCalculo(diz("simbolico.matriz_dentro_matriz_vale", "matriz dentro de matriz não vale no →"))
             if len({len(linha) for linha in linhas}) != 1:
-                raise C.ErroDeCalculo("as linhas da matriz têm tamanhos diferentes")
+                raise C.ErroDeCalculo(diz("simbolico.linhas_matriz_tamanhos_diferentes", "as linhas da matriz têm tamanhos diferentes"))
             return sp.Matrix(linhas)
         if isinstance(no, L.Indice):
             return self.indice(no, amb, livres)
         if isinstance(no, (L.Faixa, L.MaisMenos)):
-            raise C.ErroDeCalculo("o → não trabalha com faixa nem com ±")
+            raise C.ErroDeCalculo(diz("simbolico.nao_trabalha_faixa_nem", "o → não trabalha com faixa nem com ±"))
         if isinstance(no, L.Chamada):
             if amb.proteger(no.nome) and not D.preservar.get():
                 with D.durante(D.preservar):
                     return self.chamada(no, amb, livres)
             return self.chamada(no, amb, livres)
-        raise NaoSimbolico("parte da fórmula que o → não conhece")
+        raise NaoSimbolico(diz("simbolico.parte_formula_conhece", "parte da fórmula que o → não conhece"))
 
     def chamada(self, no, amb, livres: dict):
         definida = amb.nomes.get(no.nome)
         if definida is not None and isinstance(definida[1], C._Funcao):
             f = definida[1]
             if len(no.args) != len(f.params):
-                raise C.ErroDeCalculo(f"{no.nome} pede {len(f.params)} argumento(s)")
+                raise C.ErroDeCalculo(diz("calculo.pede_argumento", f"{no.nome} pede {len(f.params)} argumento(s)", nome=no.nome, n=len(f.params)))
             args = [self.expr(a, amb, livres) for a in no.args]
             if f.condicoes:
                 from .condicoes import trocar
                 self.condicoes += trocar(f.condicoes, dict(zip(f.params, args)), amb)
             return self.expr(f.expr if f.forma is None else f.forma, f.ambiente, dict(zip(f.params, args)))
         if definida is not None and isinstance(definida[1], C._Falhou):
-            raise C.Aviso(f"{no.nome} não pôde ser calculado (região {definida[1].regiao})")
+            raise C.Aviso(diz("simbolico.nao_pode_calculado_regiao", f"{no.nome} não pôde ser calculado (região {definida[1].regiao})", nome=no.nome, regiao=definida[1].regiao))
         if definida is not None:
-            raise C.ErroDeCalculo(f"{no.nome} não é uma função")
+            raise C.ErroDeCalculo(diz("simbolico.nao_funcao", f"{no.nome} não é uma função", nome=no.nome))
         oficial = C.nome_oficial(no.nome)
         a = no.args
+        if oficial == "isolar" and self.modo == "numerico":  # o lim com o =: a pessoa não usou a seta
+            raise C.ErroDeCalculo(diz("simbolico.lim_sem_isolar", "o lim não trabalha com o isolar dentro dele: escreva a fórmula que ele deu"))
         if oficial == "isolar":
-            raise C.ErroDeCalculo("com o →, isolar fica sozinho na região: guarde a fórmula num nome (r := isolar(...) →) e use o nome")
+            raise C.ErroDeCalculo(diz("simbolico.isolar_fica_sozinho_regiao_guarde", "com o →, isolar fica sozinho na região: guarde a fórmula num nome (r := isolar(...) →) e use o nome"))
         if oficial in C.SO_SIMBOLICAS:
             if len(a) != 1:
-                raise C.ErroDeCalculo(f"{no.nome} pede um argumento: {no.nome}(expressão)")
+                raise C.ErroDeCalculo(diz("simbolico.pede_argumento_expressao", f"{no.nome} pede um argumento: {no.nome}(expressão)", nome=no.nome))
             e = self.expr(a[0], amb, livres)
             fn = {"simplificar": sp.simplify, "expandir": sp.expand}.get(oficial, sp.factor)
             return e.applyfunc(fn) if _matriz(e) else fn(e)
@@ -400,46 +432,59 @@ class _Conversor:
             if _matriz(e):
                 return _funcao_de_matriz(oficial, e)
             if oficial in ("transposta", "det", "traço"):
-                raise C.ErroDeCalculo(f"{no.nome} pede uma matriz")
+                raise C.ErroDeCalculo(diz("simbolico.pede_matriz", f"{no.nome} pede uma matriz", nome=no.nome))
         if oficial in ("derivada", "integral", "lim") and len(a) >= 2 and isinstance(a[1], L.Nome):
             return self.calculo(oficial, no, amb, livres)
         if oficial in ("derivada", "integral", "lim"):
-            uso = {"derivada": "derivada(expressão; x) ou derivada(expressão; x; x0)",
-                   "integral": "integral(expressão; x) ou integral(expressão; x; a; b)",
-                   "lim": "lim(expressão; x; a)"}[oficial]
-            raise C.ErroDeCalculo(f"{no.nome} pede {uso}")
+            uso = {"derivada": diz("simbolico.derivada_expressao_derivada_expressao_x0", "derivada(expressão; x) ou derivada(expressão; x; x0)"),
+                   "integral": diz("simbolico.integral_expressao_integral_expressao", "integral(expressão; x) ou integral(expressão; x; a; b)"),
+                   "lim": diz("simbolico.lim_expressao", "lim(expressão; x; a)")}[oficial]
+            raise C.ErroDeCalculo(diz("calculo.pede_uso", f"{no.nome} pede {uso}", nome=no.nome, uso=uso))
         if oficial in ("sum", "prod") and len(a) == 4 and isinstance(a[0], L.Nome):
             i = _presa(a[0].nome, livres)
-            ini, fim = self.expr(a[1], amb, livres), self.expr(a[2], amb, livres)
+            ini, fim = (_ponta(self.expr(p, amb, livres), diz("calculo.limite_somatorio", "o limite do somatório")) for p in a[1:3])
             corpo = self.expr(a[3], amb, {**livres, a[0].nome: i})
             return self.fechada(oficial == "prod", corpo, i, ini, fim)
+        if oficial in ("se", "if") and self.modo == "numerico":  # o lim com o =: a pessoa já usou o =
+            if C._nomes_em(no, set()).isdisjoint(livres):
+                return grandeza_para_sympy(C.confirmar.fixa(no, amb))
+            raise C.ErroDeCalculo(diz("simbolico.lim_sem_se", "o lim não trabalha com o se: calcule o limite da parte que vale perto do ponto"))
         if oficial in ("se", "if"):
-            raise C.ErroDeCalculo("o se não vale no →: use =")
+            raise C.ErroDeCalculo(diz("simbolico.nao_vale_use", "o se não vale no →: use ="))
         if oficial == C.nome_oficial("fact") and len(a) == 1:  # fact(n) é n!, também em letras
             return self.expr(L.Fatorial(a[0]), amb, livres)
+        # sign e abs têm forma simbólica quando o argumento varia. Quando
+        # ele é fixo, decidir o lado pela expressão original, antes do SymPy.
+        if (self.modo == "numerico" and oficial in ("sign", "abs")
+                and C._nomes_em(no, set()).isdisjoint(livres)):
+            return grandeza_para_sympy(C.confirmar.fixa(no, amb))
         if oficial in C.FUNCOES_PRONTAS and oficial not in _SEM_SIMBOLICO:
             aridade, fn = C.FUNCOES_PRONTAS[oficial]
             args = [self.expr(x, amb, livres) for x in a]
+            if oficial in C.AGREGADAS:  # max(v) é o maior dos elementos, como no =
+                args = [e for x in args for e in (x if _matriz(x) else (x,))]
             aceitas = None if aridade == "n" else (aridade if isinstance(aridade, tuple) else (aridade,))
             if (aceitas and len(args) not in aceitas) or not args:
-                raise C.ErroDeCalculo(f"{no.nome} pede {' ou '.join(map(str, aceitas or ('1+',)))} argumento(s)")
+                raise C.ErroDeCalculo(diz("calculo.pede_argumento", f"{no.nome} pede {' ou '.join(map(str, aceitas or ('1+',)))} argumento(s)", nome=no.nome, n=ou(aceitas or ("1+",))))
             if any(_matriz(x) for x in args):  # sin(v): elemento a elemento, como no =
                 if len(args) != 1:
-                    raise C.ErroDeCalculo(f"{no.nome} com vetor ou matriz no → só com um argumento")
+                    raise C.ErroDeCalculo(diz("simbolico.vetor_matriz_so_argumento", f"{no.nome} com vetor ou matriz no → só com um argumento", nome=no.nome))
                 try:
                     return args[0].applyfunc(fn)
                 except (C.ErroDeCalculo, TypeError, ValueError, AttributeError) as e:
-                    raise NaoSimbolico(f"{no.nome} não vale no → com símbolos") from e
+                    raise NaoSimbolico(diz("simbolico.nao_vale_simbolos", f"{no.nome} não vale no → com símbolos", nome=no.nome)) from e
             try:
                 return fn(*args)
             except (C.ErroDeCalculo, TypeError, ValueError, AttributeError) as e:
-                raise NaoSimbolico(f"{no.nome} não vale no → com símbolos") from e
+                raise NaoSimbolico(diz("simbolico.nao_vale_simbolos", f"{no.nome} não vale no → com símbolos", nome=no.nome)) from e
         return self.so_numero(no, amb, livres)
 
     def fechada(self, produto: bool, corpo, i, ini, fim):
         """Σ ou Π em letras, com a condição: a razão entre −1 e 1, e a letra do limite inteira."""
         from . import condicoes, serie
         nome = "Π" if produto else "Σ"
+        if (fim - ini).is_number and (fim - ini).is_negative:
+            return sp.Integer(1 if produto else 0)  # de 3 até 1 não há termo nenhum, como no =
         troca, mais = condicoes.reais([corpo, ini, fim], i)
         volta = {b: a for a, b in troca.items()}
         indice = sp.Symbol(i.name, integer=True)
@@ -448,12 +493,12 @@ class _Conversor:
         except (NotImplementedError, ValueError, TypeError, AttributeError):
             r = None
         if r is None or r.has(sp.nan, sp.zoo):
-            raise C.ErroDeCalculo(f"não achei a forma fechada do {nome}")
+            raise C.ErroDeCalculo(diz("simbolico.nao_achei_forma_fechada", f"não achei a forma fechada do {nome}", nome=nome))
         r, conds = condicoes.escolher(r)
         if r.has(sp.Sum, sp.Product):
-            raise C.ErroDeCalculo(f"não achei a forma fechada do {nome}")
+            raise C.ErroDeCalculo(diz("simbolico.nao_achei_forma_fechada", f"não achei a forma fechada do {nome}", nome=nome))
         if r.has(sp.oo, -sp.oo):
-            raise C.ErroDeCalculo("a série não converge (vai ao infinito ou não tem valor)")
+            raise C.ErroDeCalculo(diz("simbolico.nao_serie_converge_vai_infinito", "a série não converge (vai ao infinito ou não tem valor)"))
         for ponta in (ini, fim):
             if ponta.free_symbols:
                 conds.append(condicoes.Condicao("inteiro", ponta.subs(troca)))
@@ -468,13 +513,16 @@ class _Conversor:
         estão definidos acima."""
         nomes = C._nomes_em(no, set())
         if nomes & set(livres):
-            raise NaoSimbolico(f"{no.nome} só calcula com números, e aqui recebe uma variável livre")
+            raise NaoSimbolico(diz("simbolico.so_calcula_numeros_aqui_recebe", f"{no.nome} só calcula com números, e aqui recebe uma variável livre", nome=no.nome))
         try:
-            q = C.avaliar_grandeza(no, amb)
+            if C.nome_oficial(no.nome) in C.confirmar.DEGRAUS:
+                q = C.confirmar.fixa(no, amb)
+            else:
+                q = C.avaliar_grandeza(no, amb)
         except C.Aviso as e:
             if self.modo == "simbolico":
-                raise C.ErroDeCalculo(f"{no.nome} só calcula com números: no →, os nomes dela precisam estar "
-                                      f"definidos acima ({e})") from None
+                raise C.ErroDeCalculo(diz("simbolico.so_calcula_numeros_nomes_dela", f"{no.nome} só calcula com números: no →, os nomes dela precisam estar "
+                                      f"definidos acima ({e})", nome=no.nome, e=e)) from None
             raise
         return grandeza_para_sympy(q)
 
@@ -482,24 +530,29 @@ class _Conversor:
         """v_[i] e M_[i; j] no →: o elemento (os índices são números, a partir de 1)."""
         base = self.expr(no.base, amb, livres)
         if not _matriz(base):
-            raise C.ErroDeCalculo("o índice vale só em vetor ou matriz")
+            raise C.ErroDeCalculo(diz("simbolico.indice_vale_so_vetor_matriz", "o índice vale só em vetor ou matriz"))
         ks = []
         for arg in no.args:
-            k = self.expr(arg, amb, livres)
+            # Só o índice é uma decisão inteira. O vetor precisa manter
+            # todos os algarismos que a conta externa está usando.
+            if self.modo == "numerico" and not isinstance(arg, L.Numero) and C._nomes_em(arg, set()).isdisjoint(livres):
+                k = grandeza_para_sympy(C.confirmar.fixa(arg, amb, indice=True))
+            else:
+                k = self.expr(arg, amb, livres)
             if not (isinstance(k, sp.Basic) and k.is_Integer):
-                raise C.ErroDeCalculo("no →, o índice é um número inteiro")
+                raise C.ErroDeCalculo(diz("simbolico.indice_numero_inteiro", "no →, o índice é um número inteiro"))
             ks.append(int(k))
         if any(k < 1 for k in ks):
-            raise C.ErroDeCalculo("o índice começa em 1")
+            raise C.ErroDeCalculo(diz("simbolico.indice_comeca_1", "o índice começa em 1"))
         if len(ks) == 1:
             if not (base.rows == 1 or base.cols == 1):
-                raise C.ErroDeCalculo("matriz pede dois índices, M_[linha; coluna]")
+                raise C.ErroDeCalculo(diz("simbolico.matriz_pede_dois_indices_linha", "matriz pede dois índices, M_[linha; coluna]"))
             if ks[0] > len(base):
-                raise C.ErroDeCalculo(f"índice {ks[0]} fora do vetor de {len(base)} elementos")
+                raise C.ErroDeCalculo(diz("simbolico.indice_fora_vetor_elementos", f"índice {ks[0]} fora do vetor de {len(base)} elementos", ks=ks[0], n=len(base)))
             return base[ks[0] - 1]
         i, j = ks
         if i > base.rows or j > base.cols:
-            raise C.ErroDeCalculo(f"índice [{i}; {j}] fora da matriz {base.rows}×{base.cols}")
+            raise C.ErroDeCalculo(diz("simbolico.indice_fora_matriz", f"índice [{i}; {j}] fora da matriz {base.rows}×{base.cols}", i=i, j=j, rows=base.rows, cols=base.cols))
         return base[i - 1, j - 1]
 
     def calculo(self, oficial: str, no, amb, livres: dict):
@@ -509,7 +562,7 @@ class _Conversor:
         corpo = self.expr(a[0], amb, dentro)
         if _matriz(corpo):  # elemento a elemento
             if any(_matriz(self.expr(arg, amb, livres)) for arg in a[2:]):
-                raise C.ErroDeCalculo(f"{no.nome}: os limites e o ponto são números, não vetores")
+                raise C.ErroDeCalculo(diz("simbolico.limites_ponto_numeros_vetores", f"{no.nome}: os limites e o ponto são números, não vetores", nome=no.nome))
             return corpo.applyfunc(lambda c: self._calculo_de(oficial, no, c, x, amb, livres))
         r = self._calculo_de(oficial, no, corpo, x, amb, livres)
         return r if x.name == a[1].nome else r.subs(x, sp.Symbol(a[1].nome))  # a primitiva e a derivada sem ponto ficam na letra que a pessoa escreveu
@@ -518,29 +571,31 @@ class _Conversor:
         a = no.args
         if oficial == "derivada":
             if len(a) not in (2, 3):
-                raise C.ErroDeCalculo("derivada pede derivada(expressão; x) ou derivada(expressão; x; x0)")
+                raise C.ErroDeCalculo(diz("simbolico.derivada_pede_derivada_expressao_derivada", "derivada pede derivada(expressão; x) ou derivada(expressão; x; x0)"))
             d = sp.diff(corpo, x)
             if len(a) == 3 and (a[2] != a[1] or livres.get(a[1].nome, x) != x):  # derivada no ponto x0; ou v(t) := derivada(s(t); t; t) chamada com outro valor
                 ponto = self.expr(a[2], amb, livres)
+                if _matriz(ponto):  # um ponto por elemento
+                    return ponto.applyfunc(lambda p: _sem_meio_degrau(d, x, p).subs(x, p))
                 d = _sem_meio_degrau(d, x, ponto).subs(x, ponto)
                 if d.has(sp.Subs, sp.Derivative) and (real := _derivada_no_real(corpo, x, ponto)) is not None:
                     return real
             return d
         if oficial == "integral":
             if len(a) not in (2, 4):
-                raise C.ErroDeCalculo("integral pede integral(expressão; x) ou integral(expressão; x; a; b)")
+                raise C.ErroDeCalculo(diz("simbolico.integral_pede_integral_expressao_integral", "integral pede integral(expressão; x) ou integral(expressão; x; a; b)"))
             from . import condicoes, ondas
 
             def integrar(f, *onde):
                 try:
                     return condicoes.escolher(sp.integrate(f, *onde, conds="piecewise"))
                 except (NotImplementedError, TypeError, ValueError):  # ∫ tan(b·x): o SymPy não sabe de que lado de b está
-                    raise C.ErroDeCalculo("não achei a primitiva desta expressão (tente a integral definida, pelo =)") from None
+                    raise C.ErroDeCalculo(diz("simbolico.nao_achei_primitiva_desta_expressao", "não achei a primitiva desta expressão (tente a integral definida, pelo =)")) from None
             if len(a) == 2:
                 troca, mais = {}, []
                 r, conds = integrar(corpo, x)
             else:
-                pontas = [self.expr(p, amb, livres) for p in a[2:]]
+                pontas = [_ponta(self.expr(p, amb, livres)) for p in a[2:]]
                 troca, mais = condicoes.reais([corpo, *pontas], x)
                 de, ate = (p.subs(troca) for p in pontas)
                 r, conds = integrar(corpo.subs(troca), (x, de, ate))
@@ -548,15 +603,15 @@ class _Conversor:
                 conds += condicoes.em_todo(corpo.subs(troca), x, *(p.subs(troca) for p in pontas), conds)
                 conds = [c for c in conds if not (c.rel == "≠" and any(o.rel == ">" and o.meio in (c.meio, -c.meio) for o in conds))]
             if r.has(sp.Integral):
-                raise C.ErroDeCalculo("não achei a primitiva desta expressão (tente a integral definida, pelo =)")
+                raise C.ErroDeCalculo(diz("simbolico.nao_achei_primitiva_desta_expressao", "não achei a primitiva desta expressão (tente a integral definida, pelo =)"))
             if r.has(sp.oo, -sp.oo, sp.zoo, sp.nan) and r not in (sp.oo, -sp.oo):
-                raise C.ErroDeCalculo("a integral não existe neste intervalo (a expressão vai ao infinito)")
+                raise C.ErroDeCalculo(diz("simbolico.nao_integral_existe_neste_intervalo", "a integral não existe neste intervalo (a expressão vai ao infinito)"))
             self.condicoes += conds + mais
             return r.subs({b: a for a, b in troca.items()})
         # lim
         if len(a) != 3:
-            raise C.ErroDeCalculo("lim pede lim(expressão; x; a)")
-        ponto = self.expr(a[2], amb, livres)
+            raise C.ErroDeCalculo(diz("simbolico.lim_pede_lim_expressao", "lim pede lim(expressão; x; a)"))
+        ponto = _ponta(self.expr(a[2], amb, livres))
         from . import condicoes
         troca, mais = condicoes.reais([corpo, ponto], x)
         r, conds = condicoes.escolher(_limite(corpo.subs(troca), x, ponto.subs(troca)))
@@ -574,7 +629,7 @@ def _sem_meio_degrau(d, x, ponto):
         esquerda, direita = (d.xreplace({g: sp.Integer(1 if (r > 0) == (lado > 0) else 0) for g, r in ritmos.items()}) for lado in (-1, 1))
         if sp.simplify((esquerda - direita).subs(x, ponto)) == 0:
             return direita
-    raise C.ErroDeCalculo("o max ou o min troca de lado bem neste ponto, e a seta não decide a derivada ali: use =")
+    raise C.ErroDeCalculo(diz("simbolico.max_min_troca_lado_bem", "o max ou o min troca de lado bem neste ponto, e a seta não decide a derivada ali: use ="))
 
 
 def _derivada_no_real(corpo, x, ponto) -> sp.Expr | None:
@@ -594,8 +649,8 @@ def _limite(corpo, x, ponto):
         return _limite_do_sympy(corpo, x, ponto)
     except NotImplementedError:  # exp(−b·x) em ∞: vai a 0 ou a ∞, conforme o sinal de b
         letras = sorted(s.name for s in corpo.free_symbols - {x} if nome_da_unidade(s) is None)
-        raise C.ErroDeCalculo("o limite depende do sinal ou do valor de " + ", ".join(letras) + ": defina acima" if letras
-                              else "não consegui calcular este limite") from None
+        raise C.ErroDeCalculo(diz("simbolico.limite_depende_sinal_valor_defina", "o limite depende do sinal ou do valor de " + ", ".join(letras) + ": defina acima", letras=', '.join(letras)) if letras
+                              else diz("simbolico.nao_consegui_calcular_limite", "não consegui calcular este limite")) from None
 
 
 def _limite_do_sympy(corpo, x, ponto):
@@ -609,15 +664,19 @@ def _limite_do_sympy(corpo, x, ponto):
         try:
             r = sp.limit(corpo, x, ponto, dir="+-")
         except ValueError:
-            raise C.ErroDeCalculo("o limite não existe: pela esquerda e pela direita dá valores diferentes") from None
+            raise C.ErroDeCalculo(diz("simbolico.nao_limite_existe_pela_esquerda", "o limite não existe: pela esquerda e pela direita dá valores diferentes")) from None
     if r.has(sp.Limit):
-        raise NaoSimbolico("não consegui calcular este limite")
+        raise NaoSimbolico(diz("simbolico.nao_consegui_calcular_limite", "não consegui calcular este limite"))
     if r.has(sp.oo, -sp.oo) and r.free_symbols:  # ∞^b: vai a 0, a 1 ou a ∞
         raise NotImplementedError
     if isinstance(r, sp.AccumBounds) or r.has(sp.AccumBounds) or r is sp.nan or r.has(sp.nan):
-        raise C.ErroDeCalculo("o limite não existe (a expressão oscila)")
+        raise C.ErroDeCalculo(diz("simbolico.nao_limite_existe_expressao_oscila", "o limite não existe (a expressão oscila)"))
     if r is sp.zoo or r.has(sp.zoo):
-        raise C.ErroDeCalculo("o limite não existe (vai ao infinito com sinais diferentes)")
+        # Com parâmetros livres, zoo não prova divergência nos dois sentidos.
+        # A direção da aproximação pode depender do sinal de uma letra.
+        if any(nome_da_unidade(s) is None for s in corpo.free_symbols - {x}):
+            raise NotImplementedError
+        raise C.ErroDeCalculo(diz("simbolico.nao_limite_existe_vai_infinito", "o limite não existe (vai ao infinito com sinais diferentes)"))
     return r
 
 
@@ -677,7 +736,7 @@ class _Escritor:
         if "e" in self.ocupados and (e is sp.E or isinstance(e, sp.exp) or e.is_Pow and e.base is sp.E):
             return L.Chamada(self._livre("exp"), (self.no(e.as_base_exp()[1]),))
         if e is sp.I and self.letra_i in self.ocupados:  # com i := 3 acima, a unidade imaginária sai como j
-            return L.Nome(self._livre("j" if self.letra_i == "i" else "i", "a unidade imaginária"))
+            return L.Nome(self._livre("j" if self.letra_i == "i" else "i", diz("simbolico.unidade_imaginaria", "a unidade imaginária")))
         if e is sp.pi and "π" in self.ocupados:
             return L.Nome(self._livre("pi", "π"))
         r = self._no(e)
@@ -687,12 +746,12 @@ class _Escritor:
 
     def _livre(self, nome: str, mostrar: str | None = None) -> str:
         if nome in self.ocupados:
-            raise C.ErroDeCalculo(f"a resposta usa {mostrar or nome}, que tem outro sentido nesta folha: mude o nome definido acima")
+            raise C.ErroDeCalculo(diz("simbolico.resposta_usa_outro_sentido_nesta", f"a resposta usa {mostrar or nome}, que tem outro sentido nesta folha: mude o nome definido acima", nome=mostrar or nome))
         return nome
 
     def _no(self, e):
         if e is sp.nan or e is sp.zoo or isinstance(e, sp.AccumBounds):
-            raise C.ErroDeCalculo("o resultado não é um número definido")
+            raise C.ErroDeCalculo(diz("simbolico.nao_resultado_numero_definido", "o resultado não é um número definido"))
         if e is sp.oo:
             return L.Nome("∞")
         if e is -sp.oo:
@@ -727,6 +786,13 @@ class _Escritor:
             return self.produto(e)
         if e.is_Pow:
             return self.potencia(e)
+        if isinstance(e, sp.Piecewise):
+            # O SymPy guarda a raiz real ímpar por partes. Valide a expressão
+            # inteira antes de recuperar root, inclusive o ramo complexo.
+            base, expoente = e.args[-1].expr.as_base_exp()
+            if (expoente.is_Rational and expoente.p == 1 and expoente.q > 1 and expoente.q % 2
+                    and e == sp.real_root(base, expoente.q)):
+                return L.Chamada("root", (self.no(base), _num_no(sp.Integer(expoente.q))))
         if isinstance(e, sp.exp):
             return L.Operacao("^", L.Nome("e"), self.no(e.args[0]))
         if isinstance(e, sp.log) and len(e.args) == 1:
@@ -738,7 +804,7 @@ class _Escritor:
         for f, nome in _DE_FUNCAO.items():
             if e.func == f:
                 return L.Chamada(self.nomes.get(nome, nome), tuple(self.no(a) for a in e.args))
-        raise C.ErroDeCalculo(f"não sei escrever este resultado ({type(e).__name__})")
+        raise C.ErroDeCalculo(diz("simbolico.nao_sei_escrever_resultado", "este resultado não tem como sair em letras aqui. Peça o número, com o =. Se é derivada, dê o ponto, como em derivada(f(x); x; 2) =. Com root(x; 3), escreva x^(1/3)"))
 
     def soma_com_unidade(self, e):
         """2x m + 3 m: a soma dos termos de mesma unidade sai com a unidade uma vez só, (2x + 3) m."""
@@ -797,7 +863,9 @@ class _Escritor:
             return L.Medida(L.Numero("1", Fraction(1)), L.Unidade(_arvore_unidade([e])))
         if exp_ == sp.Rational(1, 2):
             return L.Chamada("sqrt", (self.no(base),))
-        if exp_.is_Rational and exp_.p == 1 and exp_.q > 2:
+        # Uma letra pode ficar negativa. Nesse caso a potência de expoente
+        # 1/n ímpar segue o ramo principal, diferente da raiz real do MC.
+        if exp_.is_Rational and exp_.p == 1 and exp_.q > 2 and (exp_.q % 2 == 0 or base.is_nonnegative):
             return L.Chamada("root", (self.no(base), _num_no(sp.Integer(exp_.q))))
         if exp_.is_Rational and exp_ < 0:
             return L.Operacao("/", L.Numero("1", Fraction(1)), self.no(base ** -exp_))
@@ -900,7 +968,7 @@ def _resultado(e, decimal: bool = False, casas: int | None = None, nomes: dict |
     ocupados = frozenset(ocupados) | {s.name for s in e.free_symbols}
     if _matriz(e):
         if sum(sp.count_ops(x) for x in e) > MAX_RESULTADO:
-            raise C.ErroDeCalculo("o resultado simbólico ficou grande demais para mostrar")
+            raise C.ErroDeCalculo(diz("simbolico.resultado_simbolico_ficou_grande_demais", "o resultado simbólico ficou grande demais para mostrar"))
         escritor = _Escritor(C._letra_imaginaria(), casas, nomes, ocupados)
         nos = [[escritor.no(e[i, j]) for j in range(e.cols)] for i in range(e.rows)]
         linear = expr_linear(L.MatrizLiteral(tuple(tuple(linha) for linha in nos)))
@@ -908,7 +976,7 @@ def _resultado(e, decimal: bool = False, casas: int | None = None, nomes: dict |
                  + "\\end{bmatrix}")
         return linear, latex, [e.rows, e.cols]
     if sp.count_ops(e) > MAX_RESULTADO:
-        raise C.ErroDeCalculo("o resultado simbólico ficou grande demais para mostrar")
+        raise C.ErroDeCalculo(diz("simbolico.resultado_simbolico_ficou_grande_demais", "o resultado simbólico ficou grande demais para mostrar"))
     no = _Escritor(C._letra_imaginaria(), casas, nomes, ocupados).no(e)
     return expr_linear(no), _latex_do_resultado(no), None
 
@@ -964,21 +1032,21 @@ def _variantes(expr, amb, livres: dict) -> list | None:
         soltos = [n.nome for n in nos if isinstance(n, L.Nome)]
         for nome in nomes:
             if todos.count(nome) != soltos.count(nome):
-                raise C.ErroDeCalculo(f"no →, {nome} (faixa ou ±) não pode estar ao mesmo tempo dentro de uma função "
-                                      "que pega a lista inteira (Σ, max, média...) e fora dela")
+                raise C.ErroDeCalculo(diz("simbolico.faixa_pode_estar_mesmo_tempo", f"no →, {nome} (faixa ou ±) não pode estar ao mesmo tempo dentro de uma função "
+                                      "que pega a lista inteira (Σ, max, média...) e fora dela", nome=nome))
     listas_faixa = [v for _, v in faixas.values()] + [v for tipo, v in nomes.values() if tipo == "faixa"]
     tem_mm = tem_mm or any(tipo == "±" for tipo, _ in nomes.values())
     if not tem_mm and not listas_faixa:
         return None
     if tem_mm and listas_faixa:
-        raise C.ErroDeCalculo("o → não junta faixa e ± na mesma conta (faça uma de cada vez)")
+        raise C.ErroDeCalculo(diz("simbolico.nao_junta_faixa_mesma_conta", "o → não junta faixa e ± na mesma conta (faça uma de cada vez)"))
     if listas_faixa:
         tamanhos = {len(v) for v in listas_faixa}
         if len(tamanhos) > 1:
-            raise C.ErroDeCalculo(f"faixas de tamanhos diferentes no → ({', '.join(map(str, sorted(tamanhos)))})")
+            raise C.ErroDeCalculo(diz("simbolico.faixas_tamanhos_diferentes", f"faixas de tamanhos diferentes no → ({', '.join(map(str, sorted(tamanhos)))})", tamanhos=', '.join(map(str, sorted(tamanhos)))))
         n = tamanhos.pop()
         if n > MAX_FAIXA:
-            raise C.ErroDeCalculo(f"faixa longa demais para o → (até {MAX_FAIXA} valores)")
+            raise C.ErroDeCalculo(diz("simbolico.faixa_longa_demais_ate_valores", f"faixa longa demais para o → (até {MAX_FAIXA} valores)", MAX_FAIXA=MAX_FAIXA))
     else:
         n = 2
 
@@ -1008,15 +1076,63 @@ def _variantes(expr, amb, livres: dict) -> list | None:
     return saida
 
 
+def _recusar_lista_no_maximo(expr, amb, livres: dict) -> None:
+    """max, min, hypot, mdc e mmc com faixa ou ±: quem faz é o =. mdc(x; 12) → dava um número só."""
+    listas = {n for n, (_i, v) in amb.nomes.items() if isinstance(v, M.Matriz) and v.lista and n not in livres}
+
+    def tem_lista(no) -> bool:
+        if isinstance(no, (L.Faixa, L.MaisMenos)) or isinstance(no, L.Operacao) and no.op == "±" or isinstance(no, L.Nome) and no.nome in listas:
+            return True
+        if isinstance(no, L.Chamada) and C._junta_a_lista(no, amb, listas):
+            return False  # max(media(x); 3): a média já é um número
+        return any(map(tem_lista, no)) if isinstance(no, tuple) else hasattr(no, "__dataclass_fields__") and any(tem_lista(getattr(no, c)) for c in no.__dataclass_fields__)
+
+    for n in C._nos(expr):
+        if isinstance(n, L.Chamada) and n.nome not in amb.nomes and C.nome_oficial(n.nome) in ("sum", "prod") and len(n.args) == 4 and tem_lista(n.args[1:3]):
+            raise C.ErroDeCalculo(diz("simbolico.soma_com_faixa", f"o → não faz {n.nome} com uma faixa no limite: use = e ponha a conta dentro de um se, como em se(x > 0; {n.nome}(k; 1; x; k); 0) =", nome=n.nome))
+        if isinstance(n, L.Chamada) and n.nome not in amb.nomes and C.nome_oficial(n.nome) in C.AGREGADAS and tem_lista(n.args):
+            raise C.ErroDeCalculo(diz("simbolico.nao_vale_com_faixa", f"{n.nome} com faixa ou ± não vale no →: use =", nome=n.nome))
+
+
 def _converter(conversor, expr, amb, livres: dict):
     """A expressão no SymPy; com faixa ou ±, o vetor coluna das formas, uma por valor (falta 1.0)."""
+    _recusar_lista_no_maximo(expr, amb, livres)
     variantes = _variantes(expr, amb, livres)
     if variantes is None:
         return conversor.expr(expr, amb, livres)
     formas = [conversor.expr(no, amb, dentro) for no, dentro in variantes]
     if any(_matriz(f) for f in formas):
-        raise C.ErroDeCalculo("com faixa ou ±, o → vale só para contas que dão número (não vetor nem matriz)")
+        raise C.ErroDeCalculo(diz("simbolico.faixa_vale_so_contas_dao", "com faixa ou ±, o → vale só para contas que dão número (não vetor nem matriz)"))
     return sp.Matrix([[f] for f in formas])
+
+
+def _juntar_decimais(e):
+    """sin(1) - a, com a := sin(1): o nome guarda um decimal, e a conta exata não sabe que os dois se cancelam. Quando a soma fica menor que a maior parcela, os 10 algarismos escritos
+    não bastam, e ela se faz aqui, com todos os algarismos guardados. O que é igual até o fim deles vale 0, e quem confirma é a conta do =."""
+    if _matriz(e):
+        return e.applyfunc(_juntar_decimais)
+    if not e.has(sp.Float):
+        return e
+
+    def soma(a):
+        grupos: dict = {}
+        for t in a.args:
+            c, resto = t.as_independent(*t.free_symbols, as_Add=False) if t.free_symbols else (t, sp.S.One)
+            grupos.setdefault(resto, []).append(c)
+        partes = []
+        for resto, cs in grupos.items():
+            c = sp.Add(*cs)
+            if len(cs) > 1 and c.has(sp.Float):
+                v, maior = sp.N(c, 30), max(abs(sp.N(x, 30)) for x in cs)
+                if v.is_finite and v.is_number and bool(abs(v) < maior):
+                    c = sp.S.Zero if abs(v) <= maior * sp.Float("1e-20") else v
+            partes.append(c * resto)
+        return sp.Add(*partes)
+
+    r = e.replace(lambda x: x.is_Add and x.has(sp.Float), soma)
+    if r.has(sp.zoo, sp.nan) and not e.has(sp.zoo, sp.nan):
+        raise C.ErroDeCalculo(diz("calculo.divisao_zero_2", "divisão por zero"))
+    return r
 
 
 def calcular_simbolico_completo(expr, amb, prazo: float | None = None, livres: tuple = (), decimal: bool = False,
@@ -1025,12 +1141,12 @@ def calcular_simbolico_completo(expr, amb, prazo: float | None = None, livres: t
     definidos acima (os parâmetros de `f(x) := ... →`). `decimal` e `casas`: a opção `simbolico: decimal` da região
 ."""
     if _contar(expr) > MAX_NOS:
-        raise C.ErroDeCalculo("expressão grande demais para o → (mais de 500 partes)")
+        raise C.ErroDeCalculo(diz("simbolico.expressao_grande_demais_500_partes", "expressão grande demais para o → (mais de 500 partes)"))
     conversor = _Conversor("simbolico")
     nomes = C.nomes_da_resposta(expr, amb)
 
     def conta():
-        e = _converter(conversor, expr, amb, {n: sp.Symbol(n) for n in livres})
+        e = _juntar_decimais(_converter(conversor, expr, amb, {n: sp.Symbol(n) for n in livres}))
         if condicoes is not None:
             from .condicoes import limpar
             condicoes.extend(limpar(conversor.condicoes))
@@ -1039,41 +1155,41 @@ def calcular_simbolico_completo(expr, amb, prazo: float | None = None, livres: t
     try:
         return com_prazo(conta, prazo)
     except NaoSimbolico as e:
-        raise C.ErroDeCalculo(str(e)) from None
+        raise C.ErroDeCalculo(frase(e)) from None
     except (RecursionError, MemoryError):
-        raise C.ErroDeCalculo("o resultado simbólico ficou grande demais") from None
+        raise C.ErroDeCalculo(diz("simbolico.resultado_simbolico_ficou_grande_demais_2", "o resultado simbólico ficou grande demais")) from None
 
 
 def elemento_simbolico(nome: str, indices: list, expr, amb, prazo: float | None = None, condicoes: list | None = None) -> tuple:
     """Falta 1.0: `v_[2] := expr ->`. (linear e LaTeX da forma do elemento, árvore do vetor novo). O vetor de cima
     (número ou forma simbólica guardada) ganha o elemento; índice além do fim faz crescer com zeros, como no :=."""
     if _contar(expr) > MAX_NOS:
-        raise C.ErroDeCalculo("expressão grande demais para o → (mais de 500 partes)")
+        raise C.ErroDeCalculo(diz("simbolico.expressao_grande_demais_500_partes", "expressão grande demais para o → (mais de 500 partes)"))
     conversor = _Conversor("simbolico")
     nomes = C.nomes_da_resposta(expr, amb)
 
     def conta():
-        e = _converter(conversor, expr, amb, {})
+        e = _juntar_decimais(_converter(conversor, expr, amb, {}))
         if condicoes is not None:
             from .condicoes import limpar
             condicoes.extend(limpar(conversor.condicoes))
         if _matriz(e):
-            raise C.ErroDeCalculo("um elemento recebe um número, não um vetor nem uma matriz")
+            raise C.ErroDeCalculo(diz("simbolico.elemento_recebe_numero_vetor_nem", "um elemento recebe um número, não um vetor nem uma matriz"))
         base = None
         if nome in amb.nomes:
             v = amb.nomes[nome][1]
             if isinstance(v, C._Funcao):
-                raise C.ErroDeCalculo(f"{nome} é uma função, não um vetor")
+                raise C.ErroDeCalculo(diz("simbolico.nao_funcao_vetor", f"{nome} é uma função, não um vetor", nome=nome))
             base = conversor.nome(nome, amb, {})
             if not _matriz(base):
-                raise C.ErroDeCalculo(f"{nome} é um número, não um vetor: para começar um vetor, use outro nome ou "
-                                      f"{nome} := [...]")
+                raise C.ErroDeCalculo(diz("simbolico.nao_numero_vetor_comecar_vetor", f"{nome} é um número, não um vetor: para começar um vetor, use outro nome ou "
+                                      f"{nome} := [...]", nome=nome))
         zero = sp.Integer(0)
         if len(indices) == 1:
             k = indices[0]
             if base is not None and 1 not in base.shape:
-                raise C.ErroDeCalculo(f"{nome} é uma matriz {base.rows}×{base.cols}: use dois índices, "
-                                      f"{nome}_[linha; coluna]")
+                raise C.ErroDeCalculo(diz("simbolico.matriz_use_dois_indices_linha", f"{nome} é uma matriz {base.rows}×{base.cols}: use dois índices, "
+                                      f"{nome}_[linha; coluna]", nome=nome, rows=base.rows, cols=base.cols))
             if base is not None and base.rows == 1 and base.cols > 1:  # vetor linha cresce para o lado
                 linha = list(base) + [zero] * max(0, k - base.cols)
                 linha[k - 1] = e
@@ -1087,7 +1203,7 @@ def elemento_simbolico(nome: str, indices: list, expr, amb, prazo: float | None 
             i, j = indices
             m, n = base.shape if base is not None else (0, 0)
             if max(m, i) * max(n, j) > M.MAX_ELEMENTOS:
-                raise C.ErroDeCalculo(f"matriz grande demais (mais de {M.MAX_ELEMENTOS} elementos)")
+                raise C.ErroDeCalculo(diz("simbolico.matriz_grande_demais_elementos", f"matriz grande demais (mais de {M.MAX_ELEMENTOS} elementos)", MAX_ELEMENTOS=M.MAX_ELEMENTOS))
             vetor = sp.Matrix([[base[a, b] if a < m and b < n else zero for b in range(max(n, j))]
                                for a in range(max(m, i))])
             vetor[i - 1, j - 1] = e
@@ -1099,15 +1215,15 @@ def elemento_simbolico(nome: str, indices: list, expr, amb, prazo: float | None 
     try:
         return com_prazo(conta, prazo)
     except NaoSimbolico as e:
-        raise C.ErroDeCalculo(str(e)) from None
+        raise C.ErroDeCalculo(frase(e)) from None
     except (RecursionError, MemoryError):
-        raise C.ErroDeCalculo("o resultado simbólico ficou grande demais") from None
+        raise C.ErroDeCalculo(diz("simbolico.resultado_simbolico_ficou_grande_demais_2", "o resultado simbólico ficou grande demais")) from None
 
 
 def limite_numerico(no, amb, locais: dict, prazo: float | None = None) -> U.Grandeza:
     """lim(f; x; a) pelo =: o valor do limite, com unidade. a pode ser ∞ ou −∞."""
     if len(no.args) != 3 or not isinstance(no.args[1], L.Nome):
-        raise C.ErroDeCalculo("lim pede lim(expressão; x; a)")
+        raise C.ErroDeCalculo(diz("simbolico.lim_pede_lim_expressao", "lim pede lim(expressão; x; a)"))
     corpo, variavel, alvo = no.args
     inf = C._infinito(alvo)
     if inf:
@@ -1116,16 +1232,26 @@ def limite_numerico(no, amb, locais: dict, prazo: float | None = None) -> U.Gran
         q = C._limite(alvo, amb, locais)
         dims_x, ponto = q.dims, q.valor
     if _contar(corpo) > MAX_NOS:
-        raise C.ErroDeCalculo("expressão grande demais para o lim (mais de 500 partes)")
+        raise C.ErroDeCalculo(diz("simbolico.expressao_grande_demais_lim_500", "expressão grande demais para o lim (mais de 500 partes)"))
     x = sp.Symbol(variavel.nome)
     livres = {n: grandeza_para_sympy(v) for n, v in locais.items()}
     livres[variavel.nome] = x * _unidades_da_dimensao(dims_x)
 
+    if not inf:  # o SymPy tira a unidade de dentro do logaritmo: ln(t) perto de 2 [m] tem de ser recusado, como ln(2 [m])
+        try:
+            C.avaliar_grandeza(corpo, amb, {**locais, variavel.nome: U.Grandeza(ponto + sp.Rational(1, 7), dims_x)})
+        except U.ErroDeUnidade:
+            raise
+        except (C.Aviso, C.ErroDeCalculo, ArithmeticError, ValueError, TypeError, AttributeError):
+            pass  # sem valor ali; quem decide é o limite
+
     def pelo_sympy():
         e = _Conversor("numerico").expr(corpo, amb, livres)
+        if _matriz(e):
+            raise C.ErroDeCalculo(diz("simbolico.lim_de_vetor", "com o =, o lim pede uma resposta só, e esta conta dá mais de uma: use →"))
         r = _limite(e, x, ponto)
         if r.has(sp.oo, -sp.oo):
-            raise C.ErroDeCalculo("o limite é infinito")
+            raise C.ErroDeCalculo(diz("simbolico.limite_infinito", "o limite é infinito"))
         return sympy_para_grandeza(r)
 
     try:
@@ -1133,11 +1259,11 @@ def limite_numerico(no, amb, locais: dict, prazo: float | None = None) -> U.Gran
     except NaoSimbolico:
         q = _limite_mpmath(corpo, variavel.nome, dims_x, ponto, inf, amb, locais)
     if q.valor.free_symbols:
-        raise C.ErroDeCalculo("o limite ficou com uma variável livre")
+        raise C.ErroDeCalculo(diz("simbolico.limite_ficou_variavel_livre", "o limite ficou com uma variável livre"))
     return q
 
 
-LIMITE_APROXIMADO = "lim: valor achado por aproximação, sem prova. Confira à mão."
+LIMITE_APROXIMADO = diz("simbolico.lim_valor_achado_aproximacao_sem", "lim: valor achado por aproximação, sem prova. Confira à mão.")
 
 
 def _dos_dois_lados(lado, h):
@@ -1148,7 +1274,7 @@ def _dos_dois_lados(lado, h):
     tamanhos = [max(abs(d), abs(e)) for d, e in pares]
     cai = lambda t: all(b <= a / 5 for a, b in zip(t, t[1:]))  # noqa: E731
     if vaos[3] > mpmath.mpf("1e-8") * tamanhos[3] and not cai(vaos):  # os lados não se aproximam
-        raise C.ErroDeCalculo("o limite não existe: pela esquerda e pela direita dá valores diferentes")
+        raise C.ErroDeCalculo(diz("simbolico.nao_limite_existe_pela_esquerda", "o limite não existe: pela esquerda e pela direita dá valores diferentes"))
     meios = [(d + e) / 2 for d, e in pares]
     if tamanhos[3] == 0 or cai(tamanhos):  # os dois lados caem como uma potência do passo: o limite é zero
         if tamanhos[0]:
@@ -1161,7 +1287,7 @@ def _dos_dois_lados(lado, h):
     if None not in fim and cai([abs(b - a) for a, b in zip(meios, meios[1:])]) and abs(fim[0] - fim[1]) <= mpmath.mpf("1e-11") * abs(fim[1]):
         C.confirmar.ressalva(LIMITE_APROXIMADO)
         return fim[1]
-    raise C.ErroDeCalculo("não consegui calcular o limite")
+    raise C.ErroDeCalculo(diz("simbolico.nao_consegui_calcular_limite_2", "não consegui calcular o limite"))
 
 
 def _chega_no_infinito(f, v, inf: int) -> bool:
@@ -1179,7 +1305,7 @@ def _limite_mpmath(corpo, variavel: str, dims_x: tuple, ponto, inf: int, amb, lo
             if inf:
                 v = mpmath.limit(f, mpmath.inf * inf)
                 if mpmath.isfinite(v) and not _chega_no_infinito(f, v, inf):
-                    raise C.ErroDeCalculo("o limite não existe, ou a expressão chega devagar demais para o cálculo numérico")
+                    raise C.ErroDeCalculo(diz("simbolico.nao_limite_existe_expressao_chega", "o limite não existe, ou a expressão chega devagar demais para o cálculo numérico"))
             else:
                 # pelos dois lados, com passo pequeno e uma extrapolação de Richardson em cada lado (o limite de f
                 # em a vale f(a ± h) mais um erro proporcional a h; o valor tem uns 20 algarismos)
@@ -1192,7 +1318,7 @@ def _limite_mpmath(corpo, variavel: str, dims_x: tuple, ponto, inf: int, amb, lo
                 with mpmath.workdps(C.dps_numerico() + 45):  # em (1 − cos x)/x², o passo 10⁻¹⁹ come 38 algarismos
                     v = _dos_dois_lados(lado, h)
         except (ZeroDivisionError, ValueError, ArithmeticError):
-            raise C.ErroDeCalculo("não consegui calcular o limite") from None
+            raise C.ErroDeCalculo(diz("simbolico.nao_consegui_calcular_limite_2", "não consegui calcular o limite")) from None
         if not mpmath.isfinite(v):
-            raise C.ErroDeCalculo("o limite não é um número finito")
+            raise C.ErroDeCalculo(diz("simbolico.nao_limite_numero_finito", "o limite não é um número finito"))
     return U.Grandeza(C._de_mp(v), f.dims or U.SEM, avisos=f.avisos)

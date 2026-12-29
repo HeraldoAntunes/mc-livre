@@ -6,17 +6,21 @@
   consulta, não baixa e não instala nada.
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
+  import { onMount } from "svelte";
   import { textoDoErro } from "../erroSistema";
   import { VERSAO, DOWNLOADS } from "../sobre";
   import { abrirPagina } from "../folha";
 
   let { fechar }: { fechar: () => void } = $props();
   let erro = $state("");
+  let botao: HTMLButtonElement | undefined = $state();
+  onMount(() => botao?.focus()); // quem usa o teclado já está no quadro
 
   async function abrir() {
     erro = "";
     try { await abrirPagina(DOWNLOADS); } catch (e) {
-      erro = `Não consegui abrir a página: ${textoDoErro(e).replace(/\.$/, "")}. O endereço é ${DOWNLOADS}`;
+      erro = t('versao.nao_consegui_abrir_pagina_endereco', { erro: textoDoErro(e).replace(/\.$/, ""), DOWNLOADS });
     }
   }
 </script>
@@ -24,14 +28,14 @@
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") fechar(); }} />
 
 <div class="fundo" role="presentation" onclick={fechar}>
-  <div class="caixa" role="dialog" tabindex="-1" aria-label="Ver se há versão nova"
+  <div class="caixa" role="dialog" tabindex="-1" aria-label={t('versao.ver_ha_versao_nova')}
     onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
-    <h2>Ver se há versão nova</h2>
-    <p>Esta é a versão {VERSAO}. O programa não procura versão nova sozinho: o botão abre a página de downloads no navegador.</p>
-    <p>Se houver uma mais nova, baixe o zip de instalar, feche o MC Livre e instale por cima. Os seus memoriais ficam.</p>
-    <button class="principal" onclick={abrir}>Abrir a página de downloads</button>
+    <h2>{t('versao.ver_ha_versao_nova')}</h2>
+    <p>{t('versao.versao_programa_procura_versao_nova', { VERSAO })}</p>
+    <p>{t('versao.houver_mais_nova')}</p>
+    <button class="principal" bind:this={botao} onclick={abrir}>{t('versao.abrir_pagina_downloads')}</button>
     {#if erro}<p class="erro">{erro}</p>{/if}
-    <div class="acoes"><button onclick={fechar}>Fechar</button></div>
+    <div class="acoes"><button onclick={fechar}>{t('versao.fechar')}</button></div>
   </div>
 </div>
 

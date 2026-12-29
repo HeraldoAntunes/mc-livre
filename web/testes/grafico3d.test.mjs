@@ -7,7 +7,7 @@
 // Sem janela. Dados sintéticos (imitam o que o motor manda, motor/mc_motor/grafico.py).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { desenharGrafico, LEGENDA } from '../src/folha/grafico.ts';
 import {
   projetar, corDaAltura, girar, textoDaVista, enquadrar, desenharGrafico3D, VISTA_PADRAO, ESCALA_DE_COR, ALTURA,
@@ -254,7 +254,7 @@ test('escala log no z: marcas nas décadas e a cor pelo logaritmo', () => {
   const sup = { nome: 'z', x: [0, 1, 2], y: [0, 1], z: [[1, 10, 100], [10, 100, 1000]] };
   const g = PARABOLOIDE({ superficie: sup, escala_z: 'log', unidade_z: '' });
   const svg = desenharGrafico3D(g, 480, 320);
-  for (const t of ['1', '10', '100', '1000']) assert.ok(svg.includes(`>${t}</text>`), t);
+  for (const t of ['1', '10', '100', '1.000']) assert.ok(svg.includes(`>${t}</text>`), t);
   // a face de baixo (1, 10, 100, 10) tem a média dos logs 1,0 de 0 a 3
   assert.ok(svg.includes(`fill="${corDaAltura(1 / 3)}"`), 'cor pela altura no eixo log');
   assert.ok(!svg.includes('NaN'));
@@ -267,7 +267,7 @@ test('escala log no x e no y: as décadas nos eixos', () => {
   const g = PARABOLOIDE({ superficie: { nome: 'z', x: xs, y: ys, z: ys.map((y) => xs.map((x) => x + y)) },
     escala_x: 'log', escala_y: 'log' });
   const svg = desenharGrafico3D(g);
-  for (const t of ['100', '1000']) assert.ok(svg.includes(`>${t}</text>`), t);
+  for (const t of ['100', '1.000']) assert.ok(svg.includes(`>${t}</text>`), t);
   assert.ok(!svg.includes('>500</text>'), 'sem as marcas lineares');
 });
 
@@ -295,7 +295,7 @@ test('a legenda do 3D é a caixa do 2D, no canto que menos cobre o desenho', () 
 test('o painel do 3D escreve z_min, z_max e a escala de cada eixo', () => {
   const painel = readFileSync(new URL('../src/folha/EditorGrafico.svelte', import.meta.url), 'utf8');
   const tres = painel.slice(painel.indexOf('{#if tresD}'), painel.indexOf('{:else}', painel.indexOf('{#if tresD}')));
-  for (const t of ['z mín.', 'z máx.', 'chave("z_min"', 'chave("z_max"', '["x", "y", "z"]', 'escala_${eixo}', 'logarítmica']) {
+  for (const t of ['z mín.', 'z máx.', 'digitou("z_min"', 'digitou("z_max"', '["x", "y", "z"]', 'escala_${eixo}', 'logarítmica']) {
     assert.ok(tres.includes(t), t);
   }
   // as linhas que o painel escreve (porChave) e o motor lê
@@ -351,7 +351,7 @@ test('x_min sozinho vale no 3D, e um limite fora dos dados só aumenta a caixa',
 test('o painel do 3D escreve x_min, x_max, y_min e y_max', () => {
   const painel = readFileSync(new URL('../src/folha/EditorGrafico.svelte', import.meta.url), 'utf8');
   const tres = painel.slice(painel.indexOf('{#if tresD}'), painel.indexOf('{:else}', painel.indexOf('{#if tresD}')));
-  for (const t of ['["x", "y"] as eixo', '{eixo} mín.', '{eixo} máx.', 'chave(`${eixo}_min`', 'chave(`${eixo}_max`']) {
+  for (const t of ['["x", "y"] as eixo', '{eixo} mín.', '{eixo} máx.', 'digitou(`${eixo}_min`', 'digitou(`${eixo}_max`']) {
     assert.ok(tres.includes(t), t);
   }
   assert.equal(porChave('superficie: x', 'x_min', '-1'), 'superficie: x\nx_min: -1');

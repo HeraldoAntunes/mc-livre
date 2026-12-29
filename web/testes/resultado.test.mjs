@@ -5,6 +5,7 @@
 // o desenho do resultado (src/folha/resultado.ts), sem janela. A tela desenha o LaTeX de
 // desenhoDoResultado no MathLive; a cópia como imagem desenha o MESMO LaTeX no MathJax (copiaImagem.ts); o PDF e a
 // impressão imprimem a tela. Os blocos abaixo têm a forma que o motor manda (FORMATO 3.4 a 3.7). Dados sintéticos.
+import { resultadoNaTela } from '../src/naTela.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { desenhoDoResultado, latexDaTabela, LINHAS_DA_TABELA, textoDasEscondidas } from '../src/folha/resultado.ts';
@@ -90,10 +91,10 @@ test('a cópia como imagem desenha o mesmo LaTeX da tela, para cada tipo novo', 
 test('tabela longa: a imagem segue o "mostrar tudo" da tela e avisa as linhas recolhidas', () => {
   const regiao = { id: 'r1', tipo: 'formula', pagina: 1, x: 20, y: 20, w: 40, h: 10, conteudo: 'y=' };
   const recolhida = montarSvg([regiao], { r1: faixa(60) }, { fundo: 'branco' });
-  assert.ok(recolhida.svg.includes(formulaParaSvg(desenhoDoResultado(faixa(60), 'y=').latex).corpo));
+  assert.ok(recolhida.svg.includes(formulaParaSvg(resultadoNaTela(desenhoDoResultado(faixa(60), 'y=').latex)).corpo));
   assert.ok(recolhida.svg.includes('mais 10 linhas'));
   const aberta = montarSvg([regiao], { r1: faixa(60) }, { fundo: 'branco', tabelasTodas: ['r1'] });
-  assert.ok(aberta.svg.includes(formulaParaSvg(desenhoDoResultado(faixa(60), 'y=', true).latex).corpo));
+  assert.ok(aberta.svg.includes(formulaParaSvg(resultadoNaTela(desenhoDoResultado(faixa(60), 'y=', true).latex)).corpo));
   assert.ok(!aberta.svg.includes('mais 10 linhas'));
   assert.ok(aberta.alturaMm > recolhida.alturaMm);
 });
@@ -128,4 +129,12 @@ test('Erros orientam a correção e preservam o diagnóstico em tela e imagem', 
   }
   assert.equal(aviso({ aviso: 'aviso original' }), 'aviso original');
   assert.equal(aviso({ erro: 'erro original', aviso: 'outro' }), 'erro original');
+});
+
+test('a resposta em letras que não cabe sai em linhas: uma por solução, e a condição por último', async () => {
+  const { emLinhas } = await import('../src/folha/resultado.ts');
+  const linhas = (x) => emLinhas(x).split('\\\\[0.3em]').length;
+  assert.equal(linhas('u=2\\cdot n+\\operatorname{arcsen}\\left(c\\right)\\ \\text{ ou }\\ u=\\pi,\\quad\\text{se }-1 \\leq c \\leq 1,\\ n\\text{ inteiro}'), 3);
+  assert.equal(linhas('u=a\\ \\text{ или }\\ u=b,\\quad\\text{если }a>0'), 3);
+  for (const x of ['x^{2}+1', '3', '\\frac{a,\\quad\\text{se }b}{2}', '\\begin{bmatrix}1&2\\end{bmatrix}']) assert.equal(emLinhas(x), x);
 });

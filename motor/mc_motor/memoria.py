@@ -6,10 +6,11 @@ paginação do Windows cresce até encher o disco. Com o teto, o pedido é negad
 from __future__ import annotations
 
 import sys
+from .mensagens import diz
 
 TETO = 1024**3  # bytes: as folhas mais pesadas dos testes usam menos de 0,1 GB
-MEMORIA = "a conta precisa de memória demais. Simplifique a expressão ou divida em partes"
-PAROU = "o cálculo parou nesta conta. Ela pode precisar de memória demais: simplifique a expressão ou divida em partes"
+MEMORIA = diz("memoria.conta_precisa_memoria_demais_simplifique", "a conta precisa de memória demais. Simplifique a expressão ou divida em partes")
+PAROU = diz("memoria.calculo_parou_nesta_conta_ela", "o cálculo parou nesta conta. Ela pode precisar de memória demais: simplifique a expressão ou divida em partes")
 
 
 def limitar(bytes_: int = TETO) -> bool:

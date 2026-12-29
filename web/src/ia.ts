@@ -4,6 +4,8 @@
 //
 // menu IA. A página só pede; quem confere e grava é o motor
 // (motor/mc_motor/mcp/janela_ia.py), pelo comando `menu_ia` da janela. Testes: testes/ia.test.mjs.
+import { t } from './textos.ts';
+import { erroDoPedido } from './mensagens.ts';
 
 export interface Nivel { nivel: number; nome: string; pronto: boolean }
 export interface ConfigIa { permitido: boolean; nivel: number; pasta: string; pasta_existe: boolean; niveis: Nivel[] }
@@ -14,14 +16,14 @@ export interface Mudancas { pasta: string; registro: LinhaRegistro[]; memoriais:
 
 function janela(): any {
   const tauri = (globalThis as any).__TAURI_INTERNALS__;
-  if (!tauri) throw new Error('fora da janela do MC Livre: o menu IA não está ligado');
+  if (!tauri) throw new Error(t('ia.fora_janela_mc_livre_menu'));
   return tauri;
 }
 
 export async function pedirIa(acao: string, dados: Record<string, unknown> = {}): Promise<any> {
   const r = await janela().invoke('menu_ia', { acao, dados });
   if (r?.recusado) throw new Error(r.recusado);
-  if (r?.erro_arquivo) throw new Error(r.erro_arquivo);
+  if (r?.erro_arquivo) throw new Error(erroDoPedido(r));
   return r;
 }
 
@@ -49,17 +51,17 @@ export function vezesDoAgente(m: Mudancas, arquivo: string): number {
 export function avisoAoAbrir(m: Mudancas, arquivo: string): string {
   const n = vezesDoAgente(m, arquivo);
   if (!n) return '';
-  return n === 1 ? 'O agente de IA mudou este memorial 1 vez.' : `O agente de IA mudou este memorial ${n} vezes.`;
+  return t('ia.mudou_vezes', { n });
 }
 
 /** Nome da ferramenta do agente em palavras do professor. */
 export function oQueFez(ferramenta: string): string {
   const nomes: Record<string, string> = {
-    criar_memorial: 'criou o memorial', inserir_blocos: 'inseriu blocos', editar_blocos: 'editou blocos',
-    definir_variavel: 'mudou uma variável', mudar_unidade_resultado: 'mudou a unidade de um resultado',
-    mover_para_lixeira: 'mandou para a lixeira', restaurar: 'restaurou da lixeira',
-    desfazer_ultima_mudanca: 'desfez a última mudança',
-    exportar_pdf: 'exportou o PDF', exportar_imagem: 'exportou uma imagem',
+    criar_memorial: t('ia.criou_memorial'), inserir_blocos: t('ia.inseriu_blocos'), editar_blocos: t('ia.editou_blocos'),
+    definir_variavel: t('ia.mudou_variavel'), mudar_unidade_resultado: t('ia.mudou_unidade_resultado'),
+    mover_para_lixeira: t('ia.mandou_lixeira'), restaurar: t('ia.restaurou_lixeira'),
+    desfazer_ultima_mudanca: t('ia.desfez_ultima_mudanca'),
+    exportar_pdf: t('ia.exportou_pdf'), exportar_imagem: t('ia.exportou_imagem'),
   };
-  return nomes[ferramenta] ?? (ferramenta.startsWith('desfazer (professor') ? 'você desfez uma mudança' : ferramenta);
+  return nomes[ferramenta] ?? (ferramenta.startsWith('desfazer (professor') ? t('ia.voce_desfez_mudanca') : ferramenta);
 }

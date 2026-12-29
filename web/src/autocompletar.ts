@@ -6,6 +6,8 @@
 // combina com ela (variáveis da folha, funções, constantes e unidades do catálogo do motor) e quais teclas fecham a
 // lista sem inserir. A lista nunca rouba o foco da fórmula. Testes: testes/autocompletar.test.mjs.
 
+import { t } from './textos.ts';
+import nomes from './nomes.json' with { type: 'json' };
 import { marcasNoTexto } from './folha/mensagensPapel.ts';
 
 export type TipoItem = 'variavel' | 'funcao' | 'constante' | 'unidade';
@@ -17,7 +19,7 @@ export interface ItemCatalogo {
 
 export const MAX_SUGESTOES = 8;
 const ORDEM: Record<TipoItem, number> = { variavel: 0, funcao: 1, constante: 2, unidade: 3 };
-export const ROTULO_TIPO: Record<TipoItem, string> = { variavel: 'variável', funcao: 'função', constante: 'constante', unidade: 'unidade' };
+export const ROTULO_TIPO: Record<TipoItem, string> = { variavel: t('autocompletar.variavel'), funcao: t('autocompletar.funcao'), constante: t('autocompletar.constante'), unidade: t('autocompletar.unidade') };
 
 /** As letras logo antes do cursor (no LaTeX até o cursor), ou '' se não há palavra sendo digitada.
  *  Um comando LaTeX (\cdot, \sin) não conta: é o editor que o escreveu. */
@@ -27,6 +29,26 @@ export function palavraAntesDoCursor(latexAteCursor: string): string {
   // dentro de um subscrito aberto (R_{2...), o índice não é nome a completar
   if (/_\{?$/.test(latexAteCursor.slice(0, latexAteCursor.length - m[2].length))) return '';
   return m[2];
+}
+
+/** O campo de fórmula, no que interessa à lista. */
+export interface CampoDaLista {
+  position: number; getValue(de: number, ate: number, formato: 'latex'): string;
+  _mathfield?: { model?: { at?(posicao: number): { parentBranch?: unknown; parent?: { type?: string } } | undefined } };
+}
+
+/** O que está escrito antes do cursor, com a divisa das partes marcada por uma chave. O editor devolve só as letras quando o cursor está dentro de uma parte: em m/V, com o cursor
+ *  no V, diz `mV`, e a sugestão apagava a fração inteira. A palavra é feita das letras vizinhas na mesma parte: numerador, denominador, expoente, índice, raiz, limite ou célula. */
+export function textoAntesDoCursor(campo: CampoDaLista): string {
+  const simbolos: Record<string, string> = { mu: 'μ', Omega: 'Ω', degree: '°' };
+  const fim = campo.position, antes = campo.getValue(0, fim, 'latex')
+    .replace(/\\(mu|Omega|degree)(?![A-Za-z])\s*/g, (_, n) => simbolos[n]);
+  const junto = palavraAntesDoCursor(antes);
+  let n = 0;
+  while (n < junto.length && n < fim && /^(?:[A-Za-zΩμµ°]|\\(?:Omega|mu|degree))$/.test(campo.getValue(fim - n - 1, fim - n, 'latex').trim())) n++;
+  const lugar = campo._mathfield?.model?.at?.(fim), indice = lugar?.parentBranch === 'subscript' && lugar.parent?.type === 'subsup';
+  if (n === junto.length && !indice) return antes;
+  return antes.slice(0, antes.length - n) + (indice ? '_{' : '{') + antes.slice(antes.length - n);
 }
 
 /** O que combina com a palavra: primeiro quem começa igual (maiúscula e minúscula contam: m e M são outras
@@ -45,6 +67,30 @@ export function sugestoes(itens: ItemCatalogo[], palavra: string, limite = MAX_S
     .sort((a, b) => a.n - b.n || ORDEM[a.it.tipo] - ORDEM[b.it.tipo] || a.it.nome.length - b.it.nome.length
       || a.it.nome.localeCompare(b.it.nome))
     .slice(0, limite).map((x) => x.it);
+}
+
+/** A lista pedida antes de o catálogo chegar ainda vale? Só enquanto a pessoa está na mesma palavra: depois de um sinal, de um espaço ou de outra parte da
+ *  conta, ela abriria no meio da digitação. */
+export function listaAindaVale(antesNoPedido: string, agora: string): boolean {
+  if (agora === antesNoPedido) return true;
+  const pedida = palavraAntesDoCursor(antesNoPedido), escrita = palavraAntesDoCursor(agora);
+  return !!escrita && escrita.startsWith(pedida) && (pedida !== '' || agora.slice(0, -escrita.length) === antesNoPedido);
+}
+
+/** O que o Enter faz com a lista aberta: só insere se a pessoa andou nela com a seta para cima ou para baixo. Senão, fecha a lista e termina a fórmula: em E := m*g*h, o h é a letra
+ *  digitada, e não a hora que a lista mostra. Quem sai da letra com a seta para o lado, Home ou End também fecha. */
+export function teclaNaLista(tecla: string, andou: boolean): 'inserir' | 'fechar' | 'descer' | 'subir' | null {
+  if (tecla === 'ArrowDown') return 'descer';
+  if (tecla === 'ArrowUp') return 'subir';
+  if (tecla === 'Tab' || tecla === 'Enter' && andou) return 'inserir';
+  return ['Enter', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(tecla) || fechaSemInserir(tecla) ? 'fechar' : null;
+}
+
+/** Os argumentos da função que a linha está definindo, f(m; v) := ..., para virem primeiro na lista: ali, m é o argumento, e não o metro. `latex` na forma neutra. */
+export function argumentosDaLinha(latex: string): ItemCatalogo[] {
+  const m = /^[^=]*?(?:\\left)?\((.*?)(?:\\right)?\)\s*(?::=|\\coloneqq?(?![a-zA-Z]))/.exec(latex);
+  return (m?.[1] ?? '').split(';').map((a) => a.replace(/\\[:,; ]/g, '').trim()).filter((a) => /^(?:\\[a-zA-Z]+|\p{L}[\p{L}\d]*)(?:_\{?[\p{L}\d]+\}?)?$|^\\(?:mathrm|operatorname)\{[\p{L}\d]+\}$/u.test(a))
+    .map((a) => ({ nome: nomeSimples(a), tipo: 'variavel' as const, inserir: a, titulo: nomeSimples(a), descricao: t('autocompletar.argumento'), definicao: null, busca: [nomeSimples(a)] }));
 }
 
 /** Teclas que fecham a lista sem inserir: espaço e operadores. */
@@ -80,7 +126,7 @@ export function variaveisDaFolha(regioes: { id: string; tipo: string; conteudo: 
     if (!nome || vistos.has(nome)) continue;
     vistos.add(nome);
     const v = valores[r.id], marcas = marcasNoTexto(resultados[r.id]);
-    saida.push({ nome, tipo: 'variavel', inserir: latex, titulo: nome, descricao: 'definida na folha',
+    saida.push({ nome, tipo: 'variavel', inserir: latex, titulo: nome, descricao: t('autocompletar.definida_folha'),
       definicao: v ? `${latex}=${v}` : null, busca: [nome],
       ...(v && resultados[r.id]?.selo ? { selo: resultados[r.id].selo } : {}), ...(v && marcas.nota && !marcas.informativa ? { aviso: marcas.nota } : {}) });
   }
@@ -110,7 +156,7 @@ export function funcoesDaFolha(regioes: { id: string; tipo: string; conteudo: st
     vistos.add(nome);
     const assinatura = `${nome}(${args.join('; ')})`;
     saida.push({ nome, tipo: 'funcao', inserir: `${latexNome}\\left(${args.map(() => '#?').join(';')}\\right)`, titulo: assinatura,
-      descricao: 'função definida na folha', definicao: r.conteudo, uso: assinatura, busca: [nome] });
+      descricao: t('autocompletar.funcao_definida_folha'), definicao: r.conteudo, uso: assinatura, busca: [nome] });
   }
   return saida;
 }
@@ -125,12 +171,70 @@ function emOrdem(itens: ItemCatalogo[]): ItemCatalogo[] {
   return [...itens].sort((a, b) => ORDEM[a.tipo] - ORDEM[b.tipo] || a.nome.localeCompare(b.nome, 'pt-BR'));
 }
 
+/** As letras depois do cursor, sem ultrapassar o fator, o expoente ou o ramo. */
+export function fimDoNome(campo: any): { fim: number; resto: string } {
+  const modelo = campo._mathfield?.model;
+  let fim = campo.position, resto = '', direita = modelo?.at(fim)?.rightSibling;
+  while (direita && /^\p{L}$/u.test(direita.value ?? '')) {
+    fim = modelo.offsetOf(direita);
+    resto += direita.value;
+    direita = direita.rightSibling;
+  }
+  return { fim, resto };
+}
+
+/** O catálogo mostra só alguns exemplos com prefixo. Os nomes válidos vêm das tabelas do motor. */
+export function unidadeInteira(palavra: string): boolean {
+  const u = palavra.replaceAll('µ', 'μ').replaceAll('Ω', 'Ω').replaceAll('ohm', 'Ω');
+  return nomes.unidades.includes(u) || nomes.prefixos.includes(u[0]) && nomes.com_prefixo.includes(u.slice(1));
+}
+
+/** Um valor fechado antes do símbolo permite oferecer a grafia com prefixo que ainda não consta do catálogo.
+ *  O LaTeX parcial não indica a fronteira do denominador e a letra de um comando não faz parte do número. */
+export function aposNumero(antes: string, palavra: string, campo?: any): boolean {
+  if (!palavra) return false;
+  const modelo = campo?._mathfield?.model;
+  if (!modelo) {
+    const prefixo = antes.slice(0, -palavra.length).replace(/(?:\s|\\[:;,! ])+$/, '');
+    return /(?:^|[^\p{L}\d_])\d+$/u.test(prefixo);
+  }
+  let a = modelo.at(campo.position - palavra.length);
+  while (a?.type === 'space' || a?.type === 'spacing') a = a.leftSibling;
+  if (a?.type === 'genfrac' || a?.type === 'surd' || a?.type === 'leftright' && a.leftDelim === '(') return true;
+  if (a?.type === 'subsup') {
+    const pot = a.branch?.('superscript')?.filter((x: any) => x.type !== 'first');
+    return !!pot?.length && pot.every((x: any) => /^[+\-−\d.,]$/.test(x.value ?? ''));
+  }
+  if (!/^\d$/.test(a?.value ?? '')) return false;
+  while (a && /^\d$/.test(a.value ?? '')) a = a.leftSibling;
+  if (/^[eE]$/.test(a?.value ?? '')) return /^\d$/.test(a?.leftSibling?.value ?? '');
+  return !/^\p{L}$/u.test(a?.value ?? '');
+}
+
+/** A grafia de uma unidade só pode mudar com escolha explícita. Funções aceitam nomes locais, como sen e tg. */
+export function podeCompletar(item: ItemCatalogo, palavra: string): boolean {
+  return item.tipo !== 'unidade' || item.nome.startsWith(palavra);
+}
+
 /** O que a lista mostra, conforme o modo e a palavra antes do cursor. */
-export function itensDaLista(itens: ItemCatalogo[], palavra: string, modo: ModoLista): ItemCatalogo[] {
+export function itensDaLista(itens: ItemCatalogo[], palavra: string, modo: ModoLista, naUnidade = false, comNumero = true): ItemCatalogo[] {
+  if (naUnidade) itens = itens.filter(i => i.tipo === 'unidade');
   if (modo === 'funcoes') {
     const funcoes = itens.filter((i) => i.tipo === 'funcao');
     return palavra ? sugestoes(funcoes, palavra, MAX_LISTA) : emOrdem(funcoes).slice(0, MAX_LISTA);
   }
   if (modo === 'tudo' && !palavra) return emOrdem(itens).slice(0, MAX_SUGESTOES);
-  return sugestoes(itens, palavra);
+  const lista = sugestoes(itens, palavra);
+  if (!unidadeInteira(palavra) || lista[0]?.nome === palavra) return lista;
+  if (!naUnidade) {
+    if (!comNumero || itens.some(i => i.tipo !== 'unidade' && i.nome.startsWith(palavra))) return lista;
+    // Antes da chegada do catálogo, não antecipar uma unidade se há um nome concorrente.
+    if (!itens.some(i => i.tipo === 'unidade') && [...nomes.funcoes, ...nomes.constantes].some(n => n.startsWith(palavra))) return lista;
+  }
+  // Tab sem escolha explícita nunca troca mPa por MPa ou kH por kHz. A alternativa continua na lista.
+  const exata = itens.find(it => it.nome === palavra) ?? {
+    tipo: 'unidade' as const, nome: palavra, titulo: palavra, descricao: '', busca: [palavra],
+    inserir: "\\left\\lbrack \\mathrm{" + palavra + "}\\right\\rbrack ",
+  };
+  return [exata, ...lista.filter(i => i !== exata)].slice(0, MAX_SUGESTOES);
 }

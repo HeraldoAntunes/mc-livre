@@ -60,13 +60,19 @@ def test_o_intervalo_contem_o_valor(formula, certo):
 
 
 @pytest.mark.parametrize("formula", [
-    "integral(exp(-(1000*(x-1/3))^2);x;0;1) =", "integral(sqrt(x);x;0;4) =", "integral(ln(x);x;0;1) =",
-    "integral(exp(-x^2);x;0;∞) =", "integral(se(x<1;sen(x);cos(x));x;0;2) =", "integral(abs(sen(x));x;0;4) =",
-    "integral(sen(x);x;0;π)+1 =", "integral(max(x;x^2);x;0;1) =", "integral(abs(sen(t));t;0 [rad];2 [m]/1 [m]) =",
+    "integral(exp(-(1000*(x-1/3))^2);x;0;1) =",
+    "integral(se(x<1;sen(x);cos(x));x;0;2) =", "integral(abs(sen(x));x;0;4) =",
+    "integral(abs(sen(x));x;0;π)+1 =", "integral(max(x;x^2);x;0;1) =", "integral(abs(sen(t));t;0 [rad];2 [m]/1 [m]) =",
 ])
 def test_o_que_o_intervalo_nao_prova_continua_com_aviso(formula):
     r = um(formula)
     assert r.erro or r.aviso or r.selo == ALERTA, r
+
+
+def test_area_do_seno_mais_um():
+    # Somar 1 desloca as duas pontas do cerco da área. O módulo do seno acima ainda fica de fora.
+    r = um("integral(sen(x);x;0;π)+1 =")
+    assert r.valor == "3" and r.selo == "conferido"
 
 
 @pytest.mark.parametrize("corpo, a, b", [("1/x", -1, 1), ("tg(x)", 0, 2), ("1/(x-1/3)^2", 0, 1), ("ln(x)", -1, 1), ("sqrt(x)", -1, 1)])
@@ -113,6 +119,20 @@ def test_constante_na_primitiva_nao_atrapalha_e_abs_fica_de_fora():
 def test_valor_da_folha_na_resposta_continua_com_aviso():
     r = C.calcular_formulas([("a", "a := 3"), ("b", "derivada(a*x^2;x) ->")])[-1]
     assert r.valor == "6 * x" and r.selo == ALERTA
+
+
+@pytest.mark.parametrize("formula,alvo,vizinha", [
+    # Antes ALERTA. A primitiva da raiz afim tem limite zero na ponta.
+    ("integral(sqrt(x);x;0;4) =", 16/3, "integral(sqrt(x+x^2);x;0;4) ="),
+    # Antes ALERTA. x ln(x) tende a zero pela direita.
+    ("integral(ln(x);x;0;1) =", -1, "integral(ln(2*x+x^2);x;0;1) ="),
+    # Antes ALERTA. Meia gaussiana centrada. A exponencial de quarta potência fica fora.
+    ("integral(exp(-x^2);x;0;∞) =", float(mp.sqrt(mp.pi)/2), "integral(exp(-x^4);x;0;∞) ="),
+])
+def test_nova_prova_nas_pontas(formula, alvo, vizinha):
+    r = um(formula)
+    assert r.selo == "conferido" and r.numero == pytest.approx(alvo, rel=1e-10)
+    assert um(vizinha).selo == ALERTA
 
 
 def test_o_trabalho_tem_limite():

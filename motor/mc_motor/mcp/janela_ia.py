@@ -20,6 +20,7 @@ import json
 import re
 from pathlib import Path
 
+from ..mensagens import diz
 from ..arquivo import ArquivoInvalido, ler_texto
 from ..formato import gravar_atomico
 from . import memoriais as M
@@ -41,21 +42,21 @@ def gravar_config(d: dict) -> dict:
     nivel = d.get("nivel")
     pasta = d.get("pasta", "")
     if not isinstance(permitido, bool):
-        raise Recusa("o interruptor tem de ser ligado ou desligado")
+        raise Recusa(diz("agente.interruptor_ligado_desligado", "o interruptor tem de ser ligado ou desligado"))
     if not isinstance(nivel, int) or isinstance(nivel, bool) or nivel not in NIVEIS:
-        raise Recusa("o nível vai de 1 a 4")
+        raise Recusa(diz("agente.nivel_vai_1_4", "o nível vai de 1 a 4"))
     if not isinstance(pasta, str) or len(pasta) > 260 or "\x00" in pasta:
-        raise Recusa("pasta inválida")
+        raise Recusa(diz("agente.pasta_invalida", "pasta inválida"))
     pasta = pasta.strip()
     if pasta:
         if pasta.startswith(("\\\\", "//")):
-            raise Recusa("pasta de rede não é aceita: escolha uma pasta deste computador")
+            raise Recusa(diz("agente.pasta_rede_aceita_escolha_pasta", "pasta de rede não é aceita: escolha uma pasta deste computador"))
         p = Path(pasta)
         if not p.is_absolute() or not p.is_dir():
-            raise Recusa("a pasta dos memoriais tem de existir neste computador")
+            raise Recusa(diz("agente.pasta_memoriais_existir_neste_computador", "a pasta dos memoriais tem de existir neste computador"))
         pasta = str(p.resolve())
     elif permitido:
-        raise Recusa("escolha a pasta dos memoriais antes de ligar os agentes")
+        raise Recusa(diz("agente.escolha_pasta_memoriais_antes_ligar", "escolha a pasta dos memoriais antes de ligar os agentes"))
     arquivo = pasta_de_dados() / "config.json"
     try:
         dados = json.loads(arquivo.read_text(encoding="utf-8"))
@@ -74,7 +75,7 @@ def gravar_config(d: dict) -> dict:
 def _cfg_com_pasta():
     cfg = ler_config()
     if cfg.pasta is None or not cfg.pasta.is_dir():
-        raise Recusa("escolha antes a pasta dos memoriais (menu IA → Pasta dos memoriais)")
+        raise Recusa(diz("agente.escolha_antes_pasta_memoriais_menu", "escolha antes a pasta dos memoriais (menu IA → Pasta dos memoriais)"))
     return cfg
 
 
@@ -122,18 +123,18 @@ def desfazer(d: dict) -> dict:
     caminho = caminho_seguro(cfg, d.get("arquivo"))
     nome = d.get("copia")
     if not isinstance(nome, str) or not COPIA.match(nome):
-        raise Recusa("cópia do histórico inválida")
+        raise Recusa(diz("agente.copia_historico_invalida", "cópia do histórico inválida"))
     copia = M._pasta_historico(cfg, caminho) / nome
     if not copia.is_file():
-        raise Recusa("essa cópia não está mais no histórico")
+        raise Recusa(diz("agente.nao_essa_copia_historico", "essa cópia não está mais no histórico"))
     texto = copia.read_text(encoding="utf-8")
     try:
         ler_texto(texto)
     except ArquivoInvalido as e:
-        raise Recusa(f"a cópia não abre: {e}") from e
+        raise Recusa(diz("agente.nao_copia_abre", f"a cópia não abre: {e}", e=e)) from e
     M.guardar_no_historico(cfg, caminho)  # a versão de agora não se perde
     gravar_atomico(caminho, texto)
-    M.registrar(cfg, "desfazer (professor, pela janela)", caminho, [])
+    M.registrar(cfg, diz("agente.desfazer_professor_pela_janela", "desfazer (professor, pela janela)"), caminho, [])
     return {"desfeito": relativo(cfg, caminho), "voltou_para": _hora(nome)}
 
 
@@ -148,7 +149,7 @@ ACOES = {"config": config, "gravar_config": gravar_config, "mudancas": mudancas,
 def atender(acao, dados) -> dict:
     """Pedido da janela -> resposta. Recusa vira {"recusado": "..."}; nunca lança."""
     if acao not in ACOES:
-        return {"recusado": f"ação desconhecida: {acao!r}"}
+        return {"recusado": diz("agente.acao_desconhecida", f"ação desconhecida: {acao!r}", acao=repr(acao))}
     if not isinstance(dados, dict):
         dados = {}
     try:
@@ -156,4 +157,4 @@ def atender(acao, dados) -> dict:
     except Recusa as e:
         return {"recusado": str(e)}
     except OSError as e:
-        return {"recusado": f"não consegui ler ou gravar: {e.strerror or e}"}
+        return {"recusado": diz("agente.nao_consegui_ler_gravar", f"não consegui ler ou gravar: {e.strerror or e}", e=e.strerror or e)}

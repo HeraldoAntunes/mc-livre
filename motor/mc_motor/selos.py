@@ -19,8 +19,10 @@ from operator import add, mul, sub, truediv
 import mpmath
 import sympy as sp
 
+from .mensagens import INCONCLUSIVAS, tem
 from . import intervalos as I
 from . import linear as L
+from .composicao import Origens
 
 ALERTA = "⚠ não conferido: divida o intervalo ou confira à mão"
 _OPERACOES = {"derivada", "integral"}
@@ -220,7 +222,7 @@ def _constante(v):
     return L.Parenteses(junta)
 
 
-def _so_numeros(op, r, definidos, origens, aproximados=None, aninhada=False):
+def _so_numeros(op, r, definidos, origens, aproximados=None, aninhada=False, medidas=None, locais=None):
     """A mesma operação só com números, sem nome da folha nem unidade: cada valor na unidade de base, as funções da folha abertas, e o resultado na unidade
     que a tela mostra. O motor já conferiu as dimensões. _ForaDoContrato se um nome não é um número real, ou vem de um valor sem selo."""
     from . import calculo as C
@@ -235,12 +237,22 @@ def _so_numeros(op, r, definidos, origens, aproximados=None, aninhada=False):
         if aproximados is not None and q.valor.is_Float:
             aproximados.append(q)
         v = sp.Rational(q.valor)
-        return L.Numero(str(v), Q(int(v.p), int(v.q)))
+        coeficiente = L.Numero(str(v), Q(int(v.p), int(v.q)))
+        if medidas is not None and not q.sem_dimensao:
+            # Dois fatores iguais podem ter dimensões distintas. Manter
+            # a referência protege contra a reutilização do id de um argumento.
+            medidas[id(coeficiente)] = coeficiente, q.dims
+        return coeficiente
 
     def ler(n, nomes, trocas, fundo):
         nonlocal restantes
         restantes -= 1
         _exigir(restantes >= 0)
+        if medidas is not None and isinstance(n, (L.Medida, L.Unidade)):
+            from .composicao import unidade
+            if isinstance(n, L.Unidade):
+                return numero(unidade(n.expr))
+            return L.Operacao("*", ler(n.arg, nomes, trocas, fundo), numero(unidade(n.unidade.expr)))
         if isinstance(n, L.Medida):
             if _nomes(n.arg) or _chamadas(n.arg):  # abs(x) [m]: a expressão vezes a unidade
                 return L.Operacao("*", ler(n.arg, nomes, trocas, fundo), numero(C.avaliar_grandeza(L.Medida(L.Numero("1", Q(1)), n.unidade), C.Ambiente())))
@@ -262,7 +274,7 @@ def _so_numeros(op, r, definidos, origens, aproximados=None, aninhada=False):
             return L.Graus(L.Parenteses(ler(n.arg, nomes, trocas, fundo)))
         if isinstance(n, L.Operacao):
             return L.Operacao(n.op, ler(n.esq, nomes, trocas, fundo), ler(n.dir, nomes, trocas, fundo))
-        if aninhada and isinstance(n, L.Chamada) and (n.nome, len(n.args)) in (("derivada", 3), ("integral", 4)) and n.nome not in nomes and isinstance(n.args[1], L.Nome):
+        if (aninhada or medidas is not None) and isinstance(n, L.Chamada) and (n.nome, len(n.args)) in (("derivada", 3), ("integral", 4)) and n.nome not in nomes and isinstance(n.args[1], L.Nome):
             presa = L.Nome(f"δ{restantes}")  # nome novo: em f(q) := derivada(q·x; x; 2) chamada com x, o x de fora não pode cair no de dentro
             return L.Chamada(n.nome, (ler(n.args[0], nomes, {**trocas, n.args[1].nome: presa}, fundo), presa, *(ler(a, nomes, trocas, fundo) for a in n.args[2:])))
         if isinstance(n, L.Chamada):
@@ -271,15 +283,22 @@ def _so_numeros(op, r, definidos, origens, aproximados=None, aninhada=False):
                 _exigir(n.nome not in _OPERACOES)
                 return L.Chamada(n.nome, args)
             f = nomes[n.nome][1]
-            _exigir(n.nome not in origens and isinstance(f, C._Funcao) and f.forma is None and len(args) == len(f.params) and fundo < 8)
+            _exigir(isinstance(f, C._Funcao) and f.forma is None and len(args) == len(f.params) and fundo < 8)
+            # Uma função com derivada ainda não tem ponto na declaração.
+            # Só a abrir na composição que vai provar também a derivada interna.
+            _exigir(n.nome not in origens or (medidas is not None and isinstance(f.expr, L.Chamada)
+                                              and f.expr.nome == "derivada" and f.expr.nome not in f.ambiente.nomes))
             return L.Parenteses(ler(f.expr, f.ambiente.nomes, {p: L.Parenteses(a) for p, a in zip(f.params, args)}, fundo + 1))
         _exigir(isinstance(n, L.Numero))
         return n
 
-    corpo = ler(op.args[0], definidos, {x: op.args[1]}, 0)
+    # Em v(t) := derivada(s(t); t; t), só o t do corpo está preso.
+    # O ponto e os limites leem o argumento recebido pelo chamador.
+    parametros = {nome: numero(q) for nome, q in (locais or {}).items()}
+    corpo = ler(op.args[0], definidos, {**parametros, x: op.args[1]}, 0)
     if r.unidade:
         corpo = L.Operacao("/", L.Parenteses(corpo), numero(C.avaliar_grandeza(L.ler_expressao(f"1 [{r.unidade}]"), C.Ambiente())))
-    return L.Chamada(op.nome, (corpo, op.args[1], *(ler(a, definidos, {}, 0) for a in op.args[2:])))
+    return L.Chamada(op.nome, (corpo, op.args[1], *(ler(a, definidos, parametros, 0) for a in op.args[2:])))
 
 
 def _com_prazo(conta):
@@ -339,20 +358,38 @@ def _por_intervalo(op, motor: Q, definidos, r, opcoes: dict) -> bool:
     # algarismos que a tela mostra: dez de fábrica, ou os inteiros mais as casas pedidas; e mais dois de guarda
     inteiros = max(0, len(str(int(abs(motor)))) if abs(motor) >= 1 else 0)
     mostrados = max(I.ESTREITO, inteiros + max(0, opcoes.get("casas") or 0) + 2)
-    menor, maior = I.envolver(op, definidos, float(abs(motor)) or 1.0, mostrados)
+    limites = I.envolver(op, definidos, float(abs(motor)) or 1.0, mostrados)
+    return _confere_faixa(op, limites, motor, r, opcoes, mostrados)
+
+
+def _confere_faixa(op, limites, motor, r, opcoes, mostrados):
+    menor, maior = limites
     if not all(_na_tela(v, r, opcoes) for v in ((menor, maior) if motor else (motor,))):
         return False
     if motor == 0:
-        # zero exige igualdade: o intervalo é só o zero, ou a primitiva exata se anula e o intervalo contém o zero
-        return menor == maior == 0 or (menor <= 0 <= maior and maior - menor <= Q(1, _TOLERANCIA) and _primitiva_se_anula(op))
+        # Zero exige faixa pontual ou identidade exata dentro de uma faixa estreita.
+        return menor == maior == 0 or (menor <= 0 <= maior and maior - menor <= Q(1, _TOLERANCIA) and _zero_provado(op))
     folga = 2*abs(motor)/10**mostrados
     return maior - menor <= folga and menor - folga <= motor <= maior + folga
 
 
-def _primitiva_se_anula(op) -> bool:
+def _zero_provado(op) -> bool:
     from . import calculo as C
     from . import identidade
     from . import simbolico as S
+    if op.nome == "derivada":
+        def derivada():
+            x = op.args[1].nome
+            corpo = _expressao(op.args[0], {x})
+            ponto = _expressao(op.args[2], set())
+            if (corpo.has(sp.Float) or ponto.has(sp.Float) or not ponto.is_real
+                    or any(not isinstance(g, (sp.sin, sp.cos, sp.exp)) for g in corpo.atoms(sp.Function))):
+                return False
+            # O domínio já foi verificado sobre a escrita original por I.envolver.
+            v = sp.diff(corpo, sp.Symbol(x)).subs(sp.Symbol(x), ponto)
+            return v == sp.S.Zero
+
+        return S.com_prazo(derivada, 0.30) is True
     if op.nome != "integral":
         return False
 
@@ -371,6 +408,68 @@ def _primitiva_se_anula(op) -> bool:
     return _com_prazo(conta)
 
 
+def _multiplo(op, definidos, r, opcoes):
+    """Cercar primeiro a integral e depois o produto. O fator não entra no integrando."""
+    from . import prova_trechos as P
+    P.exigir(op.op in ("*", "×", "/") and not r.unidade)
+    integral, fator = P.simples(op.esq), P.simples(op.dir)
+    if op.op != "/" and not isinstance(integral, L.Chamada):
+        fator, integral = integral, fator
+    P.exigir(isinstance(integral, L.Chamada) and integral.nome == "integral" and len(integral.args) == 4)
+    P.exigir(not (_nomes(op) | _chamadas(op)) & set(definidos))
+    x = I._racional(fator)
+    if x:
+        k = P.limitado(x)
+        limites = (k, k)
+    else:
+        P.exigir(fator in (L.Nome("π"), L.Nome("pi")))
+        conta = I._Conta(None, {})
+        limites = I._pontas(conta.aberto(conta.iv.pi))
+    if op.op == "/":
+        limites = tuple(1/v for v in limites)
+    motor = Q(r.preciso)
+    P.exigir(Q(1, _LIMITE) <= abs(motor) <= _LIMITE)
+    casas = max(I.ESTREITO, len(str(int(abs(motor)))) + max(0, opcoes.get("casas") or 0) + 2)
+    try:
+        faixa = I.envolver(integral, {}, float(abs(motor/limites[0])), casas)
+    except (I.Fora, ArithmeticError):
+        faixa = P.envolver(integral)
+    valores = [a*b for a in faixa for b in limites]
+    return _confere_faixa(integral, (min(valores), max(valores)), motor, r, opcoes, casas)
+
+
+def _faixa_exata(op):
+    from . import calculo as C, curto, prova_trechos as P, simbolico as S
+    primitiva = P.primitiva_segura(op)
+    exato = curto._valor_provado(op, None, C.Ambiente(), primitiva=primitiva)
+    if exato is None or not exato.is_real or not exato.is_finite or exato.has(sp.Float):
+        raise I.Fora
+    # O valor exato precisa caber entre limites que concordem também
+    # com todos os algarismos que aparecem na tela.
+    arvore = S._Escritor("i").no(exato)
+    conta = I._Conta(None, {})
+    return I._pontas(conta.em(arvore, conta.iv.mpf(0), 1)[0])
+
+
+def _composta(op, r, definidos, opcoes, origens, pedida):
+    from . import composicao, simbolico as S
+    try:
+        motor = Q(r.preciso)
+        if motor and not Q(1, _LIMITE) <= abs(motor) <= _LIMITE:
+            return False
+        casas = max(I.ESTREITO, len(str(int(abs(motor)))) + max(0, opcoes.get("casas") or 0) + 2)
+        limites = S.com_prazo(lambda: composicao.envolver(op, definidos, origens, casas+2, r, pedida, opcoes), 0.30)
+        if not motor:
+            return limites == (0, 0) and _na_tela(Q(0), r, opcoes)
+        # O campo preciso é decimal. Só aceitar o arredondamento das
+        # próprias pontas para essa escrita, sem ampliar o cerco por folga.
+        from . import calculo as C
+        baixo, alto = (Q(str(C._aproximar_real(sp.Rational(v)))) for v in limites)
+        return baixo <= motor <= alto and _confere_faixa(op, limites, motor, r, opcoes, casas)
+    except Exception:
+        return False  # sem uma das provas ou sem tempo, preservar o aviso
+
+
 def conferir(no, r, definidos, opcoes: dict | None = None, origens=frozenset()):
     """Somente a concordância das duas vias com o valor interno autoriza o selo."""
     if isinstance(no, L.Simbolica) or (isinstance(no, L.Definicao) and no.simbolica):
@@ -383,11 +482,22 @@ def conferir(no, r, definidos, opcoes: dict | None = None, origens=frozenset()):
             or r.tipo_valor != "real" or not r.preciso):
         return False
     op = no.expr
+    from . import confirmar
+    folha = confirmar.folha()
+    if folha is not None and folha.zero_provado is op and not r.unidade and not Q(r.preciso):
+        return _na_tela(Q(0), r, opcoes or {})
     while isinstance(op, L.Parenteses):
         op = op.expr
+    if isinstance(op, L.Operacao):
+        try:
+            return _multiplo(op, definidos, r, opcoes or {})
+        except (I.Fora, ArithmeticError, TypeError, ValueError, AttributeError):
+            return _composta(op, r, definidos, opcoes or {}, origens, getattr(no, "unidade", None))
     if not isinstance(op, L.Chamada) or op.nome not in _OPERACOES or op.nome in definidos:
-        return False
+        return _composta(op, r, definidos, opcoes or {}, origens, getattr(no, "unidade", None))
     d = op.nome == "derivada"
+    if d and op.args and "derivada" in _chamadas(op.args[0]):
+        return _composta(op, r, definidos, opcoes or {}, origens, getattr(no, "unidade", None))
     if len(op.args) != (3 if d else 4) or not isinstance(op.args[1], L.Nome):
         return False
     trocada = bool(r.unidade or getattr(no, "unidade", None) or _nomes(op) & set(definidos) - {op.args[1].nome} or _chamadas(op) & set(definidos)
@@ -398,7 +508,27 @@ def conferir(no, r, definidos, opcoes: dict | None = None, origens=frozenset()):
         if _duas_contas(op, r, definidos, opcoes or {}, d):
             return True
         # em unidade de base os números vão de 10⁻⁸ m⁴ a 10⁶ J, e as duas contas recusam escalas assim; o intervalo cerca o valor em qualquer uma
-        return trocada and _por_intervalo(op, Q(r.preciso), definidos, r, opcoes or {})
+        if trocada:
+            try:
+                if _por_intervalo(op, Q(r.preciso), definidos, r, opcoes or {}):
+                    return True
+            except (I.Fora, ArithmeticError):
+                pass
+        from . import prova_trechos
+        motor = Q(r.preciso)
+        if not motor or abs(motor) > _LIMITE or abs(motor) < Q(1, _LIMITE):
+            return False
+        mostrados = max(I.ESTREITO, len(str(int(abs(motor)))) + max(0, (opcoes or {}).get("casas") or 0) + 2)
+        try:
+            limites = prova_trechos.envolver(op)
+        except I.Fora:
+            from . import fronteiras
+            try:
+                limites = fronteiras.envolver(op)
+            except I.Fora:
+                from . import simbolico as S
+                limites = S.com_prazo(lambda: _faixa_exata(op), 0.30)
+        return _confere_faixa(op, limites, motor, r, opcoes or {}, mostrados)
     except Exception:
         # Uma falha da verificação suplementar nunca invalida o número já entregue pelo motor.
         return False
@@ -448,18 +578,39 @@ def _usa_calculo(no, origens):
     return False
 
 
-def marcar(r, no, origens, definidos, opcoes: dict | None = None):
+def _seta_numerica(no, r, definido, opcoes, origens, validado):
+    """A trava já comparou a forma exata. Ainda falta provar o valor do =."""
+    from . import calculo as C, unidades as U
+    if (not isinstance(validado, U.Grandeza) or validado.avisos or r.aviso or r.erro
+            or r.tipo_valor != "simbolico" or r.dimensao):
+        return False
+    pergunta = L.Pergunta(no.expr)
+    resposta = C.Resultado(r.id, r.formula)
+    C._mostrar(resposta, validado, None, opcoes or {}, C._forma_pedida(no.expr))
+    return conferir(pergunta, resposta, definido, opcoes, origens)
+
+
+def marcar(r, no, origens, definidos, opcoes: dict | None = None, validado=None):
     """A origem segue as definições na ordem da folha, inclusive as funções capturadas.
-    Uma operação composta ou dependente fica fora do contrato de resultado direto."""
+    Uma operação composta precisa de prova para todas as parcelas."""
     relacionado = _usa_calculo(no, origens)
-    if relacionado and (r.valor is not None or r.grafico or r.tabela or r.valores_latex):
-        r.selo = "conferido" if conferir(no, r, definidos, opcoes, origens) else ALERTA
+    if relacionado and (r.valor is not None or r.grafico or r.tabela or r.valores_latex) and not (isinstance(no, L.Simbolica) and tem(r.aviso or "", "condicoes.seta_nao_conferida")):
+        # a seta que não se conferiu já diz isso, e dividir o intervalo não muda uma resposta exata
+        certo = conferir(no, r, definidos, opcoes, origens)
+        if not certo and validado is not None:
+            try:
+                certo = _seta_numerica(no, r, definidos, opcoes, origens, validado)
+            except Exception:
+                certo = False  # a prova suplementar só pode mudar o selo
+        r.selo = "conferido" if certo else ALERTA
     if isinstance(no, (L.Definicao, L.DefinicaoDeElemento, L.DefinicaoDeFuncao)) and r.nome_interno:
-        if relacionado and r.selo != "conferido":  # o valor conferido vale como um número escrito na folha
+        if relacionado and isinstance(no, L.Definicao) and isinstance(origens, Origens) and no.nome in definidos:
+            origens.registrar(no, r, definidos)
+        if relacionado and r.selo != "conferido":
             origens.add(no.nome)
         else:
             origens.discard(no.nome)
     if not relacionado:
         return
-    if r.selo is None and any(m in (r.erro or r.aviso or "") for m in ("inconclusivo", "demorou demais", "não convergiu")):
+    if r.selo is None and tem(r.erro or r.aviso or "", *INCONCLUSIVAS):
         r.selo = "inconclusivo"

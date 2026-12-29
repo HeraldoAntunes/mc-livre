@@ -53,8 +53,8 @@ test('o comando está nos dois estilos, tem ícone, e a janela aceita os mesmos 
   assert.ok(CATALOGO.tabela_dados && fs.existsSync(new URL('../icones/tabela.svg', import.meta.url)));
   const rust = fs.readFileSync(new URL('../../janela/src/dialogo.rs', import.meta.url), 'utf8');
   const caixa = fs.readFileSync(new URL('../src/folha/caixaArquivo.ts', import.meta.url), 'utf8');
-  assert.match(rust, /"tabela" => [\s\S]*?&\["csv", "txt", "tsv"\]/);
-  assert.match(caixa, /tabela: [^\n]*'\.csv', '\.txt', '\.tsv'/);
+  assert.match(rust, /"tabela" => [\s\S]*?&\["csv", "txt", "tsv", "xlsx"\]/);
+  assert.match(caixa, /tabela: [^\n]*'\.csv', '\.txt', '\.tsv'\][^\n]*\['\.xlsx'\]/);
 });
 
 test('o papel e a imagem dizem quantas linhas ficaram recolhidas', () => {

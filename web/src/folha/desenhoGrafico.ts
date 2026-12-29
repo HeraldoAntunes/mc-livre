@@ -12,7 +12,7 @@ export type Marcador = 'nenhum' | 'circulo' | 'quadrado' | 'triangulo';
 export interface Serie {
   nome: string; x: (number | null)[]; y: (number | null)[]; modo: 'linha' | 'pontos';
   // Pares inclusivos na ordem da malha, inclusive para curvas que voltam no eixo x.
-  tracado?: { trechos: [number, number][]; incerto?: boolean; aviso?: string;
+  tracado?: { trechos: [number, number][]; incerto?: boolean; aviso?: string; aviso_partes?: Parte[];
     indefinidos?: number[]; fora_escala?: number[]; refinar?: number[];
     descontinuidades?: {em:number; tipo:string}[]; intervalo?: [number, number]; parametro?: string | null };
   motivos?: Record<string, string>; // índice do ponto sem valor -> por quê, quando o motor sabe
@@ -31,6 +31,9 @@ export interface DadosGrafico {
   vista?: [number, number]; // azimute e elevação, em graus
 }
 
+import { t } from '../textos.ts';
+import { calculadoEscrito, linearNaTela } from '../naTela.ts';
+import { dizer, doMotor, type Parte } from '../mensagens.ts';
 import { desenharGrafico3D, type Dados3D } from './grafico3d.ts';
 import { explicar, type Explicacao, type Vazio } from './explicaGrafico.ts';
 
@@ -56,12 +59,17 @@ export function esc(texto: string): string {
   return texto.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
+/** O nome que a série tem quando a pessoa não deu um: a expressão, na escrita do idioma (o motor a manda na do arquivo). */
+export function nomeDaSerie(s: { nome: string; tipo?: string }): string {
+  return s.tipo === 'pontos' ? t('grafico.pontos_soltos') : linearNaTela(s.nome);
+}
+
 /** Número para os eixos: até 4 algarismos significativos, vírgula decimal. */
 export function formatarNumero(v: number): string {
   if (v === 0) return '0';
   const a = Math.abs(v);
   const texto = a >= 1e5 || a < 1e-3 ? v.toExponential(2).replace(/\.?0+e/, 'e').replace('e+', 'e') : String(Number(v.toPrecision(4)));
-  return texto.replace('.', ',');
+  return calculadoEscrito(texto.replace('.', ','));
 }
 
 /** Marcas do eixo: 1, 2 ou 5 vezes uma potência de 10 (linear); as décadas (log). */
@@ -97,7 +105,7 @@ function rotulos(min: number, max: number, escala: 'linear' | 'log') {
   const valores = marcas(min, max, escala);
   const curtos = valores.map(formatarNumero);
   const distintos = new Set(curtos).size === valores.length;
-  return valores.map((v, i) => ({ v, texto: distintos ? curtos[i] : String(v).replace('.', ',') }));
+  return valores.map((v, i) => ({ v, texto: distintos ? curtos[i] : calculadoEscrito(String(v).replace('.', ',')) }));
 }
 
 function limites(valores: number[], escala: 'linear' | 'log'): [number, number] {
@@ -118,9 +126,24 @@ export function textoDaLegenda(t: string): string {
   return limpo.length > LEGENDA.maxLetras ? limpo.slice(0, LEGENDA.maxLetras - 1) + '…' : limpo;
 }
 
+/** O texto em larguras de letra: o ideograma, o sinal largo e o hangul ocupam perto de duas. */
+export const larguraEmLetras = (t: string) => t.length + 0.8 * (t.match(/[\u1100-\u11ff\u2e80-\ua4cf\uac00-\ud7af\uf900-\ufaff\uff00-\uff60]/g)?.length ?? 0);
+
+const LETRA_DO_TITULO = 0.6; // largura média de uma letra em negrito, em partes do tamanho dela
+/** O tamanho da letra com que o título ou o rótulo cabe em `espaco` px, e a largura a forçar quando nem a menor letra basta. O que já cabe fica como sempre. */
+export function letraQueCabe(texto: string, espaco: number, tam: number, menor = 7): { tam: number; largura: number; apertar: boolean } {
+  const cheia = larguraEmLetras(texto) * LETRA_DO_TITULO, t = cheia * tam <= espaco ? tam : Math.max(menor, Math.floor(espaco / cheia * 10) / 10);
+  return { tam: t, largura: Math.min(cheia * t, espaco), apertar: cheia * t > espaco };
+}
+/** Os atributos do texto que tem de caber em `espaco` px. */
+export function paraCaber(texto: string, espaco: number, tam: number): string {
+  const l = letraQueCabe(texto, espaco, tam);
+  return (l.tam === tam ? '' : ` font-size="${l.tam}"`) + (l.apertar ? ` textLength="${Math.floor(espaco)}" lengthAdjust="spacingAndGlyphs"` : '');
+}
+
 /** Largura e altura da caixa (px), pelo número de letras: a mesma conta na tela, no PDF e na cópia como imagem. */
 export function tamanhoDaLegenda(nomes: string[]): [number, number] {
-  const letras = Math.max(1, ...nomes.map((n) => textoDaLegenda(n).length));
+  const letras = Math.max(1, ...nomes.map((n) => larguraEmLetras(textoDaLegenda(n))));
   return [Math.ceil(LEGENDA.folga * 2 + LEGENDA.amostra + 4 + letras * LEGENDA.letra), LEGENDA.folga * 2 + nomes.length * LEGENDA.linha];
 }
 
@@ -194,9 +217,11 @@ const nomeadasDe = (d: DadosGrafico) => d.series.map((s, i) => ({ s, i })).filte
 const legendaAoLado = (d: DadosGrafico) => !nomeadasDe(d).length && d.series.length > 1;
 
 function avisoDaCurva(d: DadosGrafico): string | undefined {
-  return d.series.find(s => s.tracado?.incerto)?.tracado?.aviso ?? d.series.find(s => s.tracado?.aviso)?.tracado?.aviso;
+  const dito = (d.series.find(s => s.tracado?.incerto && s.tracado.aviso) ?? d.series.find(s => s.tracado?.aviso))?.tracado;
+  return dito?.aviso_partes ? dizer(dito.aviso_partes) : dito?.aviso && doMotor(dito.aviso);
 }
 
+const LETRA_AVISO = 6.6; // a do aviso, em negrito; em gráfico estreito a letra diminui para caber
 const LETRA_PORQUE = 5.6; // largura média de uma letra da explicação, em px
 
 /** O quadro, a explicação do que ficou vazio (explicaGrafico.ts) e o que dela vai embaixo, por não caber dentro do pedaço vazio. */
@@ -207,9 +232,9 @@ export function quadroDoGrafico(d: DadosGrafico, largura = 480, altura = 320): Q
   explicacao.vazios = explicacao.vazios.filter((v) => v.ate > q.x0 && v.de < q.x1 && cabe(v));
   if (aviso || !fora.length) return { ...q, explicacao, embaixo: '' };
   // dois pedaços iguais no motivo (√(x²−1) tem um só; ln|…| pode ter vários): os primeiros, e quantos mais
-  const texto = fora.slice(0, 2).map((v) => v.linhas.slice(0, 2).join(' ')).join('; ') + (fora.length > 2 ? `; e mais ${fora.length - 2}` : '');
+  const texto = fora.slice(0, 2).map((v) => v.linhas.slice(0, 2).join(' ')).join('; ');
   const causa = fora.every((v) => v.linhas[2] && v.linhas[2] === fora[0].linhas[2]) ? `: ${fora[0].linhas[2]}` : '';
-  return { ...quadroCom(d, largura, altura, 1), explicacao, embaixo: texto + causa };
+  return { ...quadroCom(d, largura, altura, 1), explicacao, embaixo: (fora.length > 2 ? t('grafico.vazio.e_mais', { pedacos: texto, n: fora.length - 2 }) : texto) + causa };
 }
 
 /** O gráfico inteiro como SVG (texto), do tamanho pedido em px. o 3D (`tres_d`) vai para grafico3d.ts, pela mesma
@@ -222,7 +247,7 @@ export function desenharGrafico(d: DadosGrafico, largura = 480, altura = 320): s
   const grade = d.grade !== false;
   const dentro = (xv: number, yv: number) => xv >= x0 && xv <= x1 && yv >= y0 && yv <= y1;
   const p: string[] = [`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${largura} ${altura}" width="${largura}" height="${altura}" font-family="Segoe UI, sans-serif" font-size="11">`];
-  if (d.titulo) p.push(`<text x="${largura / 2}" y="18" text-anchor="middle" font-size="13" font-weight="600">${esc(d.titulo)}</text>`);
+  if (d.titulo) p.push(`<text x="${largura / 2}" y="18" text-anchor="middle"${paraCaber(d.titulo, largura - 12, 13) || ' font-size="13"'} font-weight="600">${esc(d.titulo)}</text>`);
   const eixoX = rotulos(x0, x1, d.escala_x);
   const comprimento = Math.max(...eixoX.map(({ texto }) => texto.length * 6.5 + 6));
   let ultimo = -Infinity;
@@ -245,9 +270,9 @@ export function desenharGrafico(d: DadosGrafico, largura = 480, altura = 320): s
   }
   p.push(`<rect x="${m.esq}" y="${m.cima}" width="${larg}" height="${alt}" fill="none" stroke="#5a5a55"/>`);
   const rotuloX = `${d.rotulo_x || d.nome_x || 'x'}${d.unidade_x ? ` [${d.unidade_x}]` : ''}`;
-  p.push(`<text x="${m.esq + larg / 2}" y="${altura - 8 - rodape}" text-anchor="middle">${esc(rotuloX)}</text>`);
+  p.push(`<text x="${m.esq + larg / 2}" y="${altura - 8 - rodape}" text-anchor="middle"${paraCaber(rotuloX, 2 * Math.min(m.esq + larg / 2, largura - m.esq - larg / 2) - 8, 11)}>${esc(rotuloX)}</text>`);
   const rotuloY = [d.rotulo_y, d.unidade_y ? `[${d.unidade_y}]` : ''].filter(Boolean).join(' ');
-  if (rotuloY) p.push(`<text x="14" y="${m.cima + alt / 2}" text-anchor="middle" transform="rotate(-90 14 ${m.cima + alt / 2})">${esc(rotuloY)}</text>`);
+  if (rotuloY) p.push(`<text x="14" y="${m.cima + alt / 2}" text-anchor="middle"${paraCaber(rotuloY, 2 * Math.min(m.cima + alt / 2, altura - m.cima - alt / 2) - 8, 11)} transform="rotate(-90 14 ${m.cima + alt / 2})">${esc(rotuloY)}</text>`);
   // as curvas não saem do quadro quando o usuário estreita os limites
   const recorte = `quadro-grafico-${++desenhos}`;
   p.push(`<clipPath id="${recorte}"><rect x="${m.esq}" y="${m.cima}" width="${larg}" height="${alt}"/></clipPath><g clip-path="url(#${recorte})">`);
@@ -319,13 +344,13 @@ export function desenharGrafico(d: DadosGrafico, largura = 480, altura = 320): s
   }
   if (legenda) series.forEach((s, i) => {
     const { cor, esp, traco, marcador } = estilo[i];
-    const ly = m.cima + 10 + i * 16, lx = m.esq + larg + 12;
+    const ly = m.cima + 10 + i * 16, lx = m.esq + larg + 12, nome = nomeDaSerie(s);
     if (s.modo !== 'pontos') p.push(`<line x1="${lx}" y1="${ly}" x2="${lx + 16}" y2="${ly}" stroke="${cor}" stroke-width="${Math.max(esp, 2)}"${traco ? ` stroke-dasharray="${traco}"` : ''}/>`);
     if (marcador !== 'nenhum') p.push(marcadorSvg(marcador, lx + 8, ly, cor));
-    p.push(`<text x="${lx + 20}" y="${ly}" dominant-baseline="middle">${esc(s.nome.length > 18 ? s.nome.slice(0, 17) + '…' : s.nome)}</text>`);
+    p.push(`<text x="${lx + 20}" y="${ly}" dominant-baseline="middle">${esc(nome.length > 18 ? nome.slice(0, 17) + '…' : nome)}</text>`);
   });
   p.push(porQue(explicacao, embaixo, { m, larg, alt, x0, x1, fx, altura, largura }, caixaDaLegenda));
-  if (aviso) p.push(`<text x="${largura/2}" y="${altura-6}" text-anchor="middle" fill="#783d07" font-weight="600">${esc(aviso)}</text>`);
+  if (aviso) p.push(`<text x="${largura/2}" y="${altura-6}" text-anchor="middle" fill="#783d07" font-weight="600"${aviso.length * LETRA_AVISO > largura ? ` font-size="${(11 * largura / (aviso.length * LETRA_AVISO)).toFixed(1)}"` : ''}>${esc(aviso)}</text>`);
   p.push('</svg>');
   return p.join('');
 }
@@ -343,6 +368,6 @@ function porQue(e: Explicacao, embaixo: string, q: Pick<QuadroDoGrafico, 'm' | '
   if (e.tudo) bloco(e.tudo, m.esq + larg / 2, 12);
   for (const v of e.vazios) bloco(v.linhas, (fx(Math.max(v.de, q.x0)) + fx(Math.min(v.ate, q.x1))) / 2, 11);
   if (embaixo) p.push(`<text x="${q.largura / 2}" y="${q.altura - 6}" text-anchor="middle">${esc(embaixo)}</text>`);
-  if (e.cortes.length) p.push(`<text x="${(m.esq + larg).toFixed(1)}" y="${m.cima - 4}" text-anchor="end" font-size="9.5">a curva continua fora do quadro (${esc(e.cortes.join(', '))})</text>`);
+  if (e.cortes.length) p.push(`<text x="${(m.esq + larg).toFixed(1)}" y="${m.cima - 4}" text-anchor="end" font-size="9.5">${esc(t('grafico.curva_continua_fora', { limites: e.cortes.join(', ') }))}</text>`);
   return p.length ? `<g class="porque" fill="#5a5a55">${p.join('')}</g>` : '';
 }

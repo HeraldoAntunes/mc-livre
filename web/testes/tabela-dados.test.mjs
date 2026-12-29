@@ -377,6 +377,14 @@ test('na matriz, a unidade comum das colunas vai junto; as diferentes são ditas
 
 // ---------- o ataque de 24/12 ----------
 
+test('o expoente de livro no título, W·m⁻²·K⁻¹, é unidade', () => {
+  for (const [titulo, unidade] of [['h (W·m⁻²·K⁻¹)', 'W*m^-2*K^-1'], ['h (W⋅m⁻²⋅K⁻¹)', 'W*m^-2*K^-1'], ['v (m·s⁻¹)', 'm*s^-1'], ['v (m·s−¹)', 'm*s^-1'], ['rho (kg·m⁻³)', 'kg*m^-3'], ['a (m·s⁻²)', 'm*s^-2'], ['A (m²)', 'm^2'], ['A (m⁴)', 'm^4'], ['q (W/m²)', 'W/m^2']]) {
+    const l = lerTabela(`${titulo}\n10\n12\n15`, {}, [], new Set([...CATALOGO, 'W']));
+    assert.equal(l.colunas[0].unidade, unidade, titulo);
+    assert.doesNotMatch(saida(l).formulas[0].latex, /\^-/, titulo); // ^-2 sem chaves deixa o 2 fora do expoente
+  }
+});
+
 const linhasDe = (l) => numeros(l).map((r) => r.join(' ')).join(' | ');
 const sobre = (t, e) => lida(t, e).perguntas.map((p) => p.sobre).join();
 
@@ -479,4 +487,194 @@ test('ºC com o º do teclado: o primeiro valor da coluna não vira título', ()
   assert.deepEqual([turma.titulos, valores(turma)], [true, ['7,5', '8,0']]);
   // só a primeira com unidade: pode ser título, mas nunca calado
   assert.ok(ler('25 ºC', '30').avisos.some((a) => a.includes('lida como título')));
+});
+
+test('unidade em cada célula, com mais de uma coluna: vai para a coluna, com aviso; na dúvida, fica como está', () => {
+  const C = new Set(['°C', 'V', 'A', 'kg', 'g', 'm', 's', '%']), ler = (t, e = {}) => lerTabela(t, e, [], C), cols = (l) => l.colunas.map((c) => [c.nome, c.unidade, c.usar]);
+  let l = ler('T\tV\n25 ºC\t1,5\n30 ºC\t2,5');
+  assert.deepEqual([numeros(l), cols(l), l.perguntas], [[['25', '1,5'], ['30', '2,5']], [['T', '°C', true], ['V', '', true]], []]);
+  assert.ok(l.avisos.some((a) => a === 'A unidade °C saiu das células da coluna 1 e foi para a coluna.'), l.avisos.join());
+  assert.match(saida(l).formulas[0].latex, /25\\\\30\\end\{bmatrix\}\\left\\lbrack \\mathrm\{°C\}/);
+  l = ler('25 ºC\t10 kg\n30 ºC\t12 kg'); // sem título, a primeira linha é de dados
+  assert.deepEqual([l.titulos, numeros(l), l.colunas.map((c) => c.unidade), l.perguntas], [false, [['25', '10'], ['30', '12']], ['°C', 'kg'], []]);
+  l = ler('Tensão (V);t\n1,5 V;1\n\n2,5 V;2'); // o título confirma, e a linha em branco não atrapalha
+  assert.deepEqual([numeros(l), l.colunas[0].unidade], [[['1,5', '1'], ['2,5', '2']], 'V']);
+  assert.throws(() => ler('Massa (g)\tt\n1 kg\t1\n2 kg\t2'), /O título diz g, e as células dizem kg/);
+  for (const t of ['Turma\tNota\n7 A\t8,5\n8 A\t9', 'Turma\tNota\n1ºC\t8,5\n2ºC\t9', 'x\ty\n1 kg\t1\n2 g\t2', 'x\ty\n1 zz\t1\n2 zz\t2']) { // turma, unidades diferentes, unidade desconhecida
+    const d = ler(t); assert.deepEqual([d.colunas[0].usar, d.colunas[0].unidade, d.colunas[1].usar], [false, '', true], t); assert.ok(d.avisos.some((a) => /coluna 1/.test(a)), t);
+  }
+});
+
+test('Turma, 1ºC, 2ºC: pode ser a turma ou a temperatura, e o quadro pergunta', () => {
+  const C = new Set(['°C', 'V']), ler = (t, e = {}) => lerTabela(t, e, [], C);
+  assert.deepEqual(ler('Turma\n1ºC\n2ºC').perguntas.map((p) => [p.sobre, p.texto]), [['unidade', 'Em "1ºC", °C é unidade?']]);
+  assert.equal(ler('Turma\n1ºC\n2ºC', { unidade: true }).colunas[0].unidade, '°C');
+  assert.equal(ler('Turma\n1ºC\n2ºC', { unidade: false }).colunas[0].usar, false);
+  for (const t of ['Temperatura\n5ºC\n8ºC', 'T (°C)\n5ºC\n8ºC', '25ºC\n30ºC', '5 ºC\n8 ºC']) assert.deepEqual([ler(t).perguntas, ler(t).colunas[0].unidade], [[], '°C'], t);
+});
+
+test('um erro de digitação não parte a coluna em duas nem some como título: o quadro pergunta', () => {
+  const sobres = (t, e = {}) => lerTabela(t, e).perguntas.map((p) => p.sobre);
+  for (const t of ['12,5\n13,5\n14, 5', '12,5\n13,5\n14 ,5', '12.,5\n13,5\n14,5', '12,5\n14,5.\n13,5']) {
+    assert.deepEqual(sobres(t), ['separador'], t);
+    const s = saida(lerTabela(t, { separador: 'nenhum' })); // uma coluna: a linha com o deslize é recusada, e não lida pela metade
+    assert.match(s.recusa ?? '', /^(Linha \d|Responda)/, t);
+  }
+  for (const t of ['12..5\n13,5\n14,5\n15,5', '1.5.2\n13,5\n14,5', '12,,5\n13\n14', 'x;12..5\n1;2\n3;4']) {
+    assert.ok(sobres(t).includes('titulos'), t);
+    if (!t.startsWith('x')) assert.match(saida(lerTabela(t, { titulos: false, separador: 'nenhum' })).recusa ?? '', /^Linha 1/, t);
+  }
+  for (const t of ['7.6,47.7\n1.2,3.4', 'x\n1,5\n2,5', 'Carga (kN)\n12,5\n13,5', 'a;b\n1;2\n3;4']) assert.deepEqual(sobres(t), [], t);
+  assert.deepEqual(sobres('2024;2025\n1;2'), ['titulos']); // anos em cima de outros números
+});
+
+test('T (C) e t (S): coulomb e siemens só quando a pessoa diz', () => {
+  const C = new Set(['°C', '°F', 'C', 'F', 'S', 's', 'V', 'A']), ler = (t, e = {}) => lerTabela(t, e, [], C);
+  for (const t of ['T (C)', 'Temp (C)', 'Temperatura [C]', 'T_1 (C)', 'temperatura / C', 'T (F)']) {
+    const l = ler(`${t}\n20\n30`); assert.deepEqual(l.perguntas.map((p) => p.sobre), ['grau'], t);
+    assert.match(saida(l).recusa, /Responda/);
+    const u = t.includes('F') ? 'F' : 'C';
+    assert.equal(ler(`${t}\n20\n30`, { grau: true }).colunas[0].unidade, `°${u}`, t);
+    assert.equal(ler(`${t}\n20\n30`, { grau: false }).colunas[0].unidade, u, t);
+  }
+  assert.deepEqual(ler('t (S)\n1\n2').perguntas.map((p) => p.sobre), ['segundo']);
+  assert.equal(ler('Tempo (S)\n1\n2', { segundo: true }).colunas[0].unidade, 's');
+  for (const t of ['Q (C)', 'Carga (C)', 'G (S)', 'T (°C)', 't (s)', 'Tensão (V)', 'C_1 (F)']) assert.deepEqual(ler(`${t}\n1\n2`).perguntas, [], t);
+});
+
+test('a coluna que ficou de fora diz por quê sem procurar palavra na mensagem', () => {
+  const avisos = (c) => lerTabela(`x;y\n1;${c}\n2;b\n3;c`, { titulos: true }).avisos.join(' ');
+  for (const c of ['5%', '3 abc', '3,5 mil']) assert.match(avisos(c), /ficou de fora\. Linha 2/, c);
+  for (const c of ['mistura', 'porcentagem']) assert.match(avisos(c), /não tem número e ficou de fora/, c); // a palavra na célula não é o motivo
+});
+
+const UNID = new Set('A V W N m s g K °C °F Pa h min L C F S Ω'.split(' '));
+
+test('primeira linha só de números: ano, dose e número do ensaio viram pergunta', () => {
+  const sobre = (x) => lerTabela(x).perguntas.map((p) => p.sobre);
+  for (const x of ['2020\t2021\n1,5\t2,5\n1,6\t2,6', '2020\t2021\n1,5\t2,5', '10\t20\t30\n1,5\t2,5\t3,5\n1,6\t2,4\t3,3', '0\t5\t10\n1,5\t2,5\t3,5\n1,6\t2,4\t3,3', '1\t2\n1,5\t2,5\n1,6\t2,6']) assert.deepEqual(sobre(x), ['titulos'], x);
+  for (const x of ['2020\t2021\n2022\t2023\n2024\t2025', '2020\t15\n2021\t16\n2022\t17', '0\t100\n0,5\t98,2\n1,0\t96,3', '0\t0\n0,1\t0,2\n0,2\t0,41', '1\t2\n2\t4\n3\t6', '1\t2\n1,5\t3,1\n2\t4']) assert.deepEqual(sobre(x), [], x);
+  const l = lerTabela('2020\t2021\n1,5\t2,5\n1,6\t2,6', { titulos: true });
+  assert.deepEqual([l.colunas.map((c) => c.titulo), l.linhas.length], [['2020', '2021'], 2]);
+});
+
+test('unidade seguida de texto no título não some calada', () => {
+  const ler = (titulo) => { const l = lerTabela(`${titulo}\n1,5\n1,6`, {}, [], UNID); return [l.colunas[0].unidade, l.avisos.length, l.avisos[0] ?? '']; };
+  for (const [titulo, u] of [['d (mm) média', 'mm'], ['T/°C', '°C'], ['T/ºC', '°C'], ['T / K', 'K'], ['F (N) 2', 'N']]) assert.deepEqual(ler(titulo), [u, 0, ''], titulo);
+  for (const [titulo, fator] of [['I (A) x10^-3', 'x10^-3'], ['Carga (kN) x10', 'x10'], ['I x10^-3 (A)', 'x10^-3'], ['I (10^-3 A)', '10^-3'], ['I (A) ×10³', '×10³'], ['N x10^6', 'x10^6']]) {
+    const [u, n, aviso] = ler(titulo);
+    assert.deepEqual([u, n], ['', 1], titulo); assert.ok(aviso.includes(`(${fator})`) && aviso.includes('não multiplicou'), aviso);
+  }
+  for (const [titulo, u] of [['V/mV', 'mV'], ['Carga em kN', 'kN'], ['km/h', 'km/h']]) { const r = ler(titulo); assert.ok(r[0] === '' && r[2].includes(`(${u})`), titulo); }
+  for (const titulo of ['Ensaio 10', 'DN 100', 'V/I', 'v10', 'Aula em casa']) assert.deepEqual(ler(titulo), ['', 0, ''], titulo);
+});
+
+test('a linha de total em qualquer língua da tela, e escrita de outro jeito, vira pergunta', () => {
+  const sobre = (nome) => lerTabela(`Item\tMassa (g)\nA\t10,5\nB\t12,5\n${nome}\t39`).perguntas.map((p) => p.sobre);
+  for (const nome of ['Sum', 'SUM', 'Average', 'mean', 'Avg', 'Grand Total', 'Std Dev', 'Std. dev', 'Somatório', 'Valor médio', 'Total geral', 'Desvio padrão', 'desvio-padrao', 'Suma', 'Promedio', 'Media', 'Média', 'Subtotal', 'Massa total', 'Total de peças',
+    '合计', '总计', '平均值', '平均', 'Сумма', 'Итого', 'Среднее']) assert.deepEqual(sobre(nome), ['total'], nome);
+  for (const nome of ['C', 'Sumatra', 'Meander', 'Totalmente', 'Somália', 'Mediador', 'Item 3']) assert.deepEqual(sobre(nome), [], nome);
+  const l = lerTabela('Sample;Mass (kg)\nA;10.5\nB;12.5\nC;16\nSum;39', { total: false });
+  assert.deepEqual(l.linhas.map((x) => x.celulas[1].numero), ['10,5', '12,5', '16']);
+});
+
+test('a unidade do quadro: a do título sai na escrita certa, e a que o programa não conhece é dita antes de inserir', () => {
+  const C = new Set(['m', 's', 'h', 'kg', 'V', 'W', 'K', '°C', 'Pa']);
+  for (const [titulo, unidade] of [['A (m2)', 'm^2'], ['V (cm3)', 'cm^3'], ['Q (m3/h)', 'm^3/h'], ['a (m/s2)', 'm/s^2']]) {
+    const l = lerTabela(tab(titulo, '1', '2'), {}, [], C), s = saida(l, { unidades: C });
+    assert.deepEqual([l.colunas[0].unidade, s.recusa, s.formulas[0].unidade], [unidade, null, unidade], titulo);
+  }
+  const l = lerTabela(tab('n (s-1)', '1', '2'), {}, [], C); // o motor não lê [s-1]
+  assert.equal(l.colunas[0].unidade, ''); assert.ok(l.avisos.some((a) => a.includes('s-1')));
+  const com = (unidade) => saida(l, { unidades: C, colunas: [{ ...l.colunas[0], unidade }] });
+  for (const u of ['xyz', 's-1', 'm/xyz']) assert.match(com(u).recusa, /^coluna 1: \[.*\] não é unidade que o programa conheça/, u);
+  for (const u of ['', '%', 'm2', 'W/m²·K', 'kPa', '°C']) assert.equal(com(u).recusa, null, u);
+  assert.match(montarSaida(l, { como: 'matriz', colunas: l.colunas, unidadeDaMatriz: 'xyz', unidades: C }).recusa, /não é unidade/);
+  assert.equal(montarSaida(l, { como: 'matriz', colunas: l.colunas, unidadeDaMatriz: 'm2', unidades: C }).recusa, null);
+});
+
+test('a última linha de desvio, variância, máximo ou mínimo também pergunta, também abreviada, nas línguas da tela', () => {
+  const sobre = (nome) => lerTabela(tab('Viga\tF (kN)', 'A\t10', 'B\t20', 'C\t30', `${nome}\t7`)).perguntas.map((p) => p.sobre);
+  for (const nome of ['Desvio', 'DP', 'dp.', 'Desv. pad.', 'Desv.pad', 'Σ', 'Tot.', 'Variância', 'CV', 'CV (%)', 'Coeficiente de variação', 'Máximo', 'Mínimo', 'Máx.', 'Mín', 'Desvios', 'Méd.',
+    'Σx', 'Σ F', 'Resultado', 'Acumulado', 'Saldo final', 'A média', 'Os totais', 'A média da turma', 'Total Geral', 'Média Ponderada', 'Total F', 'Soma (kN)', 'The mean', 'Result', 'Balance', '结果', 'Результат', 'Erro', 'Erro padrão', 'Incerteza', 'Std', 'Range', 'Amplitude', 'x\u0304', 'n', 'Error', 'Uncertainty', 'Rango', 'Incertidumbre', 'Погрешность', 'Размах', '误差', '极差',
+    'Deviation', 'SD', 'Variance', 'Maximum', 'Min', 'Coefficient of variation', 'Desviación', 'Varianza', 'Mínima', 'Отклонение', 'Стандартное отклонение', 'Дисперсия', 'Максимум', 'Мин.', 'СКО',
+    '方差', '最大值', '最小值', '变异系数']) assert.deepEqual(sobre(nome), sobre('Total'), nome);
+  assert.ok(sobre('Total').length);
+  for (const nome of ['Max Silva', 'Minas', 'Desviado', 'CVB', 'DP2', 'Maxilar', 'Totó', 'D', 'Sd3', 'Variante', 'Medeiros', 'Ernesto', 'Nina', 'x', 'N2', 'Rangel', 'Stefan', 'S', 'A', 'As', 'Resulta', 'Σίσυφος', 'σy', 'σ_e', 'La Media Luna', 'A Mina', 'O Maximiano']) assert.deepEqual(sobre(nome), [], nome);
+});
+
+test('a vírgula no fim da linha não decide de quem é a do meio', () => {
+  for (const t of ['1,5,\n2,5,', 'F (N),\n1,5,\n2,5,\n']) {
+    const l = lerTabela(t);
+    assert.deepEqual(l.perguntas.map((p) => p.sobre), lerTabela(t.replace(/,(?=\n|$)/g, '')).perguntas.map((p) => p.sobre), t);
+    if (!t.startsWith('F')) assert.ok(l.perguntas.some((p) => p.sobre === 'separador'), t); // com o título, a coluna é uma só, como sem a vírgula do fim
+    assert.deepEqual(numeros(lerTabela(t, { separador: 'nenhum' })), [['1,5'], ['2,5']], t);
+  }
+  assert.deepEqual(numeros(lerTabela('1,5,\n2,5,', { separador: ',' })).map((r) => r.slice(0, 2)), [['1', '5'], ['2', '5']]);
+  assert.deepEqual(numeros(lerTabela('a,b,\n1,5,\n2,6,')), numeros(lerTabela('a,b\n1,5\n2,6')), 'com dois títulos são duas colunas');
+});
+
+test('a coluna conserva a taxa anual inteira e recusa prefixo no ano', () => {
+  const u = new Set([...UNID, 'ano']);
+  assert.ok(unidadeConhecida('mm/ano', u));
+  assert.ok(!unidadeConhecida('kano', u));
+  const ler = titulo => lerTabela(titulo + '\n1,5\n1,6', {}, [], u);
+  assert.ok(ler('mm/ano').avisos[0].includes('(mm/ano)'));
+  assert.equal(ler('Chuva [mm/ano]').colunas[0].unidade, 'mm/ano');
+});
+
+test('o título solto sugere a taxa inteira sem atribuir unidade por conta própria', () => {
+  const unidades = new Set([...UNID, 'd', 'ano', 't', 'Wh', 'T']);
+  const ler = titulo => lerTabela(titulo + '\n365\n730', {}, [], unidades);
+  const casos = [['m³/ano', 'm^3/ano'], ['m²/ano', 'm^2/ano'], ['m3/ano', 'm^3/ano'], ['m^3/ano', 'm^3/ano'],
+    ['m³/d', 'm^3/d'], ['m³/h', 'm^3/h'], ['kg/ano', 'kg/ano'], ['mm/ano', 'mm/ano'], ['1/ano', '1/ano'], ['Carga/ano', 'ano'],
+    ['m³/s', 'm^3/s'], ['m3/s', 'm^3/s'], ['m³/min', 'm^3/min'], ['m^3/h', 'm^3/h'], ['kg/m³', 'kg/m^3'],
+    ['W/m²', 'W/m^2'], ['kWh/m²', 'kWh/m^2'], ['g/cm³', 'g/cm^3'], ['m/s²', 'm/s^2'], ['m/s^2', 'm/s^2'],
+    ['N/mm²', 'N/mm^2'], ['T/K', 'K'], ['t/s', 't/s'], ['V/mV', 'mV'], ['Q/m³', 'm^3']];
+  for (const [titulo, taxa] of casos) {
+    const r = ler(titulo);
+    assert.equal(r.colunas[0].unidade, '', titulo);
+    assert.ok(r.avisos[0]?.includes('(' + taxa + ')'), titulo + ' ' + r.avisos[0]);
+  }
+  assert.equal(ler('Q [m³/ano]').colunas[0].unidade, 'm^3/ano');
+  for (const titulo of ['Q (m³/h)', 'Vazão [m³/h]']) assert.equal(ler(titulo).colunas[0].unidade, 'm^3/h');
+  const duas = lerTabela('Vazão, m³/h\n1,365\n2,730', {}, [], unidades);
+  assert.equal(duas.colunas.length, 2);
+  assert.ok(duas.avisos.some(a => a.includes('(m^3/h)')));
+});
+
+test('o expoente da unidade não vira parte do nome enviado ao motor', () => {
+  const unidades = new Set([...UNID, 'd', 'ano']);
+  for (const titulo of ['m³/ano', 'm²/ano', 'm³/d', 'm³/h', 'm^3/ano']) {
+    const l = lerTabela(titulo + '\n365\n730', {}, [], unidades);
+    assert.equal(l.colunas[0].nome, 'm', titulo);
+    assert.equal(l.colunas[0].titulo, titulo);
+    assert.equal(l.colunas[0].unidade, '');
+    const s = montarSaida(l, { como: 'vetores', colunas: l.colunas, unidades });
+    assert.match(s.formulas[0].latex, /^m:=/);
+  }
+  for (const ruim of ['m³', 'm²', 'm½', 'mⅦ']) assert.ok(problemaDoNome(ruim), ruim);
+  for (const bom of ['m3', 'm_4', 'm４', 'm٤', 'θ_1']) assert.equal(problemaDoNome(bom), null, bom);
+  const l = lerTabela('m³/ano;m²/ano\n365;730\n730;365', {}, [], unidades);
+  assert.deepEqual(l.colunas.map(c => c.nome), ['m', 'm_2']);
+});
+
+test('o nome usual da grandeza antes da barra continua distinguindo volume e área', () => {
+  for (const [nome, exp, sup] of [['V', 3, '³'], ['A', 2, '²']]) {
+    for (const metro of ['m', 'cm', 'mm', 'km']) for (const fim of [sup, '^' + exp, String(exp)]) {
+      const titulo = nome + '/' + metro + fim;
+      const r = lerTabela(titulo + '\n365\n730', {}, [], UNID);
+      assert.ok(r.avisos[0]?.includes('(' + metro + '^' + exp + ')'), titulo);
+      assert.equal(r.colunas[0].unidade, '');
+      assert.equal(r.colunas[0].nome, nome);
+    }
+  }
+});
+
+test('índices numéricos dos títulos viram índices de variáveis e expoentes ficam na legenda', () => {
+  const titulos = ['x₁', 'x₂', 'x₃', 'CO₂', 'x²', 'x₁₂', 'CO₂ [kg]'];
+  const l = lerTabela(titulos.join(';') + '\n1;2;3;4;5;6;7\n8;9;10;11;12;13;14', {}, [], UNID);
+  assert.deepEqual(l.colunas.map(c => c.titulo), titulos);
+  assert.deepEqual(l.colunas.map(c => c.nome), ['x_1', 'x_2', 'x_3', 'CO_2', 'x', 'x_12', 'CO_3']);
+  assert.equal(l.colunas.at(-1).unidade, 'kg');
 });

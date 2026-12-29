@@ -26,7 +26,7 @@ test('selo junto da conta, inclusive na Aula, na substituição e na cópia da f
       assert.ok(svg(regiao, { r: mostrado }).includes(selo), selo);
     }
   }
-  assert.match(fonte('RegiaoFolha'), /class="selo-calculo"[^>]*>\s*\{resultado.selo\}/);
+  assert.match(fonte('RegiaoFolha'), /class="selo-calculo"[^>]*>\s*\{doMotor\(resultado\.selo\)\}/);
   assert.doesNotMatch(fonte('RegiaoFolha'), /@media print[^]*selo-calculo[^{}]*\{[^}]*display: none/);
 });
 
@@ -36,7 +36,7 @@ test('selo acompanha o texto em tela e imagem sem entrar no .mcl', () => {
   assert.ok(img.includes(alerta));
   const html = formulaHtml('a=').replace('</span>', '<span class="selo-calculo">' + alerta + '</span></span>');
   assert.equal(escreverTexto(htmlParaTexto(html)), '[a=]{formula}');
-  assert.match(fonte('TextoRico'), /textContent = b.selo/);
+  assert.match(fonte('TextoRico'), /textContent = doMotor\(b\.selo\)/);
 });
 
 test('selo de gráfico dependente fica visível no SVG', () => {
@@ -49,7 +49,8 @@ const KELVIN = 'temperatura em °C convertida para kelvin';
 
 test('o valor que o tempo não deixou conferir leva o aviso na conta, no texto, no gráfico, na ficha e na imagem', () => {
   const motor = readFileSync(new URL('../../motor/mc_motor/confirmar.py', import.meta.url), 'utf8');
-  assert.ok(motor.includes(`SEM_TEMPO = "${SEM_TEMPO}"`));
+  assert.match(motor, /SEM_TEMPO = diz\("confirmar\.\w+", /);
+  assert.ok(motor.includes(`, "${SEM_TEMPO}")`));
   const b = { id: 'r', tipo: 'pergunta', valor_latex: '2', valor: '2', aviso: SEM_TEMPO };
   const texto = { ...regiao, tipo: 'texto', conteudo: 'Teste [a=]{formula}.' }, id = idDaFormulaNoTexto('r', 1);
   const grafico = { escala_x: 'linear', escala_y: 'linear', series: [{ nome: 'v', x: [1, 2], y: [1, 2], modo: 'linha' }] };
@@ -68,5 +69,5 @@ test('o valor que o tempo não deixou conferir leva o aviso na conta, no texto, 
 test('o valor na ficha da variável também leva o aviso', () => {
   const [item] = variaveisDaFolha([{ ...regiao, conteudo: 'a:=2' }], { r: '2' }, null, { r: valor });
   assert.equal(item.selo, alerta);
-  assert.match(fonte('Autocompletar'), /\{atual.selo\}/);
+  assert.match(fonte('Autocompletar'), /\{doMotor\(atual\.selo\)\}/);
 });

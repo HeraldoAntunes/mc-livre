@@ -179,10 +179,10 @@ impl Motor {
             use std::os::windows::process::CommandExt;
             c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: sem janela de console
         }
-        let mut filho = c.spawn().map_err(|e| format!("não consegui abrir o motor: {}", crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Outra)))?;
+        let mut filho = c.spawn().map_err(|e| crate::idioma::diz!("motor.nao_consegui_abrir_motor", valor = crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Outra)))?;
         let grupo = Grupo::novo(&filho).map(Arc::new);
-        let entrada = filho.stdin.take().ok_or("motor sem entrada")?;
-        let mut leitor = BufReader::new(filho.stdout.take().ok_or("motor sem saída")?);
+        let entrada = filho.stdin.take().ok_or(crate::idioma::t("motor.motor_sem_entrada"))?;
+        let mut leitor = BufReader::new(filho.stdout.take().ok_or(crate::idioma::t("motor.motor_sem_saida"))?);
         let (envia, saida) = mpsc::channel();
         std::thread::spawn(move || loop {
             let mut linha = String::new();
@@ -209,26 +209,25 @@ impl Motor {
         let mut linha = pedido.to_string();
         linha.push('\n');
         {
-            let mut e = self.canal.entrada.lock().map_err(|_| "motor travado")?;
-            let e = e.as_mut().ok_or("o motor está fechando")?;
-            e.write_all(linha.as_bytes()).and_then(|_| e.flush()).map_err(|e| format!("o motor fechou: {}", crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Outra)))?;
+            let mut e = self.canal.entrada.lock().map_err(|_| crate::idioma::t("motor.motor_travado"))?;
+            let e = e.as_mut().ok_or(crate::idioma::t("motor.motor_fechando"))?;
+            e.write_all(linha.as_bytes()).and_then(|_| e.flush()).map_err(|e| crate::idioma::diz!("motor.motor_fechou", valor = crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Outra)))?;
         }
         self.canal.atual.store(id, Ordering::SeqCst);
         let recebido = self.saida.recv_timeout(self.prazo);
         self.canal.atual.store(0, Ordering::SeqCst);
         let resposta = match recebido {
             Ok(Ok(linha)) if !linha.is_empty() => linha,
-            Ok(Ok(_)) | Err(RecvTimeoutError::Disconnected) => return Err("o motor fechou".into()),
-            Ok(Err(e)) => return Err(format!("o motor fechou: {}", crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Outra))),
+            Ok(Ok(_)) | Err(RecvTimeoutError::Disconnected) => return Err(crate::idioma::t("motor.motor_fechou_2").into()),
+            Ok(Err(e)) => return Err(crate::idioma::diz!("motor.motor_fechou", valor = crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Outra))),
             Err(RecvTimeoutError::Timeout) => {
                 let _ = self.filho.kill(); // a resposta atrasada não pode chegar no pedido seguinte
-                return Err(format!("o motor não respondeu em {} s; ele abre de novo na próxima conta",
-                                   self.prazo.as_secs()));
+                return Err(crate::idioma::diz!("motor.nao_motor_respondeu_ele_abre", valor = self.prazo.as_secs()));
             }
         };
-        let valor: Value = serde_json::from_str(&resposta).map_err(|e| format!("resposta estranha do motor: {e}"))?;
+        let valor: Value = serde_json::from_str(&resposta).map_err(|e| crate::idioma::diz!("motor.resposta_estranha_motor", e = e))?;
         if valor.get("id").and_then(Value::as_u64) != Some(id) {
-            return Err("resposta do motor fora de ordem".into());
+            return Err(crate::idioma::t("motor.resposta_motor_fora_ordem").into());
         }
         Ok(valor)
     }
@@ -271,7 +270,7 @@ impl MotorDaJanela {
     #[cfg(test)]
     pub fn instalar_para_teste(&self, cmd: &ComandoMotor) -> Result<(), String> {
         let novo = Motor::abrir(cmd)?;
-        let mut guarda = self.0.lock().map_err(|_| "motor travado")?;
+        let mut guarda = self.0.lock().map_err(|_| crate::idioma::t("motor.motor_travado"))?;
         self.instalar(&mut guarda, novo);
         Ok(())
     }
@@ -283,11 +282,11 @@ impl MotorDaJanela {
     }
 
     pub fn pedir(&self, pedido: Value) -> Result<Value, String> {
-        if self.saindo() { return Err("o MC Livre está fechando".into()); }
-        let mut guarda = self.0.lock().map_err(|_| "motor travado")?;
+        if self.saindo() { return Err(crate::idioma::t("motor.mc_livre_fechando").into()); }
+        let mut guarda = self.0.lock().map_err(|_| crate::idioma::t("motor.motor_travado"))?;
         if !guarda.as_mut().map(Motor::vivo).unwrap_or(false) {
-            if self.saindo() { return Err("o MC Livre está fechando".into()); }
-            let cmd = localizar().ok_or("o motor de cálculo não foi encontrado")?;
+            if self.saindo() { return Err(crate::idioma::t("motor.mc_livre_fechando").into()); }
+            let cmd = localizar().ok_or(crate::idioma::t("motor.motor_calculo_encontrado"))?;
             let novo = Motor::abrir(&cmd)?;
             self.instalar(&mut guarda, novo);
         }
@@ -350,6 +349,23 @@ mod testes {
             { "id": "b", "x": 10, "y": 20, "latex": "\\frac{x}{4}=" } ] })).unwrap();
         assert_eq!(r["resultado"]["blocos"][1]["valor_latex"], "0{,}5");
         assert_eq!(r["resultado"]["blocos"][1]["linear"], "x / 4 =");
+    }
+
+    #[test]
+    fn numero_que_nao_cabe_num_float_nao_derruba_a_folha() {
+        // a resposta de verdade, lida pelo leitor de JSON da janela: 200! tem 375 algarismos, e o float vai até 1,8e308
+        let motor = MotorDaJanela::default();
+        let r = motor.pedir(json!({ "regioes": [
+            { "id": "a", "x": 10, "y": 10, "latex": "2+3=" }, { "id": "b", "x": 10, "y": 20, "latex": "200!=" },
+            { "id": "c", "x": 10, "y": 30, "latex": "x:=10^{400}" }, { "id": "d", "x": 10, "y": 40, "latex": "x/10^{399}=" },
+            { "id": "e", "x": 10, "y": 50, "latex": "10^{-400}=" }, { "id": "f", "x": 10, "y": 60, "latex": "10^{400}+i=" },
+            { "id": "g", "x": 10, "y": 70, "grafico": "variavel: x\nde: 0\nate: 1\npontos: 5\ncurva: exp(1000*x)" } ] })).unwrap();
+        let blocos = r["resultado"]["blocos"].as_array().unwrap();
+        let valores: Vec<_> = blocos[..6].iter().map(|b| b["valor"].as_str().unwrap()).collect();
+        assert_eq!(valores, ["5", "7,886578674e374", "1e400", "10", "1e-400", "1e400 + i"]);
+        assert_eq!(blocos[0]["numero"], 5.0);
+        assert!([1, 2, 4].iter().all(|&k| blocos[k]["numero"].is_null()), "nem infinito nem zero");
+        assert!(blocos[6]["grafico"]["series"][0]["y"][4].is_null() && blocos[6]["aviso"].as_str().unwrap().contains("eixo y"));
     }
 
     #[test]

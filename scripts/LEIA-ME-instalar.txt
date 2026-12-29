@@ -16,3 +16,22 @@ O MC Livre funciona sem internet. Os seus memoriais (.mcl) ficam onde você os s
 
 Licença: LICENSE (MIT). Avisos dos componentes de terceiros: THIRD-PARTY-NOTICES.md, NOTICE-EngineeringPaper.md e a
 pasta licencas.
+
+
+----------------------------------------------------------------------------------------------------------------------
+ENGLISH
+
+1. Extract this whole zip: right-click the file, "Extract All". The program needs the mc-motor folder next to it.
+2. In the extracted folder, open Instalar-MCLivre-__VERSAO__.exe.
+3. It asks whether to install:
+   Yes: installs for your account only (no administrator needed), creates the MC Livre shortcut in the Start menu and on
+   the Desktop, and appears in Installed apps, where you can uninstall it.
+   No: just runs it now, without installing (good for a USB drive).
+
+If you already have an earlier version installed: close MC Livre, open the new exe and answer Yes.
+If Windows says the publisher is unknown, click "More info" and then "Run anyway": the program has no company signature.
+
+MC Livre works without internet. Your worksheets (.mcl) stay where you save them; uninstalling does not delete any.
+To change the language: View > Language (in Portuguese, Exibir > Idioma).
+
+License: LICENSE (MIT). Third-party notices: THIRD-PARTY-NOTICES.md, NOTICE-EngineeringPaper.md and the licencas folder.

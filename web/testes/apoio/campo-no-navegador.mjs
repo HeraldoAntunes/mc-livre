@@ -26,7 +26,7 @@ async function abrir(texto) {
 const entrar = async () => { await n.clicar(...await n.js(`(()=>{const r=document.querySelector('[data-id=r1] .campo-livre').getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2]})()`), 2); await dorme(350); };
 /** mostra: o que está escrito no campo; vai: a definição que o motor recebeu; F: o resultado; aviso: a mensagem do campo */
 async function ver() {
-  await dorme(700); await n.ate(`window.__cru&&!window.__fora&&Date.now()-window.__hora>250`); // a conta da última mudança já voltou
+  await dorme(700); await n.ate(`window.__cru&&!window.__fora&&Date.now()-window.__hora>250`, 60000).catch(async (e) => { throw new Error(`${e.message} ${await n.js('JSON.stringify([!!window.__cru,window.__fora,Date.now()-window.__hora])')}`); }); // a conta da última mudança já voltou
   return n.js(`(()=>{const c=document.querySelector('[data-id=r1]'),v=document.querySelector('[data-id=r1] .campo-livre math-field'),p=window.__pedido??[],b=window.__resposta??[],f=b[b.length-1]??{};
     return{mostra:v?.value??null,vai:p[0]?.latex??null,F:f.valor??null,u:f.unidade??null,aviso:[...(c?.querySelectorAll('.nota,.nota-do-campo')??[])].map(e=>e.textContent.trim()).join(' / ')}})()`);
 }
@@ -56,6 +56,7 @@ try {
     await apaga(); await n.digitar('abnt2', '50%'); { const r = await ver(); q('50%', r, r.vai?.includes('50\\%') && (r.F === null || r.F === '4,9')); }
     await apaga(); { const r = await ver(); q('apagar tudo', r, r.mostra === '' && r.F === null && r.vai.includes('falta preencher')); }
     await n.digitar('abnt2', '2+3 [g]'); q('2+3 [g]', await ver(), recusou(await ver()));
+    await apaga(); await n.digitar('abnt2', '3+2'); { const r = await ver(); q('3+2 num campo em kg são 5 kg', r, r.F === '49' && r.u === 'N' && !r.aviso); }
     await apaga(); await n.digitar('abnt2', '3:4'); { const r = await ver(); q('dois-pontos no campo', r, r.F === null && /só o valor/.test(r.aviso)); }
     // salvar e reabrir com a unidade recusada: fica por preencher
     await apaga(); await n.digitar('abnt2', '250 [g]'); await enter(); await dorme(500); n.caixa.gravado = {}; await tecla('s', 'KeyS', 83, 2); for (let k = 0; k < 80 && !Object.keys(n.caixa.gravado).length; k++) await dorme(120);

@@ -6,7 +6,7 @@
 // na especificação, que é privada, é conferido em tres-interfaces-spec.test.mjs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -54,7 +54,7 @@ test('a ordem só usa identificadores do catálogo e não começa nem termina co
 
 test('a Clássica é a de antes dos três estilos, item por item e separador por separador', () => {
   const antes = [{"nome":"Arquivo","itens":["novo","abrir","recentes","-salvar","salvar_como","exportar_pdf","salvar_imagem","-configurar_pagina","imprimir","-fechar","sair"]},{"nome":"Editar","itens":["desfazer","refazer","-recortar","copiar","colar","copiar_imagem","-selecionar_tudo","apagar","-alinhar_esquerda","alinhar_direita","alinhar_topo","alinhar_base","centralizar_h","centralizar_v","distribuir_v","distribuir_h","-procurar"]},{"nome":"Inserir","itens":["inserir_formula","inserir_texto","inserir_imagem","inserir_grafico","quebra_pagina","-inserir_secao","trancar_secao"]},{"nome":"Fórmula","itens":["fracao","potencia","subscrito","raiz","somatorio","produtorio","gregas","constantes","unidade","-simplificar","matriz","simbolico","-derivada","integral","resolver","-recalcular","casas","mostrar_substituicao","desligar_regiao"]},{"nome":"Exibir","itens":["grade","regua","-aumentar","diminuir","tamanho_normal","tela_cheia","-paleta","rotulos_barra","projetor","-nivel_interface","compactas"]},{"nome":"IA","itens":["ia_permitir","ia_nivel","ia_pasta","-ia_mudancas","ia_registro"]},{"nome":"Ajuda","itens":["guia","atalhos","funcoes","-relatar","licencas","-sobre"]}];
-  const agora = MENUS.map((x) => ({ nome: x.nome, itens: x.itens.filter((i) => !i.submenu || i.id !== 'estilo_interface')
+  const agora = MENUS.map((x) => ({ nome: x.nome, itens: x.itens.filter((i) => !['estilo_interface', 'idioma', 'numeros'].includes(i.id))
     .map((i) => (i.separarAntes ? '-' : '') + i.id) }));
   // o estilo da interface (fatia 3) entra no fim de Exibir, depois de um separador; o resto não muda
   for (const m of agora) if (m.nome === 'Exibir' && m.itens.at(-1) === '-estilo_interface') m.itens.pop();
@@ -514,7 +514,7 @@ test('ensaio 09: mudar de estilo ou entrar na aula não dá acesso à IA nem mex
   for (const arq of [['web', 'src', 'nivel.ts'], ['web', 'src', 'folha', 'aula.ts']]) assert.doesNotMatch(ler(...arq), /from ['"][^'"]*ia['"]/);
   // na aula, a barra mostra o nome do arquivo, nunca o caminho (nada de pasta privada no projetor)
   const barraAula = folhaSvelte.split('<div class="barra-aula"')[1].split('</div>')[0];
-  assert.match(barraAula, /\{nomeArquivo\}/);
+  assert.match(barraAula, /\{nomeNaTela\(nomeArquivo\)\}/);
   assert.doesNotMatch(barraAula, /caminhoAberto|alcaArquivo/);
 });
 

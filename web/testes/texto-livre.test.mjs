@@ -50,3 +50,7 @@ test('nome de função seguido de palavra comprida é texto: raiz quadrada, log 
   assert.equal(textoDaFormula('log\\:natural'), 'log natural');
   for (const f of ['sen\\:beta', 'ln\\:2', 'raiz\\:x']) assert.equal(textoDaFormula(f), null, f);
 });
+test('2 raiz(9) digitado: o número e a função não são uma frase; 3 metros é', () => {
+  for (const l of ['2\\:raiz', '2\\:sen', '2\\:tg\\:x']) assert.equal(textoDaFormula(l), null, l);
+  assert.equal(textoDaFormula('3\\:metros'), '3 metros');
+});

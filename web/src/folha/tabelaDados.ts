@@ -7,6 +7,9 @@
 // leituras (1.234 pode ser mil duzentos e trinta e quatro ou um inteiro e 234 milésimos) vira pergunta, o que não é
 // número é recusado com a linha, e o que o programa decidiu sozinho aparece escrito. Os números seguem como texto, sem
 // passar por ponto flutuante. Funções puras; testes em testes/tabela-dados.test.mjs.
+import { t } from '../textos.ts';
+import { comoSeDigita } from '../unidade.ts';
+import { contagem } from '../sintaxe.ts';
 
 export type Separador = ';' | ',' | '\t' | ' ';
 export type Decimal = ',' | '.';
@@ -17,6 +20,8 @@ export interface Escolhas {
   de?: number; ate?: number;
   /** A letra atrás do número é unidade? As linhas de total do fim entram nos dados? */
   unidade?: boolean; total?: boolean;
+  /** O C ou o F de "T (C)" é grau? O S de "t (S)" é segundo? */
+  grau?: boolean; segundo?: boolean;
 }
 export interface Celula {
   texto: string;
@@ -24,10 +29,12 @@ export interface Celula {
   numero: string | null;
   /** Por que não é número (null se é). */
   motivo: string | null;
+  /** Não é número, mas traz um: porcentagem, número com texto, "3,5 mil". */
+  quase?: true;
 }
 export interface Coluna { titulo: string; nome: string; unidade: string; usar: boolean; numeros: number }
 export interface LinhaDeDados { linha: number; celulas: Celula[] }
-export interface Pergunta { sobre: 'separador' | 'decimal' | 'titulos' | 'unidade' | 'total'; texto: string; opcoes: { valor: string; rotulo: string }[] }
+export interface Pergunta { sobre: 'separador' | 'decimal' | 'titulos' | 'unidade' | 'total' | 'grau' | 'segundo'; texto: string; opcoes: { valor: string; rotulo: string }[] }
 export interface Leitura {
   separador: Separador | null; decimal: Decimal | null; titulos: boolean;
   colunas: Coluna[]; linhas: LinhaDeDados[];
@@ -49,19 +56,17 @@ export const MAX_FORMULA = 9_500;
 
 // ---------- os bytes ----------
 
-const NAO_E_TEXTO = 'Este arquivo não é um CSV. ';
-
 /** Os bytes do arquivo em texto: UTF-8, UTF-16 com marca ou, se não for UTF-8 válido, Windows-1252. */
 export function decodificar(bytes: Uint8Array): { texto: string; codificacao: string } {
-  if (bytes.length > MAX_BYTES) throw new TabelaRecusada(`O arquivo tem ${emMb(bytes.length)}; o limite é ${emMb(MAX_BYTES)}.`);
-  if (!bytes.length) throw new TabelaRecusada('O arquivo está vazio.');
+  if (bytes.length > MAX_BYTES) throw new TabelaRecusada(t('dados.arquivo_limite', { n: { numero: emMb(bytes.length) }, MAX_BYTES: { numero: emMb(MAX_BYTES) } }));
+  if (!bytes.length) throw new TabelaRecusada(t('dados.arquivo_vazio'));
   const comeca = (...b: number[]) => b.every((v, i) => bytes[i] === v);
   if (comeca(0x50, 0x4b) || comeca(0xd0, 0xcf, 0x11, 0xe0)) {
-    throw new TabelaRecusada(NAO_E_TEXTO + 'Parece uma pasta do Excel ou do LibreOffice. Abra na planilha e salve como CSV, ou copie as células e cole aqui.');
+    throw new TabelaRecusada(t('dados.recusa.e_planilha'));
   }
   if (comeca(0xff, 0xfe)) return { texto: new TextDecoder('utf-16le').decode(bytes), codificacao: 'UTF-16' };
   if (comeca(0xfe, 0xff)) return { texto: new TextDecoder('utf-16be').decode(bytes), codificacao: 'UTF-16' };
-  if (bytes.includes(0)) throw new TabelaRecusada(NAO_E_TEXTO + 'Ele tem dados que não são texto.');
+  if (bytes.includes(0)) throw new TabelaRecusada(t('dados.recusa.nao_e_texto'));
   try {
     return { texto: new TextDecoder('utf-8', { fatal: true }).decode(bytes), codificacao: 'UTF-8' };
   } catch {
@@ -79,12 +84,12 @@ interface Registro { linha: number; celulas: string[] }
 export function partir(texto: string, separador: Separador | null): Registro[] {
   const saida: Registro[] = [];
   let celulas: string[] = [], celula = '', linha = 1, inicio = 1, i = 0;
-  const aparar = (t: string) => t.replace(/^[\s\u00a0\ufeff]+|[\s\u00a0]+$/g, '');
+  const aparar = (t: string) => t.trim();
   const fecharCelula = () => { celulas.push(aparar(celula)); celula = ''; };
   const fecharLinha = () => {
     fecharCelula();
     saida.push({ linha: inicio, celulas });
-    if (saida.length > MAX_LINHAS) throw new TabelaRecusada(`São mais de ${milhar(MAX_LINHAS)} linhas. Reduza a tabela na planilha.`);
+    if (saida.length > MAX_LINHAS) throw new TabelaRecusada(t('dados.linhas_reduza_tabela_planilha', { MAX_LINHAS: milhar(MAX_LINHAS) }));
     celulas = [];
     inicio = linha;
   };
@@ -95,7 +100,7 @@ export function partir(texto: string, separador: Separador | null): Registro[] {
       let dentro = '';
       i++;
       for (;;) {
-        if (i >= texto.length) throw new TabelaRecusada(`Linha ${abriu}: abre aspas e não fecha.`);
+        if (i >= texto.length) throw new TabelaRecusada(t('dados.linha_abre_aspas_fecha', { abriu }));
         if (texto[i] === '"') {
           if (texto[i + 1] !== '"') { i++; break; }
           i++;
@@ -105,7 +110,7 @@ export function partir(texto: string, separador: Separador | null): Registro[] {
       }
       while (i < texto.length && (texto[i] === ' ' || texto[i] === '\u00a0')) i++;
       if (i < texto.length && texto[i] !== separador && texto[i] !== '\n' && texto[i] !== '\r') {
-        throw new TabelaRecusada(`Linha ${linha}: há texto depois das aspas (${mostrar(texto.slice(i, i + 12).split(/[\r\n]/)[0])}).`);
+        throw new TabelaRecusada(t('dados.linha_ha_texto_depois_aspas', { linha, n: mostrar(texto.slice(i, i + 12).split(/[\r\n]/)[0]) }));
       }
       celula = dentro;
       if (dentro.trim() === '') celula = '';
@@ -126,7 +131,7 @@ export function partir(texto: string, separador: Separador | null): Registro[] {
   return saida;
 }
 
-function milhar(n: number): string { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+function milhar(n: number): string { return contagem(n, t.idioma); }
 /** Um pedaço do que está na célula, para as mensagens. */
 function mostrar(t: string): string {
   const limpo = t.replace(/\s+/g, ' ');
@@ -143,9 +148,13 @@ interface Exame {
   prova: Sinal;
   /** Um sinal só, com três algarismos depois: pode ser milhar ou decimal. */
   dubio: boolean;
-  motivo: string | null;
+  motivo: string | null; quase?: true;
 }
 
+/** Acima disto a célula é texto, e não número nem número com unidade: as expressões abaixo custam o quadrado do tamanho, e um texto comprido travava a tela. */
+const LONGA = 200;
+/** O máximo de letras numa célula, o mesmo do Excel. */
+export const MAX_CELULA = 32_767;
 const MAX_EXPOENTE = 999;
 const NEGATIVO = /^[\u2212\u2013]/; // o menos e o traço de alguns programas
 const FORMA = /^([+-]?)([\d.,]*\d[\d.,]*)([eE][+-]?\d+)?$/;
@@ -153,6 +162,7 @@ const MESES = 'jan|fev|feb|mar|abr|apr|mai|may|jun|jul|ago|aug|set|sep|out|oct|n
 const DATAS = [/^\d{1,2}h\d{2}(min)?$/i, /^\d{1,4}[-/.]\d{1,2}[-/.]\d{1,4}(\D.*)?$/, /^\d{1,2}:\d{2}(:\d{2}([.,]\d+)?)?( ?[ap]m)?$/i,
   new RegExp(`^(\\d{1,2}[-/ ])?(de )?(${MESES})[a-zç]*\\.?([-/ ](de )?\\d{2,4})?$`, 'i'), /^\d{1,2}\/\d{1,4}$/];
 
+const pareceData = (t: string): boolean => t.length <= LONGA && DATAS.some((d) => d.test(t));
 const COM_ESPACO = /^[+-]?[1-9]\d{0,2}(?:[ \u00a0\u202f]\d{3})+(?:[.,]\d+)?$/; // 12 500 e 1 234 567,89: o espaço separa o milhar
 function semSinal(t: string): string {
   const n = t.replace(NEGATIVO, '-').replace(/([eE])[\u2212\u2013](?=\d+$)/, '$1-');
@@ -163,30 +173,32 @@ function semSinal(t: string): string {
 const MULTIPLICA = /\d\s*(mil|milh(?:ão|ões)|bi|bilh(?:ão|ões)|tri|trilh(?:ão|ões))(?!\p{L})/iu;
 const potenciaDe = (palavra: string) => (/^mil$/i.test(palavra) ? '03' : /^m/i.test(palavra) ? '06' : /^b/i.test(palavra) ? '09' : '12');
 /** O motivo e a saída quando a célula traz uma dessas palavras (null se não traz). */
-function mudaOValor(t: string): string | null {
-  const palavra = MULTIPLICA.exec(t)?.[1];
-  return palavra ? `${mostrar(t)} não é só número: "${palavra}" muda o valor, e o programa não faz essa conta; escreva 3,5E+${potenciaDe(palavra)} no lugar de 3,5 ${palavra}` : null;
+function mudaOValor(celula: string): string | null {
+  const palavra = celula.length > LONGA ? undefined : MULTIPLICA.exec(celula)?.[1];
+  return palavra ? t('dados.nao_so_numero_muda_valor', { t: mostrar(celula), palavra, palavra2: potenciaDe(palavra) }) : null;
 }
 
 export function examinar(bruto: string): Exame {
   const nao = (motivo: string): Exame => ({ numero: false, prova: null, dubio: false, motivo });
-  const t = semSinal(bruto);
-  if (t === '') return nao('célula vazia');
-  if (DATAS.some((d) => d.test(t))) return nao(`${mostrar(bruto)} parece data ou hora`);
-  const m = FORMA.exec(t);
+  const quase = (motivo: string): Exame => ({ ...nao(motivo), quase: true }); // há um número ali, com alguma coisa junto
+  const longa = bruto.length > LONGA, limpo = longa ? bruto.trim() : semSinal(bruto);
+  if (limpo === '') return nao(t('dados.celula_vazia'));
+  if (longa) return nao(t('dados.texto', { bruto: mostrar(bruto) }));
+  if (pareceData(limpo)) return nao(t('dados.parece_data_hora', { bruto: mostrar(bruto) }));
+  const m = FORMA.exec(limpo);
   if (!m) {
-    if (/^#/.test(t)) return nao(`${mostrar(bruto)} é um erro ou uma coluna estreita da planilha`);
-    if (/%$/.test(t)) return nao(`${mostrar(bruto)} está em porcentagem; mude o formato na planilha para número`);
-    if (/^[+-]?\d[\d.,]*[\s\u00a0\u202f]+[\d.,]/.test(t)) return nao(`${mostrar(bruto)} tem espaço no meio do número`);
-    const palavra = mudaOValor(t);
-    if (palavra) return nao(palavra);
-    if (/\d/.test(t)) return nao(`${mostrar(bruto)} mistura número e texto; deixe só o número na célula e, se houver unidade, escreva-a no título, como em Carga (kN)`);
-    return nao(`${mostrar(bruto)} é texto`);
+    if (/^#/.test(limpo)) return nao(t('dados.erro_coluna_estreita_planilha', { bruto: mostrar(bruto) }));
+    if (/%$/.test(limpo)) return quase(t('dados.porcentagem_mude_formato_planilha_numero', { bruto: mostrar(bruto) }));
+    if (/^[+-]?\d[\d.,]*[\s\u00a0\u202f]+[\d.,]/.test(limpo)) return nao(t('dados.espaco_meio_numero', { bruto: mostrar(bruto) }));
+    const palavra = mudaOValor(limpo);
+    if (palavra) return quase(palavra);
+    if (/\d/.test(limpo)) return quase(t('dados.mistura_numero_texto_deixe_so', { bruto: mostrar(bruto) }));
+    return nao(t('dados.texto', { bruto: mostrar(bruto) }));
   }
-  if (m[3] && Math.abs(Number(m[3].slice(1))) > MAX_EXPOENTE) return nao(`${mostrar(bruto)} tem expoente grande demais`);
+  if (m[3] && Math.abs(Number(m[3].slice(1))) > MAX_EXPOENTE) return nao(t('dados.expoente_grande_demais', { bruto: mostrar(bruto) }));
   const corpo = m[2];
   const ok = (prova: Sinal, dubio = false): Exame => ({ numero: true, prova, dubio, motivo: null });
-  const errado = () => nao(`${mostrar(bruto)} tem pontos e vírgulas fora do lugar`);
+  const errado = () => nao(t('dados.pontos_virgulas_fora_lugar', { bruto: mostrar(bruto) }));
   const p = corpo.split('.').length - 1, v = corpo.split(',').length - 1;
   if (!p && !v) return ok(null);
   if (p && v) {
@@ -209,11 +221,11 @@ function milharCerto(corpo: string, dec: Decimal): boolean {
 /** O número escrito no jeito do MC (vírgula decimal, sem milhar), ou o motivo de não ser. */
 export function converter(bruto: string, dec: Decimal | null): Celula {
   const e = examinar(bruto);
-  if (!e.numero) return { texto: bruto, numero: null, motivo: e.motivo };
+  if (!e.numero) return { texto: bruto, numero: null, motivo: e.motivo, ...(e.quase ? { quase: true } : {}) };
   const m = FORMA.exec(semSinal(bruto))!;
   const d = dec ?? ',';
   if (!milharCerto(m[2], d) || (m[3] && m[2].includes(d === ',' ? '.' : ','))) {
-    return { texto: bruto, numero: null, motivo: `${mostrar(bruto)} não é número com ${NOME_DO_DECIMAL[d]}` };
+    return { texto: bruto, numero: null, motivo: t(d === ',' ? 'dados.celula.nao_e_virgula' : 'dados.celula.nao_e_ponto', { texto: mostrar(bruto) }) };
   }
   let [inteiro, casas = ''] = m[2].split(d === ',' ? '.' : ',').join('').split(d);
   inteiro = inteiro.replace(/^0+(?=\d)/, '') || '0';
@@ -221,11 +233,9 @@ export function converter(bruto: string, dec: Decimal | null): Celula {
   return { texto: bruto, numero: (m[1] === '-' ? '-' : '') + inteiro + (casas ? ',' + casas : '') + expoente, motivo: null };
 }
 
-const NOME_DO_DECIMAL: Record<Decimal, string> = { ',': 'vírgula decimal', '.': 'ponto decimal' };
-
 // ---------- a tabela ----------
 
-const NOME_DO_SEPARADOR: Record<Separador, string> = { ';': 'ponto e vírgula', ',': 'vírgula', '\t': 'tabulação', ' ': 'espaço' };
+const NOME_DO_SEPARADOR: Record<Separador, string> = { ';': t('dados.ponto_virgula'), ',': t('dados.virgula'), '\t': t('dados.tabulacao'), ' ': t('dados.espaco') };
 
 /** O separador que aparece fora das aspas na maior parte das linhas, na ordem tabulação, ponto e vírgula, vírgula. */
 function acharSeparador(texto: string): Separador | null {
@@ -239,16 +249,21 @@ function acharSeparador(texto: string): Separador | null {
 const MOEDA = /^([+\-\u2212]?)\s*(R\$|US\$|U\$|\$|€|£)\s*|\s*(R\$|€|£|USD|BRL|EUR)$/g;
 
 /** A linha inteira é um número só, em alguma das duas escritas, com ou sem moeda? 1,234.50; 1.234,50; 1,5; -R$ 1.234,50; 1 234,50. */
-function umNumeroSo(linha: string): boolean { return examinar(linha.replace(MOEDA, '$1').trim().replace(/(\d)[\s\u00a0\u202f'’](?=\d{3})/g, '$1')).numero; }
+function umNumeroSo(linha: string): boolean { return linha.length <= LONGA && examinar(linha.replace(MOEDA, '$1').trim().replace(/(\d)[\s\u00a0\u202f'’](?=\d{3})/g, '$1')).numero; }
 
 const NUMERO_E_TEXTO = /^[+\-\u2212\u2013]?\s*([\d.,]*\d)(?:[ \u00a0\u202f]\d{3})*(?:,\d+)?\s*(?:(?:±|\+\/?-)\s*[\d.,]*\d.*|[^\d\s.,;ªº][^,;\t]*)$/u;
 /** A linha é um número com alguma coisa em volta (3,5 mil; 1,5 ± 0,1; <0,5; R$ 1,5 mil)? Data e ordinal não são. */
 function numeroComTexto(linha: string): boolean {
+  if (linha.length > LONGA) return false;
   const t = linha.replace(MOEDA, '$1').trim(), semMarca = t.replace(/^[<>≤≥≈~±=('’]+\s*/, '');
-  if ([t, t.slice(t.indexOf(',') + 1)].some((x) => DATAS.some((d) => d.test(x)))) return false; // 1,2026-12-22: número e data, em duas colunas
+  if ([t, t.slice(t.indexOf(',') + 1)].some((x) => pareceData(x))) return false; // 1,2026-12-22: número e data, em duas colunas
   const m = NUMERO_E_TEXTO.exec(semMarca); // 7.6,47.7 V não é um número só: são duas colunas
   return (!!m && examinar(m[1]).numero) || (semMarca !== t && examinar(semMarca).numero);
 }
+/** Um número com erro de digitação: 14, 5; 12.,5; 12..5; 14,5.; 1.5.2. Só algarismos e sinais, e nenhuma leitura serve. */
+function numeroMalDigitado(linha: string): boolean { const t = linha.trim(); return t.length <= LONGA && /^[+\-\u2212]?[\d.,\s]*\d[\d.,\s]*$/.test(t) && !examinar(t).numero && !t.split(/\s+/).every((p) => examinar(p).numero && !/^[.,]|[.,]$/.test(p)); }
+/** Sem o espaço ou o sinal que sobrou, a linha é um número só? Então a vírgula de 14, 5 pode ser a do número. */
+function umNumeroSemODeslize(linha: string): boolean { return numeroMalDigitado(linha) && umNumeroSo(linha.replace(/\s+/g, '').replace(/[.,]+(?=[.,])/g, '').replace(/[.,]$/, '')); }
 /** Uma célula só, com número: sozinho, com moeda, com unidade ou com texto. */
 function temUmNumero(linha: string): boolean { return umNumeroSo(linha) || numeroComTexto(linha); }
 
@@ -266,6 +281,8 @@ function virgulaDe(texto: string): 'colunas' | 'dubia' | 'uma' {
   const semVirgula = linhas.length > 1 && !semParenteses(linhas[0]).includes(',') && !temUmNumero(linhas[0]);
   const comVirgula = (semVirgula ? linhas.slice(1) : linhas).filter((l) => l.includes(','));
   if (comVirgula.length && comVirgula.every(temUmNumero)) return semVirgula ? 'uma' : 'dubia';
+  // 12,5; 13,5 e 14, 5: um deslize numa linha não prova que são duas colunas
+  if (!semVirgula && comVirgula.some(temUmNumero) && comVirgula.every((l) => temUmNumero(l) || umNumeroSemODeslize(l))) return 'dubia';
   // título com vírgula: "t,V" e "Tempo (s), Tensão (V)" são duas colunas; "Carga, em kN" pode ser uma só, com a vírgula do número embaixo
   const partes = semParenteses(linhas[0]).split(','), dados = linhas.slice(1).filter((l) => l.includes(','));
   if (partes.length < 2 || !dados.length || !dados.every(temUmNumero) || (linhas[0].match(/\([^()]*\)|\[[^[\]]*\]/g)?.length ?? 0) > 1) return 'colunas';
@@ -301,19 +318,24 @@ function abrirEspacos(texto: string): string {
 function leiturasDaVirgula(linha: string): { valor: string; rotulo: string }[] {
   const limpa = linha.replace(MOEDA, '$1').trim(), inteiro = converter(limpa, examinar(limpa).prova).numero;
   const partes = linha.split(',').map((c) => c.trim()), lidas = partes.map((c) => converter(c, examinar(c).prova).numero ?? c);
-  return [{ valor: 'nenhum', rotulo: `Uma coluna: ${examinar(limpa).dubio ? linha : inteiro ?? linha}` },
-    { valor: ',', rotulo: `${partes.length} colunas: ${lidas.slice(0, -1).join(', ')} e ${lidas[lidas.length - 1]}` }];
+  return [{ valor: 'nenhum', rotulo: t('dados.coluna', { linha: examinar(limpa).dubio ? linha : inteiro ?? linha }) },
+    { valor: ',', rotulo: t('dados.leitura.colunas', { n: partes.length, lista: lidas.slice(0, -1).join(', '), ultima: lidas[lidas.length - 1] }) }];
 }
 
 // o expoente que sobra (E+03) não é unidade: sem a trava, a leitura recuava e 1,50E+03 virava 1,50 com a unidade "E+03"
 const COM_UNIDADE = /^([+\-\u2212\u2013]?\s*[\d.,]*\d(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d+)?(?:[eE][+\-\u2212\u2013]?\d+)?)\s*(?![eE][+\-\u2212\u2013]?\d)(\[[^\]]+\]|%|[°˚µμΩ\p{L}][^\s,;]*)$/u;
+const comUnidadeDe = (celula: string): RegExpExecArray | null => (celula.length > LONGA ? null : COM_UNIDADE.exec(celula));
 const DINHEIRO = /[$€£]|^(BRL|USD|EUR)$/;
-/** A unidade como a folha escreve: m² é m^2, kN·m é kN*m, e o º de ordinal em ºC é o grau. O micro tem dois sinais iguais na tela, e fica um só. */
-function escreverUnidade(u: string): string { return u.trim().replace(/[º˚](?=[CF]$)/, '°').replace(/µ/g, 'μ').replace(/\u2126/g, 'Ω').replace(/²/g, '^2').replace(/³/g, '^3').replace(/·/g, '*'); }
+/** A unidade como a folha escreve: m² é m^2, m·s⁻¹ é m*s^-1, kN·m é kN*m, e o º de ordinal em ºC é o grau. O micro tem dois sinais iguais na tela, e fica um só. O m2 do título é m^2; o A2 sozinho pode ser o nome da amostra, e não muda. */
+function escreverUnidade(u: string): string {
+  const limpa = u.trim().replace(/([\p{L}°])([⁻−]?)([⁰¹²³⁴-⁹]+)/gu, (_, l, menos, n) => `${l}^${menos && '-'}${[...n].map((x) => '⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(x)).join('')}`).replace(/\^−(?=\d)/g, '^-').replace(/[º˚](?=[CF]$)/, '°').replace(/µ/g, 'μ').replace(/\u2126/g, 'Ω').replace(/²/g, '^2').replace(/³/g, '^3').replace(/[·⋅]/g, '*');
+  const elevada = /[/*]/.test(limpa) ? limpa.replace(/(\p{L})([2-4])(?![\p{L}\d^])/gu, '$1^$2') : limpa.replace(/^((?:[kdcmμn]?m|in|ft|s))([2-4])$/, '$1^$2');
+  return comoSeDigita(elevada);
+}
 
 /** Número com unidade que o programa conhece, em qualquer escrita que COM_UNIDADE lê: 25 ºC com o º do teclado, 1 500 ºC, 1 225.95 kg. Na primeira linha é valor, e não título. */
 function valorComUnidade(celula: string, unidades: ReadonlySet<string>): boolean {
-  const u = escreverUnidade(COM_UNIDADE.exec(celula)?.[2] ?? '').replace(/^\[|\]$/g, '');
+  const u = escreverUnidade(comUnidadeDe(celula)?.[2] ?? '').replace(/^\[|\]$/g, '');
   return !!u && (unidades.size ? unidadeConhecida(u, unidades) : /^°[CF]$/.test(u));
 }
 
@@ -325,38 +347,63 @@ function colunaComUnidade(texto: string, escolhas: Escolhas, unidades: ReadonlyS
   const comTitulo = cheias.length > 1 && (escolhas.titulos === true
     || (!temUmNumero(cheias[0].l) && !valorComUnidade(cheias[0].l, unidades) && !(escolhas.separador === 'nenhum' ? /[;\t]/ : /[,;\t]/).test(cheias[0].l)));
   const dados = comTitulo ? cheias.slice(1) : cheias;
-  if (!dados.length || !dados.every((x) => numeroComTexto(x.l) || COM_UNIDADE.test(x.l)) || dados.some((x) => DATAS.some((d) => d.test(x.l)))) return null;
+  if (!dados.length || !dados.every((x) => numeroComTexto(x.l) || !!comUnidadeDe(x.l)) || dados.some((x) => pareceData(x.l))) return null;
   // com tabulação no meio são duas colunas: só a unidade conhecida se junta ao número, e o resto é outra coluna; na frente, a primeira está vazia
   if (dados.some((x) => /^\s*\t/.test(linhas[x.k]))) return null;
   const duas = dados.some((x) => x.l.includes('\t'));
   for (const x of duas ? [] : dados) {
     const palavra = mudaOValor(x.l);
-    if (palavra) throw new TabelaRecusada(`Linha ${x.k + 1}: ${palavra}.`);
+    if (palavra) throw new TabelaRecusada(t('dados.linha', { k: x.k + 1, palavra }));
   }
-  const partes = dados.map((x) => COM_UNIDADE.exec(x.l));
+  const partes = dados.map((x) => comUnidadeDe(x.l));
   if (partes.some((p) => !p)) return null;
   const lidas = partes.map((p) => escreverUnidade(p![2].replace(/^\[|\]$/g, '')));
   const estranha = lidas.findIndex((u) => DINHEIRO.test(u) || (unidades.size > 0 && !unidadeConhecida(u, unidades)));
   if (duas && (estranha >= 0 || lidas.some((u) => u !== lidas[0]))) return null;
   if (estranha >= 0) {
-    throw new TabelaRecusada(`Linha ${dados[estranha].k + 1}: em ${mostrar(dados[estranha].l)}, o programa não conhece "${lidas[estranha]}" como unidade. `
-      + 'Deixe só o número nas células; se for uma medida, escreva no título uma unidade conhecida, como em Carga (kN).');
+    throw new TabelaRecusada(t('dados.linha_programa_conhece_como_unidade', { k: dados[estranha].k + 1, l: mostrar(dados[estranha].l), estranha: lidas[estranha] }));
   }
   const outra = lidas.findIndex((u) => u !== lidas[0]);
-  if (outra > 0) throw new TabelaRecusada(`Linha ${dados[outra].k + 1}: a unidade é ${lidas[outra]}, e na linha ${dados[0].k + 1} é ${lidas[0]}. Deixe uma unidade só na coluna.`);
+  if (outra > 0) throw new TabelaRecusada(t('dados.linha_unidade_linha_deixe_unidade', { k: dados[outra].k + 1, outra: lidas[outra], k2: dados[0].k + 1, lidas: lidas[0] }));
   // uma letra só pode ser a turma ou o sexo (7 A, 15 F): sem o título ou os colchetes que confirmem, é pergunta. Número com casas ou potência na mesma célula
   // (1,5 V) não é turma, e um basta para a coluna toda
   const comCasas = !duas && partes.some((p) => /[.,]\d|\d[eE]/.test(p![1]));
   let pergunta: Pergunta | null = null;
-  if (/^[A-Za-z]$/.test(lidas[0]) && !comCasas && !partes.every((p) => p![2].startsWith('[')) && !(comTitulo && nomeDoTitulo(cheias[0].l, 0, 1, new Set()).unidade === lidas[0])) {
+  const turma = !duas && dados.every((x) => TURMA.test(x.l)) && !(comTitulo && (nomeDoTitulo(cheias[0].l, 0, 1, new Set()).unidade === lidas[0] || /^temp/i.test(cheias[0].l)));
+  if ((turma || /^[A-Za-z]$/.test(lidas[0])) && !comCasas && !partes.every((p) => p![2].startsWith('[')) && !(comTitulo && nomeDoTitulo(cheias[0].l, 0, 1, new Set()).unidade === lidas[0])) {
     if (escolhas.unidade === false) return null;
     if (escolhas.unidade === undefined) {
-      pergunta = { sobre: 'unidade', texto: `Em ${mostrar(dados[0].l)}, ${lidas[0]} é unidade?`,
-        opcoes: [{ valor: 'sim', rotulo: 'É unidade' }, { valor: 'nao', rotulo: duas ? 'Não, é outra coluna' : 'Não' }] };
+      pergunta = { sobre: 'unidade', texto: t('dados.unidade_2', { l: mostrar(dados[0].l), lidas: lidas[0] }),
+        opcoes: [{ valor: 'sim', rotulo: t('dados.unidade_3') }, { valor: 'nao', rotulo: duas ? t('dados.nao_outra_coluna') : t('dados.nao_2') }] };
     }
   }
   dados.forEach((x, j) => { linhas[x.k] = partes[j]![1]; });
   return { texto: linhas.join('\n'), unidade: lidas[0], pergunta };
+}
+
+/** A turma, a série ou a posição: 1ºC, 2ºB, 3ªA, com o º de ordinal grudado num algarismo só. Pode ser temperatura (5ºC), então é pergunta. */
+const TURMA = /^[1-9][ºª][A-Z]$/;
+
+/** Várias colunas, e numa delas cada célula traz o número com a mesma unidade (25 ºC, 30 ºC): a unidade sai das células e vai para a coluna. Só com unidade que o
+ *  programa conhece. O que deixa dúvida (7 A, que pode ser a turma; 1ºC; duas unidades) fica como está escrito, e a coluna fica de fora com aviso. */
+function unidadesNasCelulas(registros: Registro[], n: number, unidades: ReadonlySet<string>): (string | null)[] {
+  return Array.from({ length: n }, (_, k) => {
+    const daColuna = registros.map((r) => r.celulas[k] ?? '');
+    const lida = (c: string): string | null => {
+      const m = pareceData(c) || MULTIPLICA.test(c) ? null : comUnidadeDe(c);
+      return m && m[2] !== '%' && valorComUnidade(c, unidades) ? escreverUnidade(m[2].replace(/^\[|\]$/g, '')) : null;
+    };
+    const comTitulo = daColuna[0] !== '' && lida(daColuna[0]) === null;
+    const cheias = (comTitulo ? daColuna.slice(1) : daColuna).filter((c) => c !== ''), u = cheias.length ? lida(cheias[0]) : null;
+    if (!u || !cheias.every((c) => lida(c) === u) || cheias.every((c) => TURMA.test(c))) return null;
+    const doTitulo = comTitulo ? nomeDoTitulo(daColuna[0], k, n, new Set()).unidade : '';
+    if (/^[A-Za-z]$/.test(u) && doTitulo !== u && !cheias.some((c) => /[.,]\d|\d[eE]/.test(comUnidadeDe(c)![1]))) return null;
+    if (doTitulo && doTitulo !== u && (!unidades.size || unidadeConhecida(doTitulo, unidades))) {
+      throw new TabelaRecusada(t('dados.titulo_diz_celulas_dizem_deixe', { unidade: doTitulo, unidade2: u }));
+    }
+    for (const r of comTitulo ? registros.slice(1) : registros) if (r.celulas[k]) r.celulas[k] = comUnidadeDe(r.celulas[k])![1].trim();
+    return u;
+  });
 }
 
 /** O título "Carga (kN, máx),Tempo" partido pela vírgula de dentro do parêntese volta a ter as colunas dos dados. */
@@ -371,7 +418,51 @@ function juntarParenteses(r: Registro, colunas: number): Registro {
   return juntas.length === colunas ? { ...r, celulas: juntas } : r;
 }
 
-const TOTAL = /^(sub-?total|total|soma|m[ée]dia)(?!\p{L})/iu;
+/** A primeira linha é toda de números, mas pode ser o título: os anos (2020, 2021), ou inteiros (a dose, o número do ensaio) em cima de números com casas. */
+function numerosDeTitulo(primeira: string[], abaixo: string[][]): boolean {
+  if (!abaixo.length || !primeira.every((c) => /^\d+$/.test(c)) || new Set(primeira).size < primeira.length) return false;
+  const ano = (c: string) => /^(19|20)\d\d$/.test(c), coluna = (k: number) => abaixo.map((r) => r[k] ?? '').filter(Boolean);
+  const comCasas = primeira.every((_, k) => coluna(k).every((c) => /\d[.,]\d/.test(c)));
+  if (primeira.every(ano)) return primeira.length > 1 ? primeira.some((_, k) => !coluna(k).every(ano)) : comCasas;
+  if (primeira.length < 2 || abaixo.length < 2 || !comCasas) return false;
+  // 0 e 100 em cima de 0,5 e 98,2 são o começo da medida; 0, 5, 10 e 15, em passos iguais, são doses
+  const passo = Number(primeira[1]) - Number(primeira[0]);
+  return !primeira.includes('0') || (primeira.length > 2 && primeira.every((c, k) => !k || Number(c) - Number(primeira[k - 1]) === passo));
+}
+
+/** Antes de qualquer leitura, a célula acima do limite do Excel. O separador ainda não se sabe: conta-se entre dois quaisquer. */
+function recusarCelulaComprida(texto: string, puladas: number): void {
+  let linha = 1 + puladas, desde = 0;
+  for (let i = 0; i <= texto.length; i++) {
+    const c = texto[i];
+    if (i < texto.length && c !== '\n' && c !== '\t' && c !== ';' && c !== ',') continue;
+    if (i - desde > MAX_CELULA) throw new TabelaRecusada(t('dados.celula_comprida', { linha, limite: String(MAX_CELULA) }));
+    desde = i + 1;
+    if (c === '\n') linha++;
+  }
+}
+
+/** O nome da linha de total, de média ou de desvio, nas línguas da tela, sem acento nem maiúscula. Só faz perguntar. */
+const TOTAL = new RegExp('^(?:(?:grand |sub[- ]?)?tota(?:ls?|is|les)|somas?|somatori[oa]|sum|sumas?|sumatoria|medi(?:a|as|ana)|valor(?:es)? medios?|mean|median|average|avg|promedios?|std\\.? ?dev|stdev|standard deviation|desvio[- ]padrao'
+  + '|desviacion(?:es)?(?: (?:estandar|tipica))?|desvios?|deviation|std\\.? deviation|varianc(?:ia|e)|varianza|coef(?:f?iciente?|\\.)? (?:de |of )?varia(?:cao|cion|tion)|(?:maxim|minim)(?:[oa]s?|um)|resultados?|results?|acumulad[oa]s?|cumulative|accumulated|saldos?|balances?|erros?|errors?|incertezas?|uncertaint(?:y|ies)|incertidumbres?|amplitudes?|rango|ranges?'
+  + '|сумма|итого|всего|среднее|медиана|(?:стандартное |среднеквадратич\\p{L}+ )?отклонение|дисперсия|максимум|минимум|коэффициент вариации|результат|остаток|накопленн\\p{L}+|погрешность|неопределенность|ошибка|размах)(?!\\p{L})|(?<!\\p{L})total$'
+  // as abreviações, só quando são a célula inteira: Max é o nome de alguém em Max Silva
+  + '|^(?:σ|ς|tot|med|dp|desv|desv\\.? ?(?:pad|est|tip)|sd|s\\.d|std|n|cv|var|max|min|ско|макс|мин)\\.?(?: ?\\(?%\\)?)?$'
+  + '|^(?:合计|总计|小计|总和|平均|均值|标准差|标准偏差|中位数|方差|变异系数|最大|最小|误差|不确定度|极差|结果|累计|余额)', 'u');
+/** Com artigo, "A média" ou "Os totais do lote", só quando a palavra é o rótulo inteiro ou é de alguma coisa: La Media Luna é um lugar. Σx e ΣF são soma; σy, em minúscula, é a tensão de escoamento. */
+const COM_ARTIGO = /^(?:as?|os?|the|el|la|los|las) ([^\s]+)(?: (?:de|da|do|das|dos|del|of)(?= ).*)?$/, SOMA_DE = /^\s*Σ\s?\p{L}{1,2}\s*$/u;
+const ehTotal = (c: string): boolean => {
+  if (c.length > LONGA) return false;
+  const t = c.normalize('NFD'), limpo = t.replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), artigo = COM_ARTIGO.exec(limpo);
+  return SOMA_DE.test(c) || /^\s*[xX][\u0304\u0305]\s*$/.test(t) || TOTAL.test(artigo ? artigo[1] : limpo);
+};
+
+function semVirgulaNoFim(texto: string): string {
+  const linhas = texto.split(/\r\n|\r|\n/), cheias = linhas.filter((l) => l.trim());
+  const medida = (l: string) => /^\s*[-+\u2212]?\d+,\d+\s*,\s*$/.test(l), soTitulo = (l: string) => /^[^,;\t]*,?\s*$/.test(l) && !temUmNumero(l);
+  if (!cheias.length || !cheias.slice(1).every(medida) || !(medida(cheias[0]) || (cheias.length > 1 && soTitulo(cheias[0])))) return texto;
+  return linhas.map((l) => l.replace(/,\s*$/, '')).join('\n');
+}
 
 /** Lê a tabela. Nunca devolve um número de leitura duvidosa sem uma pergunta em `perguntas`, nem tira da célula um texto que não entendeu.
  *  `unidades`: os nomes do catálogo do motor; vazio, ele ainda não chegou, e a unidade segue como está escrita. */
@@ -382,13 +473,16 @@ export function lerTabela(entrada: string, escolhas: Escolhas = {}, usadas: (boo
   let sepDoArquivo: Separador | null = null;
   const marca = /^sep=(.)\r?\n/i.exec(texto); // a linha que algumas planilhas põem no começo
   if (marca && [';', ',', '\t'].includes(marca[1])) { sepDoArquivo = marca[1] as Separador; texto = texto.slice(marca[0].length); puladas = 1; }
-  if (!texto.trim()) throw new TabelaRecusada('Não há dados para ler.');
+  if (!texto.trim()) throw new TabelaRecusada(t('dados.nao_ha_dados_ler'));
+  recusarCelulaComprida(texto, puladas);
+  // 1,5, em toda linha: a vírgula do fim não diz que a do meio separa colunas. Sem ela, vale a pergunta de sempre; quem escolhe a vírgula como separador lê o texto como veio
+  if (!sepDoArquivo && escolhas.separador !== ',') texto = semVirgulaNoFim(texto);
 
   const comUnidade = !sepDoArquivo && (escolhas.separador ?? 'nenhum') === 'nenhum' ? colunaComUnidade(texto, escolhas, unidades) : null;
   if (comUnidade) {
     texto = comUnidade.texto;
     if (comUnidade.pergunta) perguntas.push(comUnidade.pergunta);
-    else avisos.push(`A unidade ${comUnidade.unidade} saiu das células e foi para a coluna.`);
+    else avisos.push(t('dados.unidade_saiu_celulas_coluna', { unidade: comUnidade.unidade }));
   }
   let separador: Separador | null;
   if (comUnidade) separador = null;
@@ -401,16 +495,16 @@ export function lerTabela(entrada: string, escolhas: Escolhas = {}, usadas: (boo
     if (lida === 'uma') separador = null;
     if (lida === 'dubia') {
       const linha = trecho.split('\n').map((l) => l.trim()).find((l) => l.includes(',') && temUmNumero(l))!;
-      perguntas.push({ sobre: 'separador', texto: `Em ${mostrar(linha)}, a vírgula é do número ou separa colunas?`, opcoes: leiturasDaVirgula(linha) });
+      perguntas.push({ sobre: 'separador', texto: t('dados.virgula_numero_separa_colunas', { linha: mostrar(linha) }), opcoes: leiturasDaVirgula(linha) });
     }
     if (espaco) {
       const { linha, milhar } = espaco, ps = linha.split(/ +/), so = converter(linha, examinar(linha).prova).numero;
-      const opcao = { valor: ' ', rotulo: `${ps.length} colunas: ${ps.slice(0, -1).join('; ')} e ${ps[ps.length - 1]}` };
-      if (lida === 'dubia') perguntas[perguntas.length - 1].opcoes.push({ ...opcao, rotulo: opcao.rotulo + ', pelo espaço' });
+      const campos = { n: ps.length, lista: ps.slice(0, -1).join('; '), ultima: ps[ps.length - 1] }, opcao = { valor: ' ', rotulo: t('dados.leitura.colunas', campos) };
+      if (lida === 'dubia') perguntas[perguntas.length - 1].opcoes.push({ ...opcao, rotulo: t('dados.leitura.colunas_pelo_espaco', campos) });
       else {
         separador = null;
-        perguntas.push({ sobre: 'separador', texto: `Em ${mostrar(linha)}, o espaço é do número ou separa colunas?`,
-          opcoes: milhar ? [{ valor: 'nenhum', rotulo: `Uma coluna: ${so ?? linha}` }, opcao] : [opcao, { valor: 'nenhum', rotulo: `Uma coluna: ${linha}` }] });
+        perguntas.push({ sobre: 'separador', texto: t('dados.espaco_numero_separa_colunas', { linha: mostrar(linha) }),
+          opcoes: milhar ? [{ valor: 'nenhum', rotulo: t('dados.coluna', { linha: so ?? linha }) }, opcao] : [opcao, { valor: 'nenhum', rotulo: t('dados.coluna', { linha }) }] });
       }
     }
   }
@@ -420,28 +514,32 @@ export function lerTabela(entrada: string, escolhas: Escolhas = {}, usadas: (boo
   const cheia = (r: Registro) => r.celulas.some((c) => c !== '');
   while (registros.length && !cheia(registros[registros.length - 1])) registros.pop();
   while (registros.length && !cheia(registros[0])) registros.shift();
-  if (!registros.length) throw new TabelaRecusada('Não há dados nas linhas escolhidas.');
+  if (!registros.length) throw new TabelaRecusada(t('dados.nao_ha_dados_linhas_escolhidas'));
   const vazias = registros.filter((r) => !cheia(r)).map((r) => r.linha);
-  if (vazias.length) avisos.push(`${plural(vazias.length, 'linha em branco', 'linhas em branco')} fora da conta: ${listar(vazias)}.`);
+  if (vazias.length) avisos.push(t('dados.fora_da_conta', { n: milhar(vazias.length), lista: listar(vazias) }, vazias.length));
   registros = registros.filter(cheia);
   if (separador === ',' && registros.length > 1) registros[0] = juntarParenteses(registros[0], Math.max(...registros.slice(1).map((r) => r.celulas.length)));
 
   // colunas vazias do fim (a planilha costuma sobrar com elas) não contam
   const largura = (r: Registro) => { let n = r.celulas.length; while (n > 0 && r.celulas[n - 1] === '') n--; return n; };
   const n = Math.max(...registros.map(largura));
-  if (n > MAX_COLUNAS) throw new TabelaRecusada(`São ${n} colunas; o limite é ${MAX_COLUNAS}. Copie só as colunas que vai usar.`);
+  if (n > MAX_COLUNAS) throw new TabelaRecusada(t('dados.colunas_limite_copie_so_colunas', { n, MAX_COLUNAS }));
   const comum = maisComum(registros.map(largura));
   // a planilha completa a linha com separadores; uma linha mais larga que as outras é sinal de vírgula ou aspas fora do lugar
   const esperada = Math.max(maisComum(registros.map((r) => r.celulas.length)), largura(registros[0]));
   const primeiraMaior = registros.find((r) => largura(r) > esperada);
   if (primeiraMaior && registros.length > 2) {
-    throw new TabelaRecusada(`Linha ${primeiraMaior.linha}: tem ${plural(largura(primeiraMaior), 'célula', 'células')}, e as outras têm ${comum}. `
-      + (separador === ',' ? 'Se os números usam vírgula decimal, salve o CSV com ponto e vírgula entre as colunas.' : 'Confira essa linha na planilha.'));
+    throw new TabelaRecusada(t(separador === ',' ? 'dados.recusa.celulas_a_mais_virgula' : 'dados.recusa.celulas_a_mais',
+      { linha: primeiraMaior.linha, n: milhar(largura(primeiraMaior)), comum }, largura(primeiraMaior)));
   }
   if (largura(registros[0]) < comum && separador === ',' && registros[0].celulas.some((c) => c && !examinar(c).numero)) {
-    throw new TabelaRecusada(`Linha ${registros[1]?.linha ?? registros[0].linha}: tem ${plural(comum, 'célula', 'células')}, e o título tem ${largura(registros[0])}. `
-      + 'Se os números usam vírgula decimal, salve o CSV com ponto e vírgula entre as colunas.');
+    throw new TabelaRecusada(t('dados.recusa.titulo_a_menos', { linha: registros[1]?.linha ?? registros[0].linha, n: milhar(comum), titulo: largura(registros[0]) }, comum));
   }
+
+  // a unidade escrita em cada célula, coluna por coluna (com uma coluna só, colunaComUnidade já tratou)
+  registros = registros.map((r) => ({ ...r, celulas: [...r.celulas] }));
+  const daCelula = comUnidade || n < 2 || perguntas.some((p) => p.sobre === 'separador') ? [] : unidadesNasCelulas(registros, n, unidades);
+  daCelula.forEach((u, k) => { if (u) avisos.push(t('dados.unidade_saiu_celulas_desta_coluna', { unidade: u, k: k + 1 })); });
 
   // título: a primeira linha com texto. Metade texto, metade número, a pessoa diz.
   const primeira = registros[0].celulas.slice(0, n);
@@ -451,34 +549,40 @@ export function lerTabela(entrada: string, escolhas: Escolhas = {}, usadas: (boo
   const jaSaoDados = escolhas.unidade === false && comTexto < ditas.length;
   let titulos = escolhas.titulos ?? (comTexto > 0 && !jaSaoDados);
   if (escolhas.titulos === undefined && comTexto > 0 && comTexto < ditas.length && !jaSaoDados) {
-    perguntas.push({ sobre: 'titulos', texto: `A linha ${registros[0].linha} (${ditas.slice(0, 4).join('; ')}) é o título das colunas ou já são dados?`,
-      opcoes: [{ valor: 'sim', rotulo: 'É o título' }, { valor: 'nao', rotulo: 'São dados' }] });
+    perguntas.push({ sobre: 'titulos', texto: t('dados.linha_titulo_colunas_dados', { linha: registros[0].linha, slice: ditas.slice(0, 4).join('; ') }),
+      opcoes: [{ valor: 'sim', rotulo: t('dados.titulo') }, { valor: 'nao', rotulo: t('dados.dados') }] });
   } else if (escolhas.titulos === undefined && comTexto > 0 && !jaSaoDados) {
     // "1,5 V" na primeira linha tem cara de dado, e como título sumiria da conta; "7 dias", ou "5%" ao lado de "Dose", costuma ser título, e basta dizer
-    const deDado = ditas.filter((c) => temUmNumero(c)), escrita = `A linha ${registros[0].linha} (${ditas.slice(0, 4).join('; ')})`;
-    const unidadeDe = (c: string) => escreverUnidade(COM_UNIDADE.exec(c)?.[2] ?? ''), deTexto = deDado.length < ditas.length;
+    const deDado = ditas.filter((c) => temUmNumero(c)), escrita = t('dados.linha_com_celulas', { linha: registros[0].linha, celulas: ditas.slice(0, 4).join('; ') });
+    const unidadeDe = (c: string) => escreverUnidade(comUnidadeDe(c)?.[2] ?? ''), deTexto = deDado.length < ditas.length;
     const forte = (c: string) => MULTIPLICA.test(c) || umNumeroSo(c) || DINHEIRO.test(c) || (!deTexto && (/\d[.,]\d|\d[eE][+-]?\d|%$/.test(c)
       || (n === 1 && (!unidades.size || !unidadeDe(c) || unidadeConhecida(unidadeDe(c), unidades)))));
-    if (deDado.some(forte)) {
-      perguntas.push({ sobre: 'titulos', texto: `${escrita} é o título das colunas ou já são dados?`,
-        opcoes: [{ valor: 'sim', rotulo: 'É o título' }, { valor: 'nao', rotulo: 'São dados' }] });
-    } else if (deDado.length || ditas.some((c) => valorComUnidade(c, unidades))) avisos.push(`${escrita} foi lida como título, e não como dados.`);
+    // 12..5 ou 1.5.2 em cima de números é um valor com erro de digitação: como título, ele sumia da conta sem aviso
+    const deslize = registros.length > 1 && ditas.some(numeroMalDigitado);
+    if (deslize || deDado.some(forte)) {
+      perguntas.push({ sobre: 'titulos', texto: t('dados.titulo_colunas_dados', { escrita }),
+        opcoes: [{ valor: 'sim', rotulo: t('dados.titulo') }, { valor: 'nao', rotulo: t('dados.dados') }] });
+    } else if (deDado.length || ditas.some((c) => valorComUnidade(c, unidades))) avisos.push(t('dados.lida_como_titulo_como_dados', { escrita }));
   } else if (escolhas.titulos === undefined && n > 1 && !primeira[0] && registros.length > 1 && registros.slice(1).every((r) => r.celulas[0] && !examinar(r.celulas[0]).numero)) {
     // o canto vazio, com anos ao lado e nomes embaixo: tabela de dupla entrada
-    perguntas.push({ sobre: 'titulos', texto: `A linha ${registros[0].linha} (${ditas.slice(0, 4).join('; ')}) é o título das colunas ou já são dados?`,
-      opcoes: [{ valor: 'sim', rotulo: 'É o título' }, { valor: 'nao', rotulo: 'São dados' }] });
+    perguntas.push({ sobre: 'titulos', texto: t('dados.linha_titulo_colunas_dados', { linha: registros[0].linha, slice: ditas.slice(0, 4).join('; ') }),
+      opcoes: [{ valor: 'sim', rotulo: t('dados.titulo') }, { valor: 'nao', rotulo: t('dados.dados') }] });
+  }
+  if (escolhas.titulos === undefined && !comTexto && !perguntas.some((p) => p.sobre === 'separador') && numerosDeTitulo(primeira, registros.slice(1).map((r) => r.celulas))) {
+    perguntas.push({ sobre: 'titulos', texto: t('dados.linha_titulo_colunas_dados', { linha: registros[0].linha, slice: ditas.slice(0, 4).join('; ') }),
+      opcoes: [{ valor: 'sim', rotulo: t('dados.titulo') }, { valor: 'nao', rotulo: t('dados.dados') }] });
   }
   let dados = titulos ? registros.slice(1) : registros;
-  if (!dados.length) throw new TabelaRecusada('A tabela só tem a linha do título.');
+  if (!dados.length) throw new TabelaRecusada(t('dados.tabela_so_linha_titulo'));
 
   // Total, Soma ou Média no fim somaria duas vezes o que está em cima: a pessoa diz se entra
   let fim = dados.length;
-  while (n > 1 && fim > 1 && dados[fim - 1].celulas.some((c) => TOTAL.test(c)) && dados[fim - 1].celulas.some((c) => examinar(c).numero)) fim--;
+  while (n > 1 && fim > 1 && dados[fim - 1].celulas.some((c) => ehTotal(c)) && dados[fim - 1].celulas.some((c) => examinar(c).numero)) fim--;
   if (fim < dados.length) {
-    const fora = dados.slice(fim), quais = fora.map((r) => `linha ${r.linha}, ${r.celulas.find((c) => TOTAL.test(c))}`).join('; ');
+    const fora = dados.slice(fim), quais = fora.map((r) => t('dados.linha_2', { linha: r.linha, c: r.celulas.find((c) => ehTotal(c)) })).join('; ');
     if (escolhas.total === undefined) {
-      perguntas.push({ sobre: 'total', texto: `O fim da tabela (${quais}) entra nos dados?`, opcoes: [{ valor: 'nao', rotulo: 'Não, fica de fora' }, { valor: 'sim', rotulo: 'Entra' }] });
-    } else if (!escolhas.total) { dados = dados.slice(0, fim); avisos.push(`Fora dos dados: ${quais}.`); }
+      perguntas.push({ sobre: 'total', texto: t('dados.fim_tabela_entra_dados', { quais }), opcoes: [{ valor: 'nao', rotulo: t('dados.nao_fica_fora') }, { valor: 'sim', rotulo: t('dados.entra') }] });
+    } else if (!escolhas.total) { dados = dados.slice(0, fim); avisos.push(t('dados.fora_dados', { quais })); }
   }
 
   // o decimal sai do que está escrito nas colunas em uso, nunca do costume
@@ -497,55 +601,78 @@ export function lerTabela(entrada: string, escolhas: Escolhas = {}, usadas: (boo
   let decimal: Decimal | null = escolhas.decimal ?? null;
   const opcoes = (exemplo: string) => {
     const lido = (d: Decimal) => converter(exemplo, d).numero ?? '?';
-    return [{ valor: ',', rotulo: `Vírgula decimal: ${exemplo} é ${lido(',')}` }, { valor: '.', rotulo: `Ponto decimal: ${exemplo} é ${lido('.')}` }];
+    return [{ valor: ',', rotulo: t('dados.virgula_decimal', { exemplo, lido: { numero: lido(',') } }) }, { valor: '.', rotulo: t('dados.ponto_decimal', { exemplo, lido: { numero: lido('.') } }) }];
   };
   if (!decimal) {
     const v = provas[','], p = provas['.'];
     if (v && p) {
-      perguntas.push({ sobre: 'decimal', texto: `A linha ${v.linha} usa vírgula decimal (${v.texto}) e a linha ${p.linha} usa ponto (${p.texto}). Qual vale? A outra será recusada.`,
-        opcoes: [{ valor: ',', rotulo: 'Vírgula decimal' }, { valor: '.', rotulo: 'Ponto decimal' }] });
+      perguntas.push({ sobre: 'decimal', texto: t('dados.linha_usa_virgula_decimal_linha', { linha: v.linha, texto: v.texto, linha2: p.linha, texto2: p.texto }),
+        opcoes: [{ valor: ',', rotulo: t('dados.virgula_decimal_2') }, { valor: '.', rotulo: t('dados.ponto_decimal_2') }] });
     } else if (v || p) {
       decimal = v ? ',' : '.';
       // o número que fica como estava escrito (12,000 com vírgula decimal) não precisa de explicação
       if (dubios.length && converter(dubios[0].texto, decimal).numero !== dubios[0].texto) {
         const d = dubios[0], prova = (v ?? p)!;
-        avisos.push(`${d.texto} (linha ${d.linha}) foi lido como ${converter(d.texto, decimal).numero}, porque ${prova.texto} (linha ${prova.linha}) usa ${NOME_DO_DECIMAL[decimal]}.`);
+        avisos.push(t(decimal === ',' ? 'dados.aviso.lido_como_virgula' : 'dados.aviso.lido_como_ponto',
+          { texto: d.texto, linha: d.linha, numero: String(converter(d.texto, decimal).numero), texto2: prova.texto, linha2: prova.linha }));
       }
     } else if (dubios.length) {
       const d = dubios[0];
-      perguntas.push({ sobre: 'decimal', texto: `${d.texto} (linha ${d.linha}) tem duas leituras, e nada na tabela diz qual é a certa. Qual vale?`, opcoes: opcoes(d.texto) });
+      perguntas.push({ sobre: 'decimal', texto: t('dados.linha_duas_leituras_nada_tabela', { texto: d.texto, linha: d.linha }), opcoes: opcoes(d.texto) });
     }
   }
   const comMilhar = !decimal ? 0 : dados.reduce((s, r) => s + r.celulas.filter((c, k) => emUso[k] && examinar(c).numero
     && c.includes(decimal === ',' ? '.' : ',')).length, 0);
-  if (comMilhar) avisos.push(`${plural(comMilhar, 'número com separador de milhar', 'números com separador de milhar')} (${decimal === ',' ? 'ponto' : 'vírgula'}), que saiu na leitura.`);
+  if (comMilhar) avisos.push(t(decimal === ',' ? 'dados.aviso.milhar_ponto' : 'dados.aviso.milhar_virgula', { n: milhar(comMilhar) }, comMilhar));
 
   const linhas = dados.map((r) => ({ linha: r.linha, celulas: Array.from({ length: n }, (_, k) => converter(r.celulas[k] ?? '', decimal)) }));
   const nomes = new Set<string>();
   const colunas = numeros.map((q, k) => {
-    const titulo = titulos ? (registros[0].celulas[k] ?? '').replace(/\s+/g, ' ') : '';
-    const { nome, unidade: escrita, sobrou } = nomeDoTitulo(titulo, k, n, nomes);
+    const inteiro = titulos ? (registros[0].celulas[k] ?? '').replace(/\s+/g, ' ') : '', titulo = inteiro.length > LONGA ? inteiro.slice(0, LONGA) : inteiro;
+    const { nome, unidade: doTitulo, sobrou } = nomeDoTitulo(titulo, k, n, nomes), fator = emUso[k] && titulo.length <= LONGA ? FATOR.exec(titulo)?.[0].trim() : undefined;
+    // com um fator no título, 1,5 [A] seria mil vezes a corrente: a pessoa diz a unidade
+    const escrita = fator ? '' : doTitulo;
+    if (fator) avisos.push(t('dados.fator_no_titulo', { k: k + 1, titulo: mostrar(titulo), fator }));
+    const solta = emUso[k] && !fator && !doTitulo && !sobrou ? unidadeSolta(titulo, unidades) : null;
+    if (solta) avisos.push(t('dados.unidade_no_titulo', { k: k + 1, titulo: mostrar(titulo), unidade: solta }));
     nomes.add(nome);
-    const unidade = unidades.size && !unidadeConhecida(escrita, unidades) ? '' : escrita;
-    if (emUso[k] && !unidade && !comUnidade && (escrita || sobrou)) {
-      avisos.push(`${mostrar(sobrou)}, do título, não é unidade que o programa conheça: a coluna entra sem unidade.`);
+    let unidade = unidades.size && !unidadeConhecida(escrita, unidades) ? '' : escrita;
+    // T (C) é coulomb para o motor, e t (S), siemens: com esse nome na coluna, a pessoa diz
+    const base = titulo.replace(/\s*[([/].*$/, '');
+    if (emUso[k] && /^[CF]$/.test(unidade) && /^(t|θ|temp)/iu.test(base) && !/^(tempo|time|tens)/i.test(base)) {
+      if (escolhas.grau) unidade = `°${unidade}`;
+      else if (escolhas.grau === undefined && !perguntas.some((p) => p.sobre === 'grau')) {
+        perguntas.push({ sobre: 'grau', texto: t('dados.grau_ou_coulomb', { titulo: mostrar(titulo), unidade }),
+          opcoes: [{ valor: 'sim', rotulo: t('dados.grau_ou_coulomb.sim', { unidade }) }, { valor: 'nao', rotulo: t(unidade === 'C' ? 'dados.grau_ou_coulomb.nao_coulomb' : 'dados.grau_ou_coulomb.nao_farad') }] });
+      }
     }
-    if (comUnidade && unidade && unidade !== comUnidade.unidade) throw new TabelaRecusada(`O título diz ${unidade}, e as células dizem ${comUnidade.unidade}. Deixe uma unidade só.`);
-    return { titulo, nome, unidade: unidade || (comUnidade?.unidade ?? ''), usar: emUso[k], numeros: q };
+    if (emUso[k] && unidade === 'S' && /^(t\d*|t_.*|tempo|time)$/i.test(base)) {
+      if (escolhas.segundo) unidade = 's';
+      else if (escolhas.segundo === undefined && !perguntas.some((p) => p.sobre === 'segundo')) {
+        perguntas.push({ sobre: 'segundo', texto: t('dados.segundo_ou_siemens', { titulo: mostrar(titulo) }), opcoes: [{ valor: 'sim', rotulo: t('dados.segundo_ou_siemens.sim') }, { valor: 'nao', rotulo: t('dados.segundo_ou_siemens.nao') }] });
+      }
+    }
+    if (emUso[k] && !unidade && !fator && !comUnidade && !daCelula[k] && (escrita || sobrou)) {
+      avisos.push(t('dados.nao_titulo_unidade_programa_conheca', { sobrou: mostrar(sobrou) }));
+    }
+    if (comUnidade && unidade && unidade !== comUnidade.unidade) throw new TabelaRecusada(t('dados.titulo_diz_celulas_dizem_deixe', { unidade, unidade2: comUnidade.unidade }));
+    return { titulo, nome, unidade: unidade || (comUnidade?.unidade ?? daCelula[k] ?? ''), usar: emUso[k], numeros: q };
   });
   colunas.forEach((c, k) => {
     // antes da resposta sobre o separador, as colunas ainda não são essas
     if (c.usar || usadas[k] !== undefined || perguntas.some((p) => p.sobre === 'separador')) return;
-    const mista = linhas.find((l) => /porcentagem|mistura|muda o valor/.test(l.celulas[k].motivo ?? ''));
-    if (mista) avisos.push(`A coluna ${k + 1}${c.titulo ? ` (${c.titulo})` : ''} ficou de fora. Linha ${mista.linha}: ${mista.celulas[k].motivo}.`);
-    else if (linhas.some((l) => l.celulas[k].texto)) avisos.push(`A coluna ${k + 1}${c.titulo ? ` (${c.titulo})` : ''} não tem número e ficou de fora.`);
+    const mista = linhas.find((l) => l.celulas[k].quase);
+    if (mista) avisos.push(t(c.titulo ? 'dados.aviso.coluna_fora_titulo' : 'dados.aviso.coluna_fora', { k: k + 1, titulo: c.titulo, linha: mista.linha, motivo: mista.celulas[k].motivo! }));
+    else if (linhas.some((l) => l.celulas[k].texto)) avisos.push(t(c.titulo ? 'dados.aviso.coluna_sem_numero_titulo' : 'dados.aviso.coluna_sem_numero', { k: k + 1, titulo: c.titulo }));
   });
   return { separador, decimal, titulos, colunas, linhas, perguntas, avisos };
 }
 
-export function nomeDoSeparador(s: Separador | null): string { return s === null ? 'nenhum (uma coluna)' : NOME_DO_SEPARADOR[s]; }
-function plural(n: number, um: string, varios: string): string { return `${milhar(n)} ${n === 1 ? um : varios}`; }
-function listar(ns: number[]): string { return ns.slice(0, 8).join(', ') + (ns.length > 8 ? `, e mais ${ns.length - 8}` : ''); }
+export function nomeDoSeparador(s: Separador | null): string { return s === null ? t('dados.separador.nenhum') : NOME_DO_SEPARADOR[s]; }
+function listar(ns: number[]): string {
+  const lista = ns.slice(0, 8).join(', ');
+  return ns.length > 8 ? t('dados.lista_e_mais', { lista, n: ns.length - 8 }) : lista;
+}
 function maisComum(ns: number[]): number {
   const vezes = new Map<number, number>();
   for (const n of ns) vezes.set(n, (vezes.get(n) ?? 0) + 1);
@@ -554,27 +681,47 @@ function maisComum(ns: number[]): number {
 
 // ---------- nomes e unidades ----------
 
-const NOME = /^\p{L}[\p{L}\p{N}]*(_[\p{L}\p{N}]+)?$/u;
+// O leitor de fórmulas aceita letras e algarismos decimais. Expoentes como ³ ficam na legenda e na unidade.
+const NOME = /^\p{L}[\p{L}\p{Nd}]*(_[\p{L}\p{Nd}]+)?$/u;
 /** Nomes que já querem dizer outra coisa numa fórmula: a coluna com um deles pediria outro nome. */
 const RESERVADOS = new Set(['e', 'i', 'j', 'π', 'pi', 'ou', 'xor', 'não', 'and', 'or', 'not']);
 
 /** O problema do nome (null se serve). `funcoes`: os nomes das funções prontas. */
 export function problemaDoNome(nome: string, funcoes: ReadonlySet<string> = new Set()): string | null {
-  if (!nome) return 'falta o nome';
-  if (!NOME.test(nome)) return `${mostrar(nome)} não serve de nome: comece com letra e use só letras, números e um _ para o índice`;
-  if (RESERVADOS.has(nome) || funcoes.has(nome)) return `${mostrar(nome)} já tem outro sentido nas fórmulas; escolha outro nome`;
+  if (!nome) return t('dados.falta_nome');
+  if (!NOME.test(nome)) return t('dados.nao_serve_nome_comece_letra', { nome: mostrar(nome) });
+  if (RESERVADOS.has(nome) || funcoes.has(nome)) return t('dados.outro_sentido_formulas_escolha_outro', { nome: mostrar(nome) });
   return null;
 }
 
 const UNIDADE = /^[\p{L}°%µμΩ][\p{L}°%µμΩ\d*·/^()\- ]*$|^1\/[\p{L}\d^]+$/u;
 
-/** O nome e a unidade tirados do título da coluna: "Tempo (s)", "V_out [mV]" e "T / K". O título inteiro vira a legenda. `sobrou`: o que estava no lugar da unidade. */
+/** O fator escrito no título: x10^-3, ×10³, 10⁻³, x1000, E-3. */
+const FATOR = /[x×*·]\s*10+(?!\d)(?:\s*(?:\^|\*\*)?\s*[({]?[-+\u2212\u2013]?\d+|[⁻⁺]?[⁰¹²³⁴-⁹]+)?|(?<![\d.,])10\s*(?:(?:\^|\*\*)\s*[({]?[-+\u2212\u2013]?\d+|[⁻⁺]?[⁰¹²³⁴-⁹]+)|(?<![\p{L}\d])[eE][-+\u2212\u2013]\d+/u;
+/** A unidade que o título pode ter fora do lugar de costume: "V/mV", "Carga, kN", "Carga em kN". Só a que o programa conhece. */
+function unidadeSolta(titulo: string, unidades: ReadonlySet<string>): string | null {
+  const u = escreverUnidade(/^[^\s/]+\/(\S+)$|(?:,|\s)\s*em\s+(\S+)$|,\s*(\S+)$/iu.exec(titulo)?.slice(1).find(Boolean) ?? '');
+  if (!u || !unidades.size || !UNIDADE.test(u) || !unidadeConhecida(u, unidades)) return null;
+  // A mesma normalização do título explícito Q [m³/ano] deve preceder a consulta ao catálogo.
+  const taxa = escreverUnidade(titulo);
+  if (!taxa.includes('/') || !unidadeConhecida(taxa, unidades)) return u;
+  // Letra isolada e unidade simples podem indicar nome/unidade (T/K, V/mV).
+  // Preserve a leitura anterior desses títulos ambíguos, inclusive t/s.
+  const ambiguo = /^\p{L}\/\p{L}+$/u.test(taxa) && !/^(ano|d|h|s|min|L|m)$/.test(u);
+  // Na notação nome/unidade, V costuma designar o volume e A a área.
+  const grandeza = /^V\/\p{L}*m\^3$|^A\/\p{L}*m\^2$/u.test(taxa);
+  return ambiguo || grandeza ? u : taxa;
+}
+
+/** O nome e a unidade tirados do título da coluna: "Tempo (s)", "V_out [mV]", "T / K", "T/°C" e "d (mm) média". O título inteiro vira a legenda. `sobrou`: o que estava no lugar da unidade. */
 function nomeDoTitulo(titulo: string, k: number, n: number, ja: Set<string>): { nome: string; unidade: string; sobrou: string } {
-  const m = /^(.*?)\s*(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\)|\[([^\]]*)\]|\s\/\s(.+))\s*$/.exec(titulo);
-  const sobrou = (m?.[2] ?? m?.[3] ?? m?.[4] ?? '').trim(), u = escreverUnidade(sobrou);
+  const m = /^(.*?)\s*(?:\(([^()]*(?:\([^()]*\)[^()]*)*)\)|\[([^\]]*)\]|\s\/\s(.+)|\/(°[CF]))\s*$/.exec(titulo.replace(/[º˚](?=[CF]$)/, '°')) ?? /^([^([]*?)\s*(?:\(([^()]*)\)|\[([^\]]*)\])\s+[^()[\]]+$/.exec(titulo);
+  const sobrou = (m?.[2] ?? m?.[3] ?? m?.[4] ?? m?.[5] ?? '').trim(), u = escreverUnidade(sobrou);
   const unidade = UNIDADE.test(u) ? u : '';
-  const base = (m ? m[1] : titulo).trim();
-  const palavras = base.split(/[^\p{L}\p{N}_]+/u).filter(Boolean);
+  // x₁₂ e CO₂ conservam o índice sem alterar o título usado na legenda.
+  const base = (m ? m[1] : titulo).trim().replace(/([\p{L}\p{Nd}])([₀-₉]+)/gu,
+    (_, letra, indice) => letra + '_' + [...indice].map(d => '₀₁₂₃₄₅₆₇₈₉'.indexOf(d)).join(''));
+  const palavras = base.split(/[^\p{L}\p{Nd}_]+/u).filter(Boolean);
   let nome = NOME.test(base) ? base : palavras.find((p) => NOME.test(p) && p.length > 0) ?? '';
   if (!nome || problemaDoNome(nome)) nome = k === 0 ? 'x' : n === 2 ? 'y' : `y_${k}`;
   const raiz = nome.split('_')[0];
@@ -596,7 +743,7 @@ export function nomeLatex(nome: string): string {
 }
 
 export function unidadeLatex(u: string): string {
-  return u ? `\\left\\lbrack \\mathrm{${u.replace(/%/g, '\\%').replace(/\*/g, '\\cdot ')}}\\right\\rbrack ` : '';
+  return u ? `\\left\\lbrack \\mathrm{${u.replace(/%/g, '\\%').replace(/\^(-\d+)/g, '^{$1}').replace(/\*/g, '\\cdot ')}}\\right\\rbrack ` : '';
 }
 
 /** O litro também se escreve com l, e o ohm por extenso: o motor aceita, e o catálogo dele só mostra uma escrita. */
@@ -605,7 +752,10 @@ const PREFIXOS = ['da', ...'YZEPTGMkhdcmµμnpfazy'];
 /** Todas as partes da unidade são conhecidas? (`conhecidas`: os nomes do catálogo do motor, sem prefixo) */
 export function unidadeConhecida(u: string, conhecidas: ReadonlySet<string>): boolean {
   const partes = u.replace(/µ/g, 'μ').replace(/\u2126/g, 'Ω').split(/[\s*·/^()\d-]+/).filter(Boolean);
-  const vale = (p: string) => conhecidas.has(p) || PREFIXOS.some((x) => p.startsWith(x) && conhecidas.has(p.slice(x.length)));
+  const vale = (p: string) => conhecidas.has(p) || PREFIXOS.some((x) => p.startsWith(x) && p.slice(x.length) !== 'ano' && conhecidas.has(p.slice(x.length)));
+  if (/\p{L}-\d/u.test(u)) return false; // s-1: o expoente leva ^
+  if (/[*·/]\s*\d|^\d(?!\s*\/)|^1\d/u.test(u)) return false; // kg/m^3*2: número não é unidade; 1/K, sim
+  if (u.split(/[\s*·/^()-]+/).some((p) => /\p{L}\d/u.test(p) && !conhecidas.has(p))) return false; // A2: o motor não lê
   return partes.length > 0 && partes.every((p) => vale(p) || MESMA_UNIDADE.some(([de, para]) => de.test(p) && conhecidas.has(para) && (p.replace(de, '') === '' || PREFIXOS.includes(p.replace(de, '')))));
 }
 
@@ -613,7 +763,7 @@ export function unidadeConhecida(u: string, conhecidas: ReadonlySet<string>): bo
 export function unidadeParaMatriz(colunas: { usar: boolean; unidade: string }[]): { unidade: string; aviso: string | null } {
   const vistas = [...new Set(colunas.filter((c) => c.usar).map((c) => c.unidade))];
   if (vistas.length < 2) return { unidade: vistas[0] ?? '', aviso: null };
-  return { unidade: '', aviso: `As colunas têm unidades diferentes (${vistas.map((u) => u || 'sem unidade').join(', ')}), e a matriz tem uma só: as delas não entram. Com um vetor por coluna, cada uma leva a sua.` };
+  return { unidade: '', aviso: t('dados.colunas_unidades_diferentes_matriz_so', { unidade: vistas.map((u) => u || t('dados.sem_unidade')).join(', ') }) };
 }
 
 export interface Problema { linha: number; coluna: number; texto: string }
@@ -622,6 +772,8 @@ export interface OpcoesDeSaida {
   nomeDaMatriz?: string; unidadeDaMatriz?: string;
   /** Tira a linha inteira quando uma das células em uso não é número (o par de dados não se desfaz). */
   pularRuins?: boolean; funcoes?: ReadonlySet<string>;
+  /** As do catálogo do motor: a que ele não conhece é recusada aqui, e não depois de inserida. */
+  unidades?: ReadonlySet<string>;
 }
 export interface FormulaDeDados {
   nome: string; latex: string; legenda: string; linhas: number; colunas: number;
@@ -645,38 +797,43 @@ export function montarSaida(l: Leitura, op: OpcoesDeSaida): Saida {
   const boas = op.pularRuins ? l.linhas.filter((r) => !ruins.has(r.linha)) : l.linhas;
   const puladas = op.pularRuins ? [...ruins] : [];
   const parar = (recusa: string): Saida => ({ formulas: [], problemas, puladas, recusa });
-  if (l.perguntas.length) return parar('Responda à pergunta sobre a tabela.');
-  if (!usadas.length) return parar('Escolha ao menos uma coluna.');
+  if (l.perguntas.length) return parar(t('dados.responda_pergunta_sobre_tabela'));
+  if (!usadas.length) return parar(t('dados.escolha_menos_coluna'));
   if (problemas.length && !op.pularRuins) {
     const [p] = problemas;
-    return parar(`Linha ${p.linha}, coluna ${p.coluna + 1}: ${p.texto}.` + (problemas.length > 1 ? ` E mais ${plural(problemas.length - 1, 'célula', 'células')}.` : ''));
+    const campos = { linha: p.linha, coluna: p.coluna + 1, motivo: p.texto }, mais = problemas.length - 1;
+    return parar(mais ? t('dados.problema_e_mais', { ...campos, n: milhar(mais) }, mais) : t('dados.problema', campos));
   }
-  if (!boas.length) return parar('Nenhuma linha tem número em todas as colunas escolhidas.');
+  if (!boas.length) return parar(t('dados.nenhuma_linha_numero_todas_colunas'));
   const formulas: FormulaDeDados[] = [];
-  const escrever = (nome: string, unidade: string, colunas: number[], legenda: string): string | null => {
+  const escrever = (nome: string, dada: string, colunas: number[], legenda: string): string | null => {
+    const unidade = escreverUnidade(dada); // também a que a pessoa escreveu no quadro
     const texto = boas.map((r) => colunas.map((k) => r.celulas[k].numero).join('; ')).join(' | ');
     if (texto.length > MAX_FORMULA) {
       const cabem = Math.floor(boas.length * MAX_FORMULA / texto.length);
-      return `${nome}: ${plural(boas.length, 'linha não cabe', 'linhas não cabem')} numa fórmula. Escolha um trecho de até ${milhar(Math.max(1, Math.floor(cabem / 10) * 10))} linhas, ou reduza a tabela na planilha.`;
+      return t('dados.nao_cabe', { nome, n: milhar(boas.length), cabem: milhar(Math.max(1, Math.floor(cabem / 10) * 10)) }, boas.length);
     }
     const corpo = boas.map((r) => colunas.map((k) => r.celulas[k].numero!.replace(',', '{,}')).join('&')).join('\\\\');
     formulas.push({ nome, latex: `${nomeLatex(nome)}:=\\begin{bmatrix}${corpo}\\end{bmatrix}${unidadeLatex(unidade)}`, legenda, linhas: boas.length, colunas: colunas.length,
       unidade, titulo: colunas.length === 1 ? l.colunas[colunas[0]].titulo : '', valores: boas.flatMap((r) => colunas.map((k) => r.celulas[k].numero!)) });
     return null;
   };
+  const estranha = (dada: string) => { const u = escreverUnidade(dada); return !!u && u !== '%' && !!op.unidades?.size && !unidadeConhecida(u, op.unidades); };
   if (op.como === 'matriz') {
+    if (estranha(op.unidadeDaMatriz ?? '')) return parar(t('dados.unidade_desconhecida', { k: 1, unidade: mostrar(op.unidadeDaMatriz!) }));
     const nome = op.nomeDaMatriz ?? 'M';
     const ruim = problemaDoNome(nome, op.funcoes);
-    if (ruim) return parar(`Nome da matriz: ${ruim}.`);
+    if (ruim) return parar(t('dados.nome_matriz', { ruim }));
     const grande = escrever(nome, op.unidadeDaMatriz ?? '', usadas, '');
     return grande ? parar(grande) : { formulas, problemas, puladas, recusa: null };
   }
   const vistos = new Set<string>();
   for (const k of usadas) {
     const { nome, unidade } = op.colunas[k];
-    const ruim = problemaDoNome(nome, op.funcoes) ?? (vistos.has(nome) ? `${mostrar(nome)} está em duas colunas` : null);
-    if (ruim) return parar(`Coluna ${k + 1}: ${ruim}.`);
+    const ruim = problemaDoNome(nome, op.funcoes) ?? (vistos.has(nome) ? t('dados.duas_colunas', { nome: mostrar(nome) }) : null);
+    if (ruim) return parar(t('dados.coluna_2', { k: k + 1, ruim }));
     vistos.add(nome);
+    if (estranha(unidade)) return parar(t('dados.unidade_desconhecida', { k: k + 1, unidade: mostrar(unidade.trim()) }));
     const titulo = l.colunas[k].titulo;
     const repete = titulo.replace(/[\s()[\]/]/g, '') === nome + unidade.trim(); // "Tempo (s)" já está dito em Tempo := […] [s]
     const grande = escrever(nome, unidade.trim(), [k], repete ? '' : titulo);

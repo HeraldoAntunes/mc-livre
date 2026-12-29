@@ -6,6 +6,7 @@ barra de Procurar (Ctrl+F). Busca no modelo da folha (procurar.ts) e avisa a fol
   (`achar`); Enter vai para a próxima, Shift+Enter para a anterior, Esc fecha. Desenho nosso.
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
   import { onMount } from "svelte";
   import { procurar, proximaAchada } from "./procurar";
   import type { Folha } from "./modelo";
@@ -28,16 +29,16 @@ barra de Procurar (Ctrl+F). Busca no modelo da folha (procurar.ts) e avisa a fol
   onMount(() => campo?.focus());
 </script>
 
-<div class="barra" role="search" aria-label="Procurar na folha">
-  <input bind:this={campo} type="search" placeholder="Procurar na folha" aria-label="Procurar" bind:value={termo} oninput={mudou}
+<div class="barra" role="search" aria-label={t('procurar.procurar_folha')}>
+  <input bind:this={campo} type="search" placeholder={t('procurar.procurar_folha')} aria-label={t('procurar.procurar')} bind:value={termo} oninput={mudou}
     onkeydown={(e) => {
       if (e.key === "Enter") { e.preventDefault(); ir(e.shiftKey ? -1 : 1); }
       else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fechar(); }
     }} />
-  <span class="conta" aria-live="polite">{termo ? (achadas.length ? `${posicao} de ${achadas.length}` : "nada achado") : ""}</span>
-  <button title="Anterior (Shift+Enter)" aria-label="Anterior" disabled={!achadas.length} onclick={() => ir(-1)}>↑</button>
-  <button title="Próxima (Enter)" aria-label="Próxima" disabled={!achadas.length} onclick={() => ir(1)}>↓</button>
-  <button title="Fechar (Esc)" aria-label="Fechar" onclick={fechar}>×</button>
+  <span class="conta" aria-live="polite">{termo ? (achadas.length ? `${posicao} de ${achadas.length}` : t('procurar.nada_achado')) : ""}</span>
+  <button title={t('procurar.anterior_shift_enter')} aria-label={t('procurar.anterior')} disabled={!achadas.length} onclick={() => ir(-1)}>↑</button>
+  <button title={t('procurar.proxima_enter')} aria-label={t('procurar.proxima')} disabled={!achadas.length} onclick={() => ir(1)}>↓</button>
+  <button title={t('procurar.fechar_esc')} aria-label={t('procurar.fechar')} onclick={fechar}>×</button>
 </div>
 
 <style>

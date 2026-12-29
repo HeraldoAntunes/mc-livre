@@ -6,7 +6,7 @@
 // pt-BR; o texto e o código do Windows ficam num detalhe recolhido (src/erroSistema.ts, janela/src/erro_sistema.rs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { MARCA_DETALHE, separarErro, textoDoErro } from '../src/erroSistema.ts';
 import { Recuperacao } from '../src/folha/documento.ts';
 
@@ -31,6 +31,7 @@ test('o texto cru do Windows que escapar ganha a frase pelo código', () => {
   const r = separarErro(new Error('não consegui gravar: Acesso negado. (os error 5)'));
   assert.equal(r.texto, 'não consegui gravar: o Windows negou o acesso');
   assert.match(r.detalhe, /^código 5 do Windows: Acesso negado\.$/);
+  assert.equal(textoDoErro('无法保存：Access is denied. (os error 5)'), '无法保存：o Windows negou o acesso', 'dois-pontos largos');
   assert.equal(textoDoErro('Access is denied. (os error 5)'), 'o Windows negou o acesso');
   assert.equal(textoDoErro('x (os error 112)'), 'o disco está cheio');
   assert.equal(textoDoErro('x (os error 4242)'), 'o Windows recusou a operação');

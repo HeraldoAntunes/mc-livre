@@ -3,4 +3,4 @@
 # SPDX-License-Identifier: MIT
 """mc-motor: motor de cálculo do MC Livre. Calcula de cima para baixo, com redefinição."""
 
-VERSAO = "1.0.0"
+VERSAO = "1.1.0"

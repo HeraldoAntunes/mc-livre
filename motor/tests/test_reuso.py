@@ -100,10 +100,12 @@ def test_modulo_de_potencia_de_soma_longa_nao_passa_pelo_logaritmo(monkeypatch):
             return original(v)
     monkeypatch.setattr(calculo.sp, "Abs", Vigia)
     try:
-        calculo._modulo((sp.log(2) + sp.log(3) + 2 * sp.I) ** 2)
+        valor = calculo._modulo((sp.log(2) + sp.log(3) + 2 * sp.I) ** 2)
     finally:
         monkeypatch.undo()
-    assert chamadas == [False]
+    # A potência se reduz à base e o módulo complexo usa os dois eixos diretamente.
+    assert chamadas == []
+    assert valor == (sp.log(2) + sp.log(3)) ** 2 + 4
 
 
 @pytest.mark.parametrize("extra", ["2*i", "i*sqrt(3)", "i*ln(5)-i", "0", "(1+i)*sin(1)"])

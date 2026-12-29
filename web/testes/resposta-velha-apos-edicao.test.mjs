@@ -13,10 +13,12 @@ import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { ContaDaTela, CalculoCancelado, ErroDoMotor, RegioesDemais, lerResposta, cancelarCalculo } from '../src/folha.ts';
 import { Historico } from '../src/folha/historico.ts';
-import { mudarConteudo, respeitarQuebras, criarRegiao, mesmaFolha } from '../src/folha/modelo.ts';
+import { mudarConteudo, respeitarQuebras, criarRegiao, mesmaFolha, itensDoMotor } from '../src/folha/modelo.ts';
 import { opcoesDoPedido, folhaDoPedido, folhaNova } from '../src/folha/numeros.ts';
 import { formulasDoTexto, idDaFormulaNoTexto, PASSO_DA_FORMULA_NO_TEXTO } from '../src/folha/texto.ts';
 import { reescritaSemEntrada } from '../src/folha/agenteAberto.ts';
+// as funções da Folha.svelte rodam aqui sem a tela: não há campo aberto a confirmar (confirmar.ts)
+globalThis.confirmarEdicao = () => {}; globalThis.noCampoDeLetras = () => ({}); globalThis.separarAoAbrir = false;
 
 const fonteSvelte = readFileSync(new URL('../src/folha/Folha.svelte', import.meta.url), 'utf8');
 
@@ -113,7 +115,7 @@ function tela() {
   const [inicial, idb] = criarRegiao(base, 'formula', 1, 20, 48, 'a+1=');
   const hist = new Historico(inicial, mesmaFolha);
   const deps = { hist, ida, idb, ContaDaTela, CalculoCancelado, ErroDoMotor, RegioesDemais, lerResposta, cancelarCalculo,
-    mudarConteudo, respeitarQuebras, opcoesDoPedido, folhaDoPedido, reescritaSemEntrada, formulasDoTexto,
+    mudarConteudo, respeitarQuebras, itensDoMotor, opcoesDoPedido, folhaDoPedido, reescritaSemEntrada, formulasDoTexto,
     idDaFormulaNoTexto, PASSO_DA_FORMULA_NO_TEXTO };
   return new Function(...Object.keys(deps), stripTypeScriptTypes(`function ensaio() {${corpoDoEnsaio}\n}`) + '\nreturn ensaio();')(...Object.values(deps));
 }

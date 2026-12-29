@@ -8,6 +8,7 @@
 // e recusa se o professor está editando uma região ou pausou o agente; `exportar` devolve o PDF, o PNG ou o SVG de um
 // texto .mcl sem mudar a tela. Regras puras, testadas em testes/agente-aberto.test.mjs.
 
+import { t, tAgente } from '../textos.ts';
 import { textoDoErro } from '../erroSistema.ts';
 
 export type Acao = 'ler' | 'aplicar' | 'exportar';
@@ -29,17 +30,18 @@ export interface EstadoDaFolha {
   permitido?: boolean;            // o agente está ligado no nível 4 para este memorial
 }
 
+/** O que o agente lê sai sempre em português, em qualquer idioma da tela. */
 export const RECUSAS = {
-  vencido: 'o pedido chegou depois do prazo; tente de novo',
-  outro: 'esse memorial não está mais aberto na janela do MC Livre',
-  pausado: 'o professor pausou o agente de IA no MC Livre; tente mais tarde',
-  editando: 'o professor está editando uma região agora; tente de novo em alguns segundos',
-  ocupado: 'a janela do MC Livre está ocupada com outro pedido; tente de novo em alguns segundos',
-  mudou: 'o memorial mudou na janela enquanto o agente trabalhava; leia de novo e tente outra vez',
-  trocou: 'outro memorial foi aberto na janela enquanto o agente trabalhava; leia de novo e tente outra vez',
-  desligado: 'o agente de IA foi desligado no MC Livre enquanto trabalhava; tente mais tarde',
-  leitura: 'este memorial é de uma versão mais nova do MC Livre e está aberto só para leitura',
-  acao: 'pedido desconhecido',
+  vencido: tAgente('ia.recusa.pedido_chegou_depois_prazo_tente'),
+  outro: tAgente('ia.recusa.nao_esse_memorial_aberto_janela'),
+  pausado: tAgente('ia.recusa.professor_pausou_agente_ia_mc'),
+  editando: tAgente('ia.recusa.professor_editando_regiao_agora_tente'),
+  ocupado: tAgente('ia.recusa.janela_mc_livre_ocupada_outro'),
+  mudou: tAgente('ia.recusa.memorial_mudou_janela_enquanto_agente'),
+  trocou: tAgente('ia.recusa.outro_memorial_aberto_janela_enquanto'),
+  desligado: tAgente('ia.recusa.agente_ia_desligado_mc_livre'),
+  leitura: tAgente('ia.recusa.memorial_versao_nova_mc_livre'),
+  acao: tAgente('ia.recusa.pedido_desconhecido'),
 } as const;
 
 /** Mesmo arquivo? (o Windows não diferencia maiúsculas, e a barra pode vir de um jeito ou de outro) */
@@ -81,16 +83,13 @@ export function recusaNaVolta(p: PedidoDoAgente, antes: EstadoDaFolha, agora: Es
   return null;
 }
 
-const FEZ: Record<string, string> = {
-  inserir_blocos: 'inseriu', editar_blocos: 'editou', definir_variavel: 'mudou uma variável em',
-  mudar_unidade_resultado: 'mudou a unidade de', mover_para_lixeira: 'mandou para a lixeira', restaurar: 'restaurou',
-};
+const FEZ: ReadonlySet<string> = new Set(['inserir_blocos', 'editar_blocos', 'definir_variavel', 'mudar_unidade_resultado', 'mover_para_lixeira', 'restaurar']);
 
 /** O aviso discreto depois de uma mudança do agente na folha aberta. */
 export function avisoDaMudanca(resumo: string | undefined, ids: string[] | undefined): string {
   const lista = (ids ?? []).filter((i) => typeof i === 'string').slice(0, 8);
-  const quais = lista.length ? ` ${lista.length === 1 ? 'a região' : 'as regiões'} ${lista.join(', ')}${(ids?.length ?? 0) > 8 ? '…' : ''}` : ' a folha';
-  return `O agente de IA ${FEZ[resumo ?? ''] ?? 'mudou'}${quais}. Ctrl+Z desfaz.`;
+  const fez = `ia.fez.${resumo && FEZ.has(resumo) ? resumo : 'mudou'}`;
+  return lista.length ? t(fez, { lista: lista.join(', ') + ((ids?.length ?? 0) > 8 ? '…' : '') }, lista.length) : t(`${fez}.folha`);
 }
 
 /** Bytes em base64 (a resposta vai num JSON). */
@@ -130,7 +129,7 @@ export async function atender(p: PedidoDoAgente, a: Atendente): Promise<Record<s
     return { base64: paraBase64(r.bytes), ...(r.paginas ? { paginas: r.paginas } : {}),
       ...(r.marcasOcultas ? { marcas_ocultas: r.marcasOcultas } : {}) };
   } catch (e) {
-    return { recusado: `a janela não conseguiu: ${textoDoErro(e)}` };
+    return { recusado: tAgente('ia.recusa.nao_janela_conseguiu', { e: textoDoErro(e) }) };
   }
 }
 

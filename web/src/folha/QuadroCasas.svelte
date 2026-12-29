@@ -6,6 +6,8 @@
   com números de exemplo; o resultado de verdade sai do motor (regras em src/folha/numeros.ts e docs/FORMATO.md 3.1).
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
+  import { numeroEscrito } from "../naTela.ts";
   import { NOTACOES, PADRAO, CASAS_MIN, CASAS_MAX, lerCasas, previa, FORMAS_COMPLEXO, UNIDADES_ANGULO, lerComplexo, lerAngulo,
     FORMAS_SIMBOLICO, lerSimbolico, type OpcoesNumero, type Notacao, type FormaComplexo, type UnidadeAngulo, type FormaSimbolico } from "./numeros";
 
@@ -34,28 +36,28 @@
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") fechar(); }} />
 
 <div class="fundo" role="presentation" onclick={fechar}>
-  <div class="caixa" role="dialog" tabindex="-1" aria-label="Casas decimais e notação"
+  <div class="caixa" role="dialog" tabindex="-1" aria-label={t('casas.casas_decimais_notacao')}
     onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
-    <h2>Casas decimais e notação</h2>
-    <p class="alvo">{alvo === "regiao" ? "Vale para a região selecionada." : "Vale para a folha toda (cada região pode escolher outra coisa)."}</p>
+    <h2>{t('casas.casas_decimais_notacao')}</h2>
+    <p class="alvo">{alvo === "regiao" ? t('casas.vale_regiao_selecionada') : t('casas.vale_folha_toda_cada_regiao')}</p>
     <fieldset>
-      <legend>Notação</legend>
+      <legend>{t('casas.notacao')}</legend>
       {#each NOTACOES as n (n.id)}
         <label title={n.dica}><input type="radio" name="notacao" value={n.id} bind:group={notacao} /> {n.rotulo}
           <span class="dica">{n.dica}</span></label>
       {/each}
     </fieldset>
-    <label class="casas">Casas decimais
-      <input type="text" inputmode="numeric" bind:value={casasTexto} placeholder="auto" aria-invalid={casasRuim} />
-      <span class="dica">{casasRuim ? `de ${CASAS_MIN} a ${CASAS_MAX}` : "vazio: o programa escolhe; negativo arredonda dezenas e centenas"}</span>
+    <label class="casas">{t('casas.casas_decimais')}
+      <input type="text" inputmode="numeric" bind:value={casasTexto} placeholder={t('casas.auto')} aria-invalid={casasRuim} />
+      <span class="dica">{casasRuim ? t('casas.entre', { min: CASAS_MIN, max: CASAS_MAX }) : t('casas.vazio_programa_escolhe_negativo_arredonda')}</span>
     </label>
     <fieldset class="complexo">
-      <legend>Números complexos</legend>
+      <legend>{t('casas.numeros_complexos')}</legend>
       {#each FORMAS_COMPLEXO as f (f.id)}
         <label title={f.dica}><input type="radio" name="complexo" value={f.id} bind:group={complexo} /> {f.rotulo}
           <span class="dica">{f.dica}</span></label>
       {/each}
-      <div class="angulo" title="O ângulo da forma polar (e do gráfico polar sem unidade)">Ângulo:
+      <div class="angulo" title={t('casas.angulo_forma_polar_grafico_polar')}>{t('casas.angulo')}
         {#each UNIDADES_ANGULO as u (u.id)}
           <label><input type="radio" name="angulo" value={u.id} bind:group={angulo} /> {u.rotulo}</label>
         {/each}
@@ -63,23 +65,23 @@
     </fieldset>
     {#if alvo === "regiao"}
       <fieldset class="simbolico">
-        <legend>Resultado simbólico (→)</legend>
+        <legend>{t('casas.resultado_simbolico')}</legend>
         {#each FORMAS_SIMBOLICO as f (f.id)}
           <label title={f.dica}><input type="radio" name="simbolico" value={f.id} bind:group={simbolico} /> {f.rotulo}
             <span class="dica">{f.dica}</span></label>
         {/each}
       </fieldset>
     {/if}
-    <table class="previa" aria-label="Prévia">
+    <table class="previa" aria-label={t('casas.previa')}>
       <tbody>
-        {#each EXEMPLOS as v (v)}<tr><td>{String(v).replace(".", ",")}</td><td>→</td><td>{previa(v, op)}</td></tr>{/each}
+        {#each EXEMPLOS as v (v)}<tr><td>{numeroEscrito(String(v).replace(".", ","))}</td><td>→</td><td>{previa(v, op)}</td></tr>{/each}
       </tbody>
     </table>
-    <p class="nota">Empate arredondado para longe do zero (2,5 vira 3).</p>
+    <p class="nota">{t('casas.empate_arredondado_longe_zero_2')}</p>
     <div class="acoes">
-      {#if alvo === "regiao"}<button onclick={() => aplicar(null)}>Seguir a folha</button>{/if}
-      <button class="principal" disabled={casasRuim} onclick={() => aplicar(op)}>Aplicar</button>
-      <button onclick={fechar}>Cancelar</button>
+      {#if alvo === "regiao"}<button onclick={() => aplicar(null)}>{t('casas.seguir_folha')}</button>{/if}
+      <button class="principal" disabled={casasRuim} onclick={() => aplicar(op)}>{t('casas.aplicar')}</button>
+      <button onclick={fechar}>{t('casas.cancelar')}</button>
     </div>
   </div>
 </div>

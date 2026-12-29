@@ -6,6 +6,9 @@
 // motor/tests/test_paleta.py). Aqui ficam só as regras puras: o estado da paleta (aberta, presa ou solta, posição,
 // grupos recolhidos), guardado entre uma sessão e outra, e o agrupamento das unidades por grandeza.
 // Testes: testes/paleta.test.mjs.
+import { t, tPaleta } from './textos.ts';
+import { comPonto } from './naTela.ts';
+import nomesEmPortugues from '../../idiomas/pt-BR/paleta.json' with { type: 'json' };
 
 export interface Botao {
   id: string; rotulo: string; latex: string; exemplo: string; dica?: string; icone?: string; grandeza?: string;
@@ -13,6 +16,20 @@ export interface Botao {
   comando?: string;  // roda um comando da janela em vez de inserir (abrir o quadro de constantes, inserir gráfico)
 }
 export interface Grupo { id: string; nome: string; botoes: Botao[] }
+
+const CHAVE_DA_GRANDEZA = new Map(Object.entries(nomesEmPortugues).filter(([k]) => k.startsWith('grandeza.')).map(([k, v]) => [v, k]));
+
+/** As teclas do decimal e do separador mostram o sinal do idioma. */
+const ROTULO_DO_SINAL: Record<string, string> = comPonto() ? { virgula: '.', pontovirgula: ',', faixa_passo: 'a,s..b' } : {};
+
+/** Os grupos com nome, rótulo, dica e grandeza do catálogo. O que não está nele é símbolo ou número, igual em todo idioma. */
+export function comTextos(grupos: Grupo[]): Grupo[] {
+  const ou = (chave: string | undefined, original: string) => (chave && tPaleta.tem(chave) ? tPaleta(chave) : original);
+  return grupos.map((g) => ({ ...g, nome: ou(`grupo.${g.id}`, g.nome), botoes: g.botoes.map((b) => ({ ...b,
+    rotulo: ROTULO_DO_SINAL[b.id] ?? ou(`${g.id}.${b.id}.rotulo`, b.rotulo),
+    ...(b.dica !== undefined ? { dica: ou(`${g.id}.${b.id}.dica`, b.dica) } : {}),
+    ...(b.grandeza !== undefined ? { grandeza: ou(CHAVE_DA_GRANDEZA.get(b.grandeza), b.grandeza) } : {}) })) }));
+}
 
 export interface EstadoPaleta { aberta: boolean; presa: boolean; x: number; y: number; recolhidos: string[] }
 // de fábrica a paleta já vem aberta e presa ao lado da folha. A chave mudou para que o "fechada"
@@ -71,7 +88,7 @@ export function porGrandeza(g: Grupo): { grandeza: string; botoes: Botao[] }[] {
 }
 
 export function dicaDo(b: Botao): string {
-  const dica = b.dica ?? (b.grandeza ? `unidade ${b.rotulo} (${b.grandeza})` : b.rotulo);
+  const dica = b.dica ?? (b.grandeza ? t('paleta.unidade', { rotulo: b.rotulo, grandeza: b.grandeza }) : b.rotulo);
   return b.emBreve ? `${dica} (${MOTIVO_EM_BREVE})` : dica;
 }
 
@@ -96,19 +113,19 @@ export function destinoDaPaleta(e: {
 }
 
 /** O que diz o botão apagado: por que ainda não funciona. */
-export const MOTIVO_EM_BREVE = 'em breve: o cálculo ainda não aceita este sinal';
+export const MOTIVO_EM_BREVE = t('paleta.breve_calculo_ainda_aceita_sinal');
 
 // ---- a paleta em abas (estilo Profissional) ----
 // As mesmas entradas, os mesmos 17 grupos, agrupados por categoria numa aba cada. Nada sai: o teste confere que todo
 // grupo de paleta.json está em exatamente uma aba. No nível Básico, aba sem grupo nenhum some.
 export interface AbaDaPaleta { id: string; nome: string; grupos: string[] }
 export const ABAS_PALETA: readonly AbaDaPaleta[] = [
-  { id: 'geral', nome: 'Geral', grupos: ['teclado', 'operadores', 'comparacoes', 'faixas', 'texto'] },
-  { id: 'funcoes', nome: 'Funções', grupos: ['funcoes', 'estatistica', 'simbolico', 'sistemas', 'programacao'] },
-  { id: 'letras', nome: 'Letras e constantes', grupos: ['gregas', 'gregas_maiusculas', 'constantes'] },
-  { id: 'unidades', nome: 'Unidades', grupos: ['unidades'] },
-  { id: 'matrizes', nome: 'Matrizes e complexos', grupos: ['matrizes', 'complexos'] },
-  { id: 'graficos', nome: 'Gráficos', grupos: ['graficos'] },
+  { id: 'geral', nome: t('paleta.geral'), grupos: ['teclado', 'operadores', 'comparacoes', 'faixas', 'texto'] },
+  { id: 'funcoes', nome: t('paleta.funcoes'), grupos: ['funcoes', 'estatistica', 'simbolico', 'sistemas', 'programacao'] },
+  { id: 'letras', nome: t('paleta.letras_constantes'), grupos: ['gregas', 'gregas_maiusculas', 'constantes'] },
+  { id: 'unidades', nome: t('paleta.unidades'), grupos: ['unidades'] },
+  { id: 'matrizes', nome: t('paleta.matrizes_complexos'), grupos: ['matrizes', 'complexos'] },
+  { id: 'graficos', nome: t('paleta.graficos'), grupos: ['graficos'] },
 ];
 
 /** As abas com os grupos (já filtrados pelo nível) de cada uma; aba vazia sai. */

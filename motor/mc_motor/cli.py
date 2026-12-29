@@ -10,13 +10,16 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
 from . import VERSAO
+from .mensagens import diz, frase, para_json
+from .em_json import em_json
 from .arquivo import ArquivoInvalido, ler_arquivo, ler_texto
-from .calculo import Resultado, calcular_formulas, ordem_com_secoes, sem_pedido
-from .prazo import PRAZO_PADRAO, Cancelado, Trabalhadores, calcular_com_prazo, trabalhar
+from .calculo import Resultado, calcular_formulas, ler_opcoes, ordem_com_secoes, sem_pedido
+from .prazo import PRAZO_PADRAO, Cancelado, MotorFalhou, Trabalhadores, calcular_com_prazo, trabalhar
 
 
 def _posicao(bloco) -> dict | None:
@@ -33,94 +36,194 @@ def _posicao(bloco) -> dict | None:
     return q
 
 
-def calcular_memorial(memorial, prazo: float | None = None, trabalhadores: Trabalhadores | None = None) -> dict:
-    """A ordem vem só da posição: a ordem dos blocos no arquivo é ignorada. Fórmula sem posição
-    válida não calcula e recebe erro só nela."""
-    formulas = [b for b in memorial.blocos if b.tipo in ("formula", "grafico")]
-    # as fórmulas em linha dos textos entram na posição do texto (texto_formulas.py)
-    nomes = _nomes_do_memorial(memorial.blocos)
-    em_linha, erros_em_linha = _formulas_dos_textos(memorial.blocos, nomes)
-    formulas += em_linha
-    # a definição que o motor não entende não calcula, mas invalida o nome dela dali para baixo
-    quebradas = {b.id: (nome, erro) for b, nome, erro in erros_em_linha if nome}
-    formulas += [b for b, nome, _ in erros_em_linha if nome]
-    for b in memorial.blocos:
-        if b.tipo == "formula" and not b.conteudo.strip() and b.atributos.get("latex") and not b.opcoes.get("desligada"):
-            if (q := _definicao_quebrada(b.atributos["latex"], nomes)) is not None:
-                quebradas[b.id] = q
-    secoes = [b for b in memorial.blocos if b.tipo == "secao"]  # só dão o lugar do conteúdo na ordem
-    com_posicao = [q for q in map(_posicao, formulas + secoes) if q]
-    ordem = [q["bloco"] for q in ordem_com_secoes(com_posicao) if q["bloco"].tipo != "secao"]
-    # opções da folha no cabeçalho, as da região por cima
-    da_folha = {k: memorial.cabecalho[k] for k in OPCOES_DA_FOLHA if k in memorial.cabecalho}
-    pares = [(b.id, quebradas[b.id][0], "quebrada", {}) if b.id in quebradas else
-             (b.id, b.conteudo, b.tipo, {**da_folha, **b.opcoes}) for b in ordem]
-    calc = calcular_formulas(pares) if prazo is None else calcular_com_prazo(pares, prazo, trabalhadores)
-    resultados = [Resultado(r.id, None, erro=quebradas[r.id][1]).como_dict() if r.id in quebradas else r.como_dict()
-                  for r in calc]
-    resultados += [Resultado(b.id, None, erro=e).como_dict() for b, nome, e in erros_em_linha if not nome]
-    for b in formulas:
-        if _posicao(b) is None:
-            resultados.append(Resultado(b.id, b.conteudo, erro="região sem posição (x e y em mm)").como_dict())
-    return {
-        "motor": VERSAO,
-        "versao_arquivo": memorial.versao,
-        "titulo": memorial.cabecalho.get("titulo"),
-        "blocos": resultados,
-        "erros": sum(1 for r in resultados if r["erro"]),
-        "avisos": sum(1 for r in resultados if r["aviso"]),
-    }
+# Mesmos espaços de String.trim() da janela, inclusive a marca U+FEFF.
+_ESPACOS = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 
 
-def _nomes_do_memorial(blocos) -> frozenset:
-    """Os nomes que a folha define, nas fórmulas e no meio dos textos: com d e dt entre eles, d/dt é uma divisão."""
-    from .latex import nomes_da_folha
-    from .linear import nome_definido
-    from .texto_formulas import blocos_do_texto
-    latex = [b.atributos.get("latex") for b in blocos if b.tipo == "formula" and not b.conteudo.strip()]
-    latex += [t for b in blocos if b.tipo == "texto" for _bloco, t in blocos_do_texto(b)]
-    return nomes_da_folha(latex) | {n for b in blocos if b.tipo == "formula" and (n := nome_definido(b.conteudo))}
+def _participa(tipo: str, escrita: str) -> bool:
+    """O título ancora a seção. Texto só entra pelos trechos de fórmula."""
+    return tipo == "secao" or (tipo in ("formula", "grafico") and bool(escrita.strip(_ESPACOS)))
 
 
-def _definicao_quebrada(latex: str, nomes=frozenset()) -> tuple[str, str] | None:
-    """(nome, motivo) de uma definição do editor que o leitor não entende; None para o resto."""
-    from .latex import ler_latex, nome_definido
-    from .linear import ErroDeLeitura
+def _opcoes_do_pedido(r: dict) -> dict:
+    """Mesmas escolhas explícitas de opcoesDoPedido na folha, inclusive campos do aluno."""
+    op = {k: r[k] for k in ("casas", "notacao", "complexo", "angulo") if k in r}
+    if "simbolico" in r or op:
+        op.setdefault("notacao", "automatica")
+    if r.get("simbolico") == "decimal":
+        op["simbolico"] = "decimal"
+    if "substituir" in r:
+        op["substituir"] = r["substituir"]
+    if r.get("desligada"):
+        op["desligada"] = True
+    extra = r.get("opcoes_extra", {})
+    if extra.get("campo") in ("livre", "lista"):
+        op["campo"] = extra["campo"]
+        if extra["campo"] == "lista" and extra.get("opcoes"):
+            op.update(opcoes=extra["opcoes"], escolha=extra.get("escolha", ""))
+    return op
+
+
+def _opcoes_da_folha(cabecalho: dict) -> dict:
+    """Espelho de folhaDoPedido: cabeçalho antigo pode ter valores ainda não normalizados."""
+    op = {"substituir": ler_opcoes(cabecalho).get("substituir", False)}
     try:
-        ler_latex(latex, nomes)
-    except ErroDeLeitura as e:
-        nome = nome_definido(latex)
-        return (nome, str(e)) if nome else None
-    return None
+        # O editor usa Number() para cabeçalhos antigos, sem separadores
+        # de dígitos de Python nem números escritos em outros alfabetos.
+        s = str(cabecalho.get("casas", "")).strip(_ESPACOS)
+        if s.isascii() and "_" not in s:
+            casas = int(s, 0) if s[:2].lower() in ("0x", "0b", "0o") else float(s)
+            if -6 <= casas <= 15 and casas == int(casas):
+                op["casas"] = int(casas)
+    except ValueError:
+        pass
+    if cabecalho.get("notacao") in ("fixa", "cientifica", "engenharia"):
+        op["notacao"] = cabecalho["notacao"]
+    if cabecalho.get("complexo") == "polar":
+        op["complexo"] = "polar"
+    if cabecalho.get("angulo") == "radiano":
+        op["angulo"] = "radiano"
+    return op
 
 
-def _formulas_dos_textos(blocos, nomes=frozenset()) -> tuple[list, list]:
-    """os blocos de fórmula das fórmulas em linha dos textos, já em texto linear, e os erros de leitura (bloco, nome
-    que a fórmula queria definir e motivo) das que o leitor não entendeu (essas não calculam, como na janela)."""
-    from .escrita import linear as escrever_linear
-    from .latex import ler_latex, nome_definido
-    from .linear import ErroDeLeitura
-    from .texto_formulas import blocos_do_texto
+# As duas correções de abertura de arquivos antigos (arquivo.ts e textoLivre.ts).
+_EXPOENTE_VAZIO = re.compile(r"\^\{\s*(?:\{\}|\\placeholder\{\})?\s*\^(?:\{((?:[^{}]|\{[^{}]*\})*)\}|([^\s{}\\]))\s*\}")
+_FUNCOES = frozenset("sen sin cos tg tan cot cotg sec csc cossec senh sinh cosh tgh tanh asin arcsen acos arccos atan arctg ln log exp sqrt raiz".split())
 
-    saida, erros = [], []
-    for t in blocos:
-        if t.tipo != "texto":
+
+def _ao_abrir(latex: str) -> str:
+    while "^" in latex:
+        novo = _EXPOENTE_VAZIO.sub(lambda m: "^{" + (m[1] if m[1] is not None else m[2]) + "}", latex)
+        if novo == latex:
+            break
+        latex = novo
+    return latex
+
+
+def _era_texto(latex: str) -> bool:
+    palavras = re.split(r"(?:\\[:,; ]|~)+", latex.strip())
+    if palavras and not palavras[-1]:
+        palavras.pop()
+    if len(palavras) < 2 or not all(p.isalnum() for p in palavras):
+        return False
+    if len(palavras) == 2 and palavras[0] in _FUNCOES and not (palavras[1].isalpha() and len(palavras[1]) >= 5):
+        return False
+    if palavras[0].isdigit() and palavras[1] in _FUNCOES:
+        return False
+    return any(re.search(r"[^\W\d_]{2}", p) for p in palavras)
+
+
+def _paginas(blocos):
+    """A abertura elimina saltos maiores que mil páginas. Imagens e quebras também ocupam página."""
+    numeros = {q["pagina"] for b in blocos if b.tipo in ("formula", "grafico", "texto", "imagem", "secao", "quebra")
+               and (q := _posicao(b))}
+    mapa, ultima, tirar = {}, 0, 0
+    for pagina in sorted(numeros):
+        if pagina - ultima > 1000:
+            tirar += pagina - ultima - 1
+        mapa[pagina] = pagina - tirar
+        ultima = pagina
+    return mapa
+
+
+def pedido_do_memorial(memorial) -> dict:
+    """O mesmo pedido de cálculo da janela a partir da mesma leitura de arquivo."""
+    from dataclasses import replace
+    from .formato import memorial_para_folha
+    from .latex import texto_cru
+    from .texto_formulas import formulas_do_texto, id_da_formula, PASSO_X_MM
+
+    # O cálculo não precisa carregar imagens. Blocos sem posição recebem
+    # diagnóstico próprio em calcular_memorial, como nas versões anteriores.
+    validos = [b for b in memorial.blocos if b.tipo in ("formula", "grafico", "texto", "secao") and _posicao(b)]
+    tela = memorial_para_folha(replace(memorial, blocos=validos), conferir_gravacao=False)
+    folha = _opcoes_da_folha(tela["cabecalho_extra"])
+    paginas = _paginas(memorial.blocos)
+    regioes = tela["regioes"]
+    ids_secoes = {r["id"] for r in regioes if r["tipo"] == "secao"}
+    contas, secoes, trechos = [], [], []
+    for r in regioes:
+        tipo, escrita = r["tipo"], r["conteudo"]
+        pos = {k: r[k] for k in ("id", "x", "y")}
+        pos["pagina"] = paginas[r["pagina"]]
+        if tipo == "secao":
+            secoes.append(dict(pos, tipo="secao"))
             continue
-        for bloco, latex in blocos_do_texto(t):
-            try:
-                bloco.conteudo = latex if sem_pedido(latex) else escrever_linear(ler_latex(latex, nomes))
-            except ErroDeLeitura as e:
-                erros.append((bloco, nome_definido(latex), str(e)))
+        if r.get("secao") in ids_secoes:
+            pos["secao"] = r["secao"]
+        if tipo == "texto":
+            for k, latex in enumerate(formulas_do_texto(escrita), 1):
+                if _participa("formula", latex):
+                    trecho = dict(pos, id=id_da_formula(r["id"], k), x=r["x"] + k * PASSO_X_MM, latex=latex)
+                    if texto_cru(latex) is not None:
+                        trecho["em_texto"] = True
+                    trechos.append(trecho)
+        elif _participa(tipo, escrita):
+            item = dict(pos, **_opcoes_do_pedido(r))
+            item["grafico" if tipo == "grafico" else "latex"] = escrita if tipo == "grafico" else _ao_abrir(escrita)
+            contas.append(item)
+    pedido = contas + secoes + trechos
+    # A conversão de fórmulas antigas em texto só é permitida quando não
+    # reordena as demais contas. A janela aplica a mesma verificação.
+    livres = {r["id"] for r in contas if "latex" in r and _era_texto(r["latex"])}
+    if livres:
+        simples = [r for r in pedido if r["id"] not in livres]
+        if [r for r in ordem_do_pedido(pedido) if r["id"] not in livres] == ordem_do_pedido(simples):
+            pedido = simples
+    return {"regioes": pedido, "folha": folha}
+
+
+def ordem_do_pedido(regioes: list) -> list:
+    """Janela, memorial e agente. Filtrar vazias antes de definir o começo das faixas."""
+    blocos, secoes, vistos = [], [], set()
+    for r in regioes:
+        if not isinstance(r, dict) or not isinstance(r.get("id"), str):
+            raise ValueError('cada região é {"id", "x", "y", "latex"} ou {"id", "x", "y", "grafico"}')
+        secao = r.get("tipo") == "secao"
+        if not secao:
+            tipo = "grafico" if isinstance(r.get("grafico"), str) else "formula"
+            escrita = r["grafico"] if tipo == "grafico" else r.get("latex")
+            if not isinstance(escrita, str):
+                raise ValueError('cada região é {"id", "x", "y", "latex"} ou {"id", "x", "y", "grafico"}')
+            if not _participa(tipo, escrita):
                 continue
-            saida.append(bloco)
-    return saida, erros
+            if r["id"] in vistos:
+                raise ArquivoInvalido(f"região repetida: {r['id']}")
+            vistos.add(r["id"])
+        pos = {"bloco": r, "pagina": int(r.get("pagina", 1)), "x": float(r["x"]), "y": float(r["y"])}
+        if secao:
+            secoes.append(dict(pos, id_secao=r["id"]))
+        else:
+            if isinstance(r.get("secao"), str):
+                pos["secao"] = r["secao"]
+            blocos.append(pos)
+    return [q["bloco"] for q in ordem_com_secoes(blocos + secoes) if not q.get("id_secao")]
+
+
+def calcular_memorial(memorial, prazo: float | None = None, trabalhadores: Trabalhadores | None = None) -> dict:
+    """Arquivo, agente e editor passam pelo mesmo cálculo, inclusive no campo de letras."""
+    r = calcular_regioes_latex(**pedido_do_memorial(memorial), prazo=prazo, trabalhadores=trabalhadores)
+    for b in r["blocos"]:
+        for k in ("linear", "lido", "leitura"):
+            b.pop(k, None)
+    for b in memorial.blocos:
+        if b.tipo in ("formula", "grafico") and _posicao(b) is None:
+            r["blocos"].append(Resultado(b.id, b.conteudo, erro="região sem posição (x e y em mm)").como_dict())
+            r["erros"] += 1
+    return {**r, "versao_arquivo": memorial.versao, "titulo": memorial.cabecalho.get("titulo")}
 
 
 OPCOES_DA_FOLHA = ("casas", "notacao", "substituir", "complexo", "angulo")
 MAX_LINHA = 25 * 1024 * 1024
 MAX_REGIOES = 10_000
+def _com_partes(nome: str, erro: Exception) -> dict:
+    """O erro do pedido e, ao lado, as partes com o código, para a tela traduzir."""
+    partes = para_json(frase(erro))
+    return {nome: str(erro), **({f"{nome}_partes": partes} if partes else {})}
+
+
 # prova da rc.1 na VM, achado 4: dizer que são regiões demais e o limite (a página reconhece o começo do texto)
-REGIOES_DEMAIS = "regiões demais (o limite é 10.000)"
+REGIOES_DEMAIS = diz("cli.regioes_demais", "regiões demais (o limite é 10.000)")
 
 
 def valor_latex(valor: str | None, unidade: str | None = None) -> str | None:
@@ -209,6 +312,10 @@ def simplificar_latex(texto: str, folha: list | None = None) -> dict:
     return {"latex": expr_latex(arvore), "linear": expr_linear(arvore)}
 
 
+# a função escrita por extenso que tem desenho próprio: ao reabrir, ∫ ocupa mais altura que a palavra, e o que vinha embaixo descia
+_POR_EXTENSO = re.compile(r"(?<![A-Za-z\\])(?:\\(?:operatorname|mathrm)\{)?(?:integral|sum|prod|root|abs)\}?\s*(?:\\left)?\s*\(")
+
+
 def calcular_regioes_latex(regioes: list, prazo: float | None, trabalhadores: Trabalhadores | None = None,
                            folha: dict | None = None) -> dict:
     """Regiões vindas da janela: [{"id", "x", "y", "latex"}]. Cada LaTeX vira árvore e texto linear; a ordem
@@ -222,49 +329,35 @@ def calcular_regioes_latex(regioes: list, prazo: float | None, trabalhadores: Tr
         raise ValueError("regiões inválidas")
     if len(regioes) > MAX_REGIOES:
         raise ValueError(REGIOES_DEMAIS)
-    blocos, erros_de_leitura, lineares, opcoes, nomes_quebrados, corrigidos = [], {}, {}, {}, {}, {}
+    sem_leitura: dict = {}
+    erros_de_leitura, lineares, opcoes, nomes_quebrados, corrigidos = {}, {}, {}, {}, {}
     da_folha = {k: v for k, v in folha.items() if k in OPCOES_DA_FOLHA} if isinstance(folha, dict) else {}
-    nomes = nomes_da_folha([r.get("latex") for r in regioes if isinstance(r, dict)])
-    def lugar(r: dict) -> dict:
-        q = {"bloco": r["id"], "pagina": int(r.get("pagina", 1)), "x": float(r["x"]), "y": float(r["y"])}
-        if isinstance(r.get("secao"), str):  # região dentro de uma seção
-            q["secao"] = r["secao"]
-        return q
-
-    secoes = []
-    for r in regioes:
-        if isinstance(r, dict) and r.get("tipo") == "secao" and isinstance(r.get("id"), str):
-            # a linha da seção só dá o lugar do conteúdo na ordem; não calcula nem devolve bloco
-            secoes.append({**lugar(r), "id_secao": r["id"]})
-            continue
-        if isinstance(r, dict) and isinstance(r.get("id"), str):
-            opcoes[r["id"]] = {**da_folha, **{k: r[k] for k in ("casas", "notacao", "substituir", "desligada",
-                                                                     "complexo", "angulo", "simbolico", "campo", "opcoes", "escolha") if k in r}}
-        if isinstance(r, dict) and isinstance(r.get("grafico"), str) and isinstance(r.get("id"), str):
-            if r["id"] in lineares:
-                raise ValueError(f"região repetida: {r['id']}")
+    itens = ordem_do_pedido(regioes)
+    nomes = nomes_da_folha([r.get("latex") for r in itens])
+    for r in itens:
+        opcoes[r["id"]] = {**da_folha, **{k: r[k] for k in ("casas", "notacao", "substituir", "desligada",
+                                                                "complexo", "angulo", "simbolico", "campo", "opcoes", "escolha") if k in r}}
+        if isinstance(r.get("grafico"), str):
             lineares[r["id"]] = ("grafico", r["grafico"])
-            blocos.append(lugar(r))
             continue
-        if not isinstance(r, dict) or not isinstance(r.get("latex"), str) or not isinstance(r.get("id"), str):
-            raise ValueError('cada região é {"id", "x", "y", "latex"} ou {"id", "x", "y", "grafico"}')
-        if r["id"] in lineares:
-            raise ValueError(f"região repetida: {r['id']}")
         if sem_pedido(r["latex"]) or r.get("desligada") is True:  # escrita livre; região desligada
             lineares[r["id"]] = r["latex"]
-            blocos.append(lugar(r))
+            if r.get("desligada") is not True and r["latex"].strip():  # não calcula nem leva erro; a tela só sublinha o que parece conta e não se lê
+                try:
+                    ler_latex(r["latex"], nomes, em_texto=r.get("em_texto") is True)
+                except ErroDeLeitura as e:
+                    sem_leitura[r["id"]] = frase(e)
             continue
         try:
-            arvore = ler_latex(r["latex"], nomes)
+            arvore = ler_latex(r["latex"], nomes, em_texto=r.get("em_texto") is True)
             lineares[r["id"]] = escrever_linear(arvore)
-            if texto_cru(r["latex"]) is not None:
+            if texto_cru(r["latex"]) is not None or _POR_EXTENSO.search(r["latex"]):
                 corrigidos[r["id"]] = {"de": r["latex"], "latex": escrever_latex(arvore)}
         except ErroDeLeitura as e:
-            erros_de_leitura[r["id"]] = str(e)
+            erros_de_leitura[r["id"]] = frase(e)
             lineares[r["id"]] = None
             nomes_quebrados[r["id"]] = nome_definido(r["latex"])
-        blocos.append(lugar(r))
-    ordem = [q["bloco"] for q in ordem_com_secoes(blocos + secoes) if not q.get("id_secao")]
+    ordem = [r["id"] for r in itens]
     # região que o leitor não entendeu fica fora da conta, com o erro dela; se era uma definição, o nome deixa de valer
     pares = [(i, nomes_quebrados[i], "quebrada", {}) if nomes_quebrados.get(i) else
              (i, lineares[i][1], "grafico", opcoes[i]) if isinstance(lineares[i], tuple) else
@@ -279,7 +372,10 @@ def calcular_regioes_latex(regioes: list, prazo: float | None, trabalhadores: Tr
         else:
             saida.append(por_id[i])
         saida[-1]["linear"] = lineares[i] if not isinstance(lineares[i], tuple) else None
-        if i in corrigidos:  # o texto que o motor não lia foi corrigido na tela, e pode virar fórmula
+        if i in sem_leitura:
+            d = Resultado(i, None, erro=sem_leitura[i]).como_dict()
+            saida[-1]["leitura"] = {"erro": d["erro"], "erro_partes": d.get("erro_partes")}
+        if i in corrigidos:  # o texto que o motor não lia foi corrigido na tela, ou a função por extenso ganha o desenho dela
             saida[-1]["lido"] = corrigidos[i]
         # o motor já manda o LaTeX pronto (complexo e matriz); senão, monta do valor e da unidade
         saida[-1]["valor_latex"] = saida[-1].get("valor_latex") or valor_latex(saida[-1]["valor"],
@@ -356,19 +452,22 @@ def servir(prazo: float) -> int:
                             if not isinstance(pedido["abrir"], str) or len(pedido["abrir"]) > MAX_LINHA:
                                 raise ValueError("arquivo inválido")
                             resposta = {"id": ident, "folha": texto_para_folha(pedido["abrir"])}
+                            motivo = para_json(resposta["folha"].get("motivo_somente_leitura"))
+                            if motivo:  # à parte da folha, que volta inteira no salvar
+                                resposta["motivo_partes"] = motivo
                         else:
                             if not isinstance(pedido["salvar"], dict):
                                 raise ValueError("folha inválida")
                             resposta = {"id": ident, "texto": folha_para_texto(pedido["salvar"])}
                     except (ValueError, KeyError, TypeError, ArquivoInvalido) as e:
-                        resposta = {"id": ident, "erro_arquivo": str(e)}
-                    out.write(json.dumps(resposta, ensure_ascii=False).encode("utf-8") + b"\n")
+                        resposta = {"id": ident, **_com_partes("erro_arquivo", e)}
+                    out.write(em_json(resposta).encode("utf-8") + b"\n")
                     out.flush()
                     continue
                 if isinstance(pedido, dict) and isinstance(pedido.get("ia"), str):
                     from .mcp.janela_ia import atender  # menu IA da janela
                     resposta = {"id": pedido.get("id"), **atender(pedido["ia"], pedido.get("dados"))}
-                    out.write(json.dumps(resposta, ensure_ascii=False).encode("utf-8") + b"\n")
+                    out.write(em_json(resposta).encode("utf-8") + b"\n")
                     out.flush()
                     continue
                 if isinstance(pedido, dict) and isinstance(pedido.get("simplificar"), str):
@@ -378,8 +477,8 @@ def servir(prazo: float) -> int:
                     try:
                         resposta = {"id": ident, "resultado": simplificar_latex(pedido["simplificar"], pedido.get("folha"))}
                     except (ErroDeLeitura, ErroDeCalculo) as e:
-                        resposta = {"id": ident, "erro": str(e)}
-                    out.write(json.dumps(resposta, ensure_ascii=False).encode("utf-8") + b"\n")
+                        resposta = {"id": ident, **_com_partes("erro", e)}
+                    out.write(em_json(resposta).encode("utf-8") + b"\n")
                     out.flush()
                     continue
                 if not isinstance(pedido, dict) or not (isinstance(pedido.get("memorial"), str) or "regioes" in pedido):
@@ -397,11 +496,11 @@ def servir(prazo: float) -> int:
                     resposta = {"id": ident, "cancelado": True}
                 finally:
                     em_andamento[0] = None
-            except (ValueError, TypeError, KeyError, ArquivoInvalido) as e:
-                resposta = {"id": ident, "erro_arquivo": str(e)}
+            except (ValueError, TypeError, KeyError, ArquivoInvalido, MotorFalhou) as e:
+                resposta = {"id": ident, **_com_partes("erro_arquivo", e)}
             except Exception as e:  # noqa: BLE001 - o motor que cai deixa a folha sem calcular e sem salvar
                 resposta = {"id": ident, "erro_arquivo": f"erro interno do motor ({type(e).__name__})"}
-            out.write(json.dumps(resposta, ensure_ascii=False).encode("utf-8") + b"\n")
+            out.write(em_json(resposta).encode("utf-8") + b"\n")
             out.flush()
     finally:
         trabalhadores.fechar()
@@ -409,7 +508,7 @@ def servir(prazo: float) -> int:
 
 
 def _escrever(dados: dict) -> None:
-    sys.stdout.buffer.write(json.dumps(dados, ensure_ascii=False, indent=2).encode("utf-8") + b"\n")
+    sys.stdout.buffer.write(em_json(dados, indent=2).encode("utf-8") + b"\n")
 
 
 def principal(argv: list[str] | None = None) -> int:
@@ -452,10 +551,11 @@ def principal(argv: list[str] | None = None) -> int:
             memorial = ler_texto(sys.stdin.buffer.read().decode("utf-8-sig"))
         else:
             memorial = ler_arquivo(args.arquivo)
+        resultado = calcular_memorial(memorial, args.prazo if args.prazo > 0 else None)
     except (ArquivoInvalido, OSError, UnicodeDecodeError) as e:
         _escrever({"motor": VERSAO, "erro_arquivo": str(e)})
         return 1
-    _escrever(calcular_memorial(memorial, args.prazo if args.prazo > 0 else None))
+    _escrever(resultado)
     return 0
 
 

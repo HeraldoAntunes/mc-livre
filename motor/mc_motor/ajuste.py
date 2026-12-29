@@ -7,7 +7,7 @@
 - `ajusteexp(x; y)`: y = A·e^(k·x), no vetor [A | k | R²]. A reta que se ajusta é a de ln(y) contra x, como fazem as planilhas:
   por isso o R² é o dessa reta, e todo y tem de ser maior que zero. Não é o mesmo que minimizar o erro em y.
 
-R² = 1 − (soma dos quadrados dos resíduos)/(soma dos quadrados dos desvios de y). Com y constante vale 1, como na `regressao`.
+R² = 1 − (soma dos quadrados dos resíduos)/(soma dos quadrados dos desvios de y). Com y constante é 0/0: sai 1, com aviso, como na `regressao`.
 
 Precisão. Dados racionais dão a parábola exata, com frações. No resto, a conta é feita com vinte algarismos além dos pedidos (calculo.precisao) e com x
 contado a partir da média, e quem confirma o valor é a conferência da região (confirmar.py), que refaz tudo com mais algarismos. O ajuste não decide por
@@ -19,6 +19,7 @@ from fractions import Fraction
 import mpmath
 import sympy as sp
 
+from .mensagens import diz
 from . import calculo as C
 from . import matrizes as M
 from . import unidades as U
@@ -57,14 +58,19 @@ def _constante(nome: str, y: list, dps: int) -> bool:
     if len(set(_numeros(y, dps))) == 1:
         return True
     if _diferentes(y, dps) == 1:
-        raise C.DominioIncerto(f"{nome}: os valores de y são quase iguais, e o ajuste não se confirma. Simplifique os dados.")
+        raise C.DominioIncerto(diz("ajuste.valores_quase_iguais_ajuste_confirma", f"{nome}: os valores de y são quase iguais, e o ajuste não se confirma. Simplifique os dados.", nome=nome))
     return False
+
+
+def sem_r2(nome: str) -> frozenset:
+    """Com todos os y iguais, o R² é 0/0. O vetor não tem lugar para um elemento sem valor: o 1 fica, com um aviso que é só dele; a inclinação 0 está certa."""
+    return frozenset((diz("ajuste.r2_sem_valor", f"{nome}: todos os valores de y são iguais, e o R² não tem valor (0/0). O 1 no lugar dele não quer dizer ajuste perfeito", nome=nome),))
 
 
 def _exigir_pontos(nome: str, x: list, minimo: int, dps: int) -> None:
     k = _diferentes(x, dps)
     if k < minimo:
-        raise C.ErroDeCalculo(f"{nome} pede ao menos {minimo} valores diferentes de x; aqui há {k}")
+        raise C.ErroDeCalculo(diz("ajuste.pede_menos_valores_diferentes_aqui", f"{nome} pede ao menos {minimo} valores diferentes de x; aqui há {k}", nome=nome, minimo=minimo, k=k))
 
 
 def _parabola(x: list, y: list) -> tuple:
@@ -105,9 +111,10 @@ def _vetor(valores: list, dims: list, avisos, dps: int):
     return _com_dims([_simpy(v, dps) for v in valores], dims, avisos)
 
 
-def _com_dims(valores: list, dims: list, avisos):
+def _com_dims(valores: list, dims: list, avisos, do_r2: frozenset = frozenset()):
     from .estatistica import _g
-    return M.criar([[_g(sp.sympify(v), d, avisos)] for v, d in zip(valores, dims)])
+    fim = len(valores) - 1
+    return M.criar([[_g(sp.sympify(v), d, frozenset(avisos) | do_r2 if i == fim else avisos)] for i, (v, d) in enumerate(zip(valores, dims))])
 
 
 def _menos(a, b, vezes=1) -> tuple:
@@ -121,7 +128,7 @@ def ajusteparabola(args, c):
     _exigir_pontos("ajusteparabola", x, 3, dps)
     dims = [_menos(dy, dx, 2), _menos(dy, dx), dy, U.SEM]
     if _constante("ajusteparabola", y, dps):
-        return _com_dims([0, 0, y[0], 1], dims, avisos)
+        return _com_dims([0, 0, y[0], 1], dims, avisos, sem_r2("ajusteparabola"))
     if _todos_racionais(x, y):
         ex, ey = ([Fraction(int(q.p), int(q.q)) for q in v] for v in (x, y))
     else:
@@ -137,12 +144,13 @@ def ajusteexp(args, c):
     sinais = [_sinal(v, y) for v in y]
     if any(s <= 0 for s in sinais):
         if all(s < 0 for s in sinais):
-            raise C.ErroDeCalculo("ajusteexp: todos os valores de y são negativos, e a exponencial A·e^(k·x) pede y maior que zero. Ajuste com −y e troque o sinal de A")
+            raise C.ErroDeCalculo(diz("ajuste.ajusteexp_todos_valores_negativos_exponencial", "ajusteexp: todos os valores de y são negativos, e a exponencial A·e^(k·x) pede y maior que zero. Ajuste com −y e troque o sinal de A"))
         k = next(i for i, s in enumerate(sinais) if s <= 0)
-        raise C.ErroDeCalculo(f"ajusteexp: a exponencial A·e^(k·x) pede y maior que zero, e o {k + 1}º valor de y é {'zero' if sinais[k] == 0 else 'negativo'}")
+        raise C.ErroDeCalculo(diz("ajuste.exp_y_zero" if sinais[k] == 0 else "ajuste.exp_y_negativo",
+                                  f"ajusteexp: a exponencial A·e^(k·x) pede y maior que zero, e o {k + 1}º valor de y é {'zero' if sinais[k] == 0 else 'negativo'}", k=k + 1))
     dims = [dy, _menos(U.SEM, dx), U.SEM]
     if _constante("ajusteexp", y, dps):
-        return _com_dims([y[0], 0, 1], dims, avisos)
+        return _com_dims([y[0], 0, 1], dims, avisos, sem_r2("ajusteexp"))
     ex, ey = _numeros(x, dps), _numeros(y, dps)
     ctx = ex[0].context
     k, ln_a, r2 = _reta(ex, [ctx.ln(ctx.mpf(v)) for v in ey])

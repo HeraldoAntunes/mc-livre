@@ -5,6 +5,8 @@
 // imagem. PNG, JPG ou SVG, conferidos pela assinatura do arquivo (não pelo nome), até 5 MB. O SVG é
 // desenhado como imagem (<img src="data:...">, onde nenhum script roda) e nunca entra na página; mesmo assim, SVG com
 // script ou com evento é recusado. Testes: testes/imagem.test.mjs.
+import { t } from '../textos.ts';
+import { numeroEscrito } from '../naTela.ts';
 
 export const MAX_BYTES = 5 * 1024 * 1024;
 export type TipoImagem = 'png' | 'jpeg' | 'svg';
@@ -20,12 +22,12 @@ export function tipoDaImagem(bytes: Uint8Array): TipoImagem | null {
 
 /** Confere a imagem e devolve o endereço data: para a tela, ou lança o motivo da recusa (em português). */
 export function validarImagem(bytes: Uint8Array): { tipo: TipoImagem; url: string } {
-  if (bytes.length > MAX_BYTES) throw new Error('imagem grande demais (até 5 MB)');
+  if (bytes.length > MAX_BYTES) throw new Error(t('imagem.imagem_grande_demais_ate_5'));
   const tipo = tipoDaImagem(bytes);
-  if (!tipo) throw new Error('a imagem tem de ser PNG, JPG ou SVG');
+  if (!tipo) throw new Error(t('imagem.imagem_png_jpg_svg'));
   if (tipo === 'svg') {
     const texto = new TextDecoder('utf-8', { fatal: false }).decode(bytes).toLowerCase();
-    if (/<script|javascript:|\son[a-z]+\s*=|<foreignobject|<iframe|<!entity/.test(texto)) throw new Error('SVG com script ou evento não é aceito');
+    if (/<script|javascript:|\son[a-z]+\s*=|<foreignobject|<iframe|<!entity/.test(texto)) throw new Error(t('imagem.svg_script_evento_aceito'));
   }
   let binario = '';
   for (let i = 0; i < bytes.length; i += 0x8000) binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -54,8 +56,7 @@ export function conferirTamanhoNoArquivo(folha: unknown, novaUrl: string): void 
   const n = bytesNoArquivo(folha, novaUrl);
   if (n > MAX_ARQUIVO) {
     const mb = (x: number) => (x / (1024 * 1024)).toFixed(1).replace('.', ',');
-    throw new Error(`com esta imagem o memorial passaria do limite do arquivo (${mb(n)} MB de ${mb(MAX_ARQUIVO)} MB): `
-      + 'reduza a imagem ou tire outra');
+    throw new Error(t('imagem.imagem_memorial_passaria_limite_arquivo', { n: { numero: mb(n) }, MAX_ARQUIVO: { numero: mb(MAX_ARQUIVO) } }));
   }
 }
 

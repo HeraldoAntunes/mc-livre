@@ -5,6 +5,7 @@
 // o painel do gráfico muda as linhas `chave: valor` da região (o mesmo texto que o arquivo guarda e que o
 // motor lê, motor/mc_motor/grafico.py). Quem prefere escrever as linhas continua escrevendo; o painel só troca,
 // põe ou tira linhas. Funções puras; testes em testes/grafico-linhas.test.mjs.
+import { t } from '../textos.ts';
 
 // `nome` (a legenda) mora no mesmo bloco, logo abaixo da curva ou do ponto
 export const CHAVES_ESTILO = ['cor', 'traco', 'espessura', 'marcador', 'nome'] as const;
@@ -14,9 +15,9 @@ export type Alvo = number | 'pontos'; // índice do traço (0, 1, ...) ou os pon
 // a superfície z(x; y) e a curva 3D (x(t); y(t); z(t)), que não se misturam com os traços 2D (o motor explica)
 export type TipoTraco = 'funcao' | 'parametrica' | 'polar' | 'vetores' | 'superficie' | 'curva3d';
 export const TIPOS_TRACO: { tipo: TipoTraco; nome: string }[] = [
-  { tipo: 'funcao', nome: 'função y(x)' }, { tipo: 'parametrica', nome: 'paramétrico' },
-  { tipo: 'polar', nome: 'polar r(θ)' }, { tipo: 'vetores', nome: 'pontos (vetores)' },
-  { tipo: 'superficie', nome: 'superfície z(x; y)' }, { tipo: 'curva3d', nome: 'curva 3D' },
+  { tipo: 'funcao', nome: t('grafico.tipo.funcao') }, { tipo: 'parametrica', nome: t('grafico.tipo.parametrico') },
+  { tipo: 'polar', nome: t('grafico.tipo.polar') }, { tipo: 'vetores', nome: t('grafico.tipo.pontos_vetores') },
+  { tipo: 'superficie', nome: t('grafico.tipo.superficie') }, { tipo: 'curva3d', nome: t('grafico.tipo.curva_3') },
 ];
 export const TIPOS_3D: readonly TipoTraco[] = ['superficie', 'curva3d'];
 

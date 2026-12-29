@@ -67,5 +67,5 @@ test('a folha não usa mais as caixas do WebView2 direto, e a janela tem os coma
   const main = readFileSync(new URL('../../janela/src/main.rs', import.meta.url), 'utf8');
   assert.match(main, /generate_handler!\[[^\]]*escolher_arquivo, ler_arquivo, gravar_arquivo/);
   const dialogo = readFileSync(new URL('../../janela/src/dialogo.rs', import.meta.url), 'utf8');
-  assert.match(dialogo, /salvar: "Salvar memória de cálculo"/);
+  assert.match(dialogo, /salvar: crate::idioma::t\("dialogo\.salvar_memoria_calculo"\)/);
 });

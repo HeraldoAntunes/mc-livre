@@ -9,6 +9,7 @@
 // na chave da conta (Aplicativos instalados). Nada pede administrador e nada vale para as outras contas. Com Não, só
 // abre o programa dali mesmo (portátil). /S instala sem perguntar. Os memoriais e a pasta de dados nunca são tocados.
 // MCLIVRE_PASTA_INSTALACAO troca a pasta de destino (prova com janela e testes).
+use crate::idioma::diz;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
@@ -54,6 +55,7 @@ extern "system" {
     fn MoveFileExW(de: *const u16, para: *const u16, flags: u32) -> i32;
     fn GetCurrentProcess() -> isize;
     fn TerminateProcess(h: isize, codigo: u32) -> i32;
+    fn GetLongPathNameW(curto: *const u16, longo: *mut u16, tam: u32) -> u32;
 }
 #[link(name = "user32")]
 extern "system" {
@@ -122,7 +124,7 @@ fn gravar_valores(chave: isize, valores: &[(&str, Valor)]) -> Result<(), String>
             }
             Valor::Numero(x) => unsafe { RegSetValueExW(chave, n.as_ptr(), 0, 4, x as *const u32 as *const u8, 4) },
         };
-        if r != 0 { return Err(format!("o Windows não gravou {nome} no registro (código {r})")); }
+        if r != 0 { return Err(diz!("instalador.nao_windows_gravou_registro_codigo", nome = nome, r = r)); }
     }
     Ok(())
 }
@@ -131,7 +133,7 @@ fn registrar_em(sub: &str, exe: &Path, pasta: &Path, kb: u32) -> Result<(), Stri
     let mut chave = 0isize;
     let r = unsafe { RegCreateKeyExW(HKCU, largo(sub).as_ptr(), 0, std::ptr::null(), 0, 0x20006, std::ptr::null(),
         &mut chave, std::ptr::null_mut()) };
-    if r != 0 { return Err(format!("o Windows não criou a chave de desinstalação (código {r})")); }
+    if r != 0 { return Err(diz!("instalador.nao_windows_criou_chave_desinstalacao", r = r)); }
     let e = exe.display().to_string();
     let res = gravar_valores(chave, &[
         ("DisplayName", Valor::Texto(NOME.into())),
@@ -162,8 +164,7 @@ fn conferir_cadastro(sub: &str) -> Result<(), String> {
         r = unsafe { RegDeleteTreeW(HKCU, largo(&prova).as_ptr()) };
     }
     if r == 0 { return Ok(()); }
-    Err(format!("o Windows não aceita o cadastro do programa nesta sessão (código {r}). Nada foi instalado nem mudado. \
-        Entre na conta do Windows em que o MC Livre vai ser usado e instale por ela"))
+    Err(diz!("instalador.nao_windows_aceita_cadastro_programa", r = r))
 }
 
 // A cópia que desinstala (MCLivre-desinstalar-<pid>.exe) não apaga a si mesma enquanto roda. Depois do OK final, ela
@@ -239,10 +240,26 @@ pub fn conferir_instalacao() {
     unsafe { RegCloseKey(chave) };
 }
 
-fn mesma_pasta(a: Option<&Path>, b: &Path) -> bool {
-    a.map(|p| p.display().to_string().trim_end_matches('\\').to_lowercase())
-        == Some(b.display().to_string().trim_end_matches('\\').to_lowercase())
+/// O caminho com os nomes compridos: a pasta pode chegar no nome curto do Windows (`MARIAD~1`), e o atalho
+/// responde com o comprido. O pedaço que ainda não existe, ou que já saiu, fica como veio.
+fn por_extenso(p: &Path) -> PathBuf {
+    let mut buf = vec![0u16; 1024];
+    for _ in 0..2 {
+        let n = unsafe { GetLongPathNameW(largo_p(p).as_ptr(), buf.as_mut_ptr(), buf.len() as u32) } as usize;
+        if n == 0 { break; }
+        if n < buf.len() { return PathBuf::from(String::from_utf16_lossy(&buf[..n])); }
+        buf.resize(n + 1, 0);
+    }
+    match (p.parent(), p.file_name()) {
+        (Some(pai), Some(nome)) if !pai.as_os_str().is_empty() => por_extenso(pai).join(nome),
+        _ => p.to_path_buf(),
+    }
 }
+
+/// O texto que compara duas pastas: por extenso, sem a barra do fim e em minúsculas.
+fn chave_da_pasta(p: &Path) -> String { por_extenso(p).display().to_string().trim_end_matches('\\').to_lowercase() }
+
+fn mesma_pasta(a: Option<&Path>, b: &Path) -> bool { a.is_some_and(|p| chave_da_pasta(p) == chave_da_pasta(b)) }
 
 // ---- atalho (IShellLinkW gravado pelo IPersistFile) ----
 unsafe fn metodo(obj: *mut *const usize, i: usize) -> usize { *(*obj).add(i) }
@@ -259,7 +276,7 @@ fn atalho(lnk: &Path, alvo: &Path, args: &str, descricao: &str, icone: Option<&P
     unsafe {
         let mut link: *mut *const usize = std::ptr::null_mut();
         if CoCreateInstance(&clsid, std::ptr::null(), 1, &iid_link, &mut link) != 0 || link.is_null() {
-            return Err("o Windows não criou o atalho".into());
+            return Err(crate::idioma::t("instalador.nao_windows_criou_atalho").into());
         }
         let soltar: Simples = std::mem::transmute(metodo(link, 2));
         let (alvo_l, pasta_l) = (largo_p(alvo), largo_p(alvo.parent().unwrap_or(alvo)));
@@ -276,7 +293,7 @@ fn atalho(lnk: &Path, alvo: &Path, args: &str, descricao: &str, icone: Option<&P
             r
         } else { -1 };
         soltar(link);
-        if r != 0 { return Err(format!("o Windows não gravou o atalho {}", lnk.display())); }
+        if r != 0 { return Err(diz!("instalador.nao_windows_gravou_atalho", valor = lnk.display())); }
     }
     Ok(())
 }
@@ -323,7 +340,7 @@ fn atalho_nosso(lnk: &Path, pasta: &Path) -> bool {
 fn abertos_em(pasta: &Path) -> Vec<u32> {
     let mut pids = Vec::new();
     let eu = std::process::id();
-    let alvo = pasta.display().to_string().trim_end_matches('\\').to_lowercase();
+    let alvo = chave_da_pasta(pasta);
     unsafe {
         let foto = CreateToolhelp32Snapshot(2, 0);
         if foto == -1 { return pids; }
@@ -337,7 +354,9 @@ fn abertos_em(pasta: &Path) -> Vec<u32> {
                     let mut buf = [0u16; 1024];
                     let mut tam = buf.len() as u32;
                     if QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut tam) != 0 {
-                        let caminho = String::from_utf16_lossy(&buf[..tam as usize]).to_lowercase();
+                        let caminho = String::from_utf16_lossy(&buf[..tam as usize]);
+                        // vem como o programa foi chamado: com o nome curto, se foi assim que o abriram
+                        let caminho = if caminho.contains('~') { chave_da_pasta(Path::new(&caminho)) } else { caminho.to_lowercase() };
                         if caminho.starts_with(&format!("{alvo}\\")) { pids.push(p.pid); }
                     }
                     CloseHandle(h);
@@ -352,14 +371,16 @@ fn abertos_em(pasta: &Path) -> Vec<u32> {
 
 // Nunca fecha à força (pode haver um memorial sem salvar): pede para a pessoa fechar e tentar de novo.
 fn esperar_fechado(pasta: &Path, silencio: bool) -> Result<(), String> {
-    let limite = Instant::now() + Duration::from_secs(if silencio { 60 } else { 4 });
+    esperar_fechado_ate(pasta, silencio, Duration::from_secs(if silencio { 60 } else { 4 }))
+}
+fn esperar_fechado_ate(pasta: &Path, silencio: bool, prazo: Duration) -> Result<(), String> {
+    let limite = Instant::now() + prazo;
     loop {
         if abertos_em(pasta).is_empty() { return Ok(()); }
         if Instant::now() > limite {
-            if silencio { return Err("o MC Livre instalado está aberto; nada foi mudado".into()); }
-            let r = perguntar("O MC Livre instalado está aberto. Salve o memorial, feche o programa e clique em \
-                Tentar novamente.", 0x5 | 0x30);
-            if r != 4 { return Err("cancelado: o MC Livre aberto continua como estava".into()); }
+            if silencio { return Err(crate::idioma::t("instalador.mc_livre_instalado_aberto_nada").into()); }
+            let r = perguntar(crate::idioma::t("instalador.mc_livre_instalado_aberto_salve"), 0x5 | 0x30);
+            if r != 4 { return Err(crate::idioma::t("instalador.cancelado_mc_livre_aberto_continua").into()); }
             return esperar_fechado(pasta, silencio);
         }
         std::thread::sleep(Duration::from_millis(300));
@@ -381,7 +402,7 @@ fn copiar_pasta(de: &Path, para: &Path) -> std::io::Result<u64> {
 
 // A troca do conjunto inteiro (auditoria, achado 19): primeiro tudo o que é novo entra ao lado, com o nome mais
 // ".novo" (o motor, as licenças, os textos e o exe); se uma cópia falhar, os ".novo" saem e o programa velho fica
-// intacto. Depois cada item velho vira ".velho" e o novo toma o nome, o exe por último; se um passo falhar, os já
+// intacto. Depois cada item velho vira ".velho" e o novo toma o nome, o exe primeiro; se um passo falhar, os já
 // trocados voltam, na ordem contrária, e o conjunto velho fica inteiro. Os ".velho" só saem no fim, com tudo trocado.
 fn ao_lado(para: &Path, fim: &str) -> PathBuf {
     let mut nome = para.file_name().unwrap_or_default().to_os_string();
@@ -401,12 +422,37 @@ thread_local! {
     static INTERROMPER_APOS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
 }
 
+// Acesso negado também pode ser uma trava breve. O código 5 sozinho não prova falta de permissão na pasta.
+fn recusa_na_troca(e: &std::io::Error) -> bool {
+    matches!(e.raw_os_error(), Some(5 | 32 | 33))
+}
+
+fn motivo_da_troca(e: &std::io::Error) -> &'static str {
+    if recusa_na_troca(e) { crate::idioma::t("instalador.windows_recusou_troca") }
+    else { crate::erro_sistema::frase(e, crate::erro_sistema::Acao::Gravar) }
+}
+
+fn repetir_renomeacao(mut tentar: impl FnMut() -> std::io::Result<()>) -> std::io::Result<()> {
+    let mut resultado = tentar();
+    // Até 500 ms de espera por renomeação. Outro erro encerra a tentativa na hora.
+    for ms in [25, 50, 100, 150, 175] {
+        if !resultado.as_ref().is_err_and(recusa_na_troca) { break; }
+        std::thread::sleep(Duration::from_millis(ms));
+        resultado = tentar();
+    }
+    resultado
+}
+
+fn renomear_com_espera(de: &Path, para: &Path) -> std::io::Result<()> {
+    repetir_renomeacao(|| std::fs::rename(de, para))
+}
+
 fn renomear(de: &Path, para: &Path, _passo: usize) -> std::io::Result<()> {
     #[cfg(test)]
     if FALHAR_NA_TROCA.with(|f| f.get()) == Some(_passo) {
         return Err(std::io::Error::other("falha simulada"));
     }
-    std::fs::rename(de, para)?;
+    renomear_com_espera(de, para)?;
     #[cfg(test)]
     if let Some(n) = INTERROMPER_APOS.with(|f| f.get()) {
         INTERROMPER_APOS.with(|f| f.set((n > 1).then(|| n - 1)));
@@ -422,9 +468,8 @@ fn retomar_troca_interrompida(itens: &[(PathBuf, PathBuf)]) -> Result<(), String
     for (_, para) in itens {
         let velho = ao_lado(para, "velho");
         if !para.exists() && velho.exists() {
-            std::fs::rename(&velho, para).map_err(|e| format!(
-                "uma atualização anterior ficou pela metade e não consegui pôr {} de volta ({}); a cópia de antes \
-                 continua em {}; nada mais foi mudado", para.display(), crate::erro_sistema::frase(&e, crate::erro_sistema::Acao::Gravar), velho.display()))?;
+            renomear_com_espera(&velho, para).map_err(|e| diz!("instalador.atualizacao_anterior_ficou_pela_metade", valor = para.display(),
+                valor2 = motivo_da_troca(&e), valor3 = velho.display()))?;
         }
     }
     Ok(())
@@ -438,11 +483,36 @@ fn retomar_troca_interrompida(itens: &[(PathBuf, PathBuf)]) -> Result<(), String
 // parou no meio: o conjunto de antes é recomposto primeiro, inteiro, e só então a troca começa de novo.
 const TROCA_EM_CURSO: &str = ".troca-em-curso";
 
+// Só o executável novo conhece o marcador. Ele entra antes do motor e sai por último
+// na volta. Os índices da lista continuam identificando os mesmos arquivos nos testes.
+fn ordem_da_troca(itens: &[(PathBuf, PathBuf)]) -> impl Iterator<Item = usize> {
+    let exe = itens.iter().position(|(_, p)| p.file_name().is_some_and(|n| n == EXE));
+    exe.into_iter().chain((0..itens.len()).filter(move |&i| Some(i) != exe))
+}
+
+fn em_troca(exe: &Path) -> bool {
+    exe.parent().is_some_and(|p| p.join(TROCA_EM_CURSO).try_exists().unwrap_or(true))
+        && !exe.file_name().is_some_and(|n| nome_de_instalador(&n.to_string_lossy()))
+}
+
+/// A janela e a exportação sem janela não devem usar o motor durante uma atualização.
+pub fn abertura_bloqueada(sem_janela: bool) -> bool {
+    if !std::env::current_exe().is_ok_and(|p| em_troca(&p)) { return false; }
+    let aviso = crate::idioma::t("instalador.troca_em_curso");
+    if sem_janela { eprintln!("{aviso}"); }
+    else if std::env::args_os().any(|a| a.eq_ignore_ascii_case("/S")) {
+        anotar_falha(&std::env::temp_dir(), aviso);
+    } else { avisar_erro(aviso); }
+    true
+}
+
 fn gravar_marcador(m: &Path, itens: &[(PathBuf, PathBuf)], tinha: &[bool]) -> std::io::Result<()> {
     use std::io::Write;
     let mut texto = String::new();
-    for ((_, para), t) in itens.iter().zip(tinha) {
-        let nome = para.file_name().ok_or_else(|| std::io::Error::other("item sem nome"))?.to_string_lossy();
+    for i in ordem_da_troca(itens) {
+        let (_, para) = &itens[i];
+        let t = &tinha[i];
+        let nome = para.file_name().ok_or_else(|| std::io::Error::other(crate::idioma::t("instalador.item_sem_nome")))?.to_string_lossy();
         texto.push_str(&format!("{}\t{nome}\n", if *t { "tinha" } else { "novo" }));
     }
     let mut f = std::fs::File::create(m)?;
@@ -456,37 +526,68 @@ fn gravar_marcador(m: &Path, itens: &[(PathBuf, PathBuf)], tinha: &[bool]) -> st
 fn desfazer_troca_marcada(pasta: &Path) -> Result<(), String> {
     let m = pasta.join(TROCA_EM_CURSO);
     if !m.exists() { return Ok(()); }
-    let frase = |e: &std::io::Error| crate::erro_sistema::frase(e, crate::erro_sistema::Acao::Gravar);
-    let texto = std::fs::read_to_string(&m).map_err(|e| format!(
-        "uma atualização anterior ficou pela metade e não consegui ler o que ela trocou ({}); nada foi mudado", frase(&e)))?;
-    for linha in texto.lines().rev() {
+    let texto = std::fs::read_to_string(&m).map_err(|e| diz!("instalador.atualizacao_anterior_ficou_pela_metade_2", valor = motivo_da_troca(&e)))?;
+    // Os marcadores anteriores à rc.4 listavam o executável por último.
+    // Nos dois formatos só o reativamos depois de recompor todos os demais itens.
+    let mut linhas: Vec<_> = texto.lines().rev().collect();
+    linhas.sort_by_key(|l| l.split_once('\t').is_some_and(|(_, nome)| nome == EXE));
+    for linha in linhas {
         let Some((estado, nome)) = linha.split_once('\t') else { continue };
         // só nomes dentro da pasta do programa
         if nome.is_empty() || nome.contains(['\\', '/', ':']) || nome == "." || nome == ".." { continue; }
         let (para, velho) = (pasta.join(nome), ao_lado(&pasta.join(nome), "velho"));
         let r = if velho.exists() {
             apagar(&para);
-            if para.exists() { Err(std::io::Error::other("o item novo não saiu")) } else { std::fs::rename(&velho, &para) }
+            if para.exists() { Err(std::io::Error::other(crate::idioma::t("instalador.nao_item_novo_saiu"))) } else { renomear_com_espera(&velho, &para) }
         } else if estado == "novo" {
             apagar(&para);
-            if para.exists() { Err(std::io::Error::other("o item novo não saiu")) } else { Ok(()) }
+            if para.exists() { Err(std::io::Error::other(crate::idioma::t("instalador.nao_item_novo_saiu"))) } else { Ok(()) }
         } else if para.exists() {
             Ok(())   // ainda não tinha sido trocado
         } else {
-            Err(std::io::Error::other("a cópia de antes sumiu"))
+            Err(std::io::Error::other(crate::idioma::t("instalador.copia_antes_sumiu")))
         };
-        r.map_err(|e| format!("uma atualização anterior ficou pela metade e não consegui pôr {} de volta ({}); a \
-            próxima instalação tenta de novo", para.display(), frase(&e)))?;
+        r.map_err(|e| diz!("instalador.atualizacao_anterior_ficou_pela_metade_3", valor = para.display(), valor2 = motivo_da_troca(&e)))?;
     }
-    std::fs::remove_file(&m).map_err(|e| format!("uma atualização anterior ficou pela metade e não consegui \
-        terminar de pôr tudo de volta ({}); a próxima instalação tenta de novo", frase(&e)))
+    std::fs::remove_file(&m).map_err(|e| diz!("instalador.atualizacao_anterior_ficou_pela_metade_4", valor = motivo_da_troca(&e)))
 }
 
-fn trocar_conjunto(itens: &[(PathBuf, PathBuf)]) -> Result<u64, String> {
-    let pasta = itens.first().and_then(|(_, p)| p.parent()).ok_or("nada para trocar")?.to_path_buf();
+/// A troca falhou e nem tudo voltou: `onde` ficou a cópia de antes (vazio se não se sabe) e, com uma `copia` de uma
+/// atualização antiga, como reparar.
+fn nem_voltou(arquivo: &str, erro: &str, onde: &str, copia: &str) -> String {
+    match (onde.is_empty(), copia.is_empty()) {
+        (true, true) => diz!("instalador.nem_volta", arquivo = arquivo, erro = erro),
+        (false, true) => diz!("instalador.nem_volta_onde", arquivo = arquivo, erro = erro, onde = onde),
+        (true, false) => diz!("instalador.nem_volta_reparo", arquivo = arquivo, erro = erro, copia = copia),
+        (false, false) => diz!("instalador.nem_volta_onde_reparo", arquivo = arquivo, erro = erro, onde = onde, copia = copia),
+    }
+}
+
+// Reserva exclusiva por destino. O Windows solta a reserva também se o processo morrer.
+// create_new impede tomar ou remover um arquivo que já estivesse no destino.
+fn reservar_troca(pasta: &Path) -> Result<std::fs::File, String> {
+    use std::os::windows::fs::OpenOptionsExt;
+    const FILE_FLAG_DELETE_ON_CLOSE: u32 = 0x04000000;
+    std::fs::OpenOptions::new().write(true).create_new(true).share_mode(0)
+        .custom_flags(FILE_FLAG_DELETE_ON_CLOSE).open(pasta.join(".troca-ativa"))
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists || e.raw_os_error() == Some(32) {
+                aviso_instalacao_pendente()
+            } else { motivo_da_troca(&e).to_owned() }
+        })
+}
+
+fn aviso_instalacao_pendente() -> String {
+    crate::idioma::t("instalador.troca_em_curso").trim_end_matches(['.', '。']).to_owned()
+}
+
+fn trocar_conjunto(itens: &[(PathBuf, PathBuf)]) -> Result<(u64, bool), String> {
+    let pasta = itens.first().and_then(|(_, p)| p.parent()).ok_or(crate::idioma::t("instalador.nada_trocar"))?.to_path_buf();
+    let _reserva = reservar_troca(&pasta)?;
     let marcador = pasta.join(TROCA_EM_CURSO);
     desfazer_troca_marcada(&pasta)?;
     retomar_troca_interrompida(itens)?;
+    let primeira = !pasta.join(EXE).exists();
     let mut total = 0;
     for (de, para) in itens {
         // o `.velho` de uma troca anterior não sai aqui: só depois de todas as cópias novas prontas
@@ -497,7 +598,7 @@ fn trocar_conjunto(itens: &[(PathBuf, PathBuf)]) -> Result<u64, String> {
             Ok(n) => total += n,
             Err(e) => {
                 for (_, p) in itens { apagar(&ao_lado(p, "novo")); }
-                return Err(format!("não consegui copiar {} ({}); o programa instalado não mudou", de.display(), crate::erro_sistema::frase(&e, crate::erro_sistema::Acao::Gravar)));
+                return Err(diz!("instalador.nao_consegui_copiar_programa_instalado", valor = de.display(), valor2 = motivo_da_troca(&e)));
             }
         }
     }
@@ -519,36 +620,34 @@ fn trocar_conjunto(itens: &[(PathBuf, PathBuf)]) -> Result<u64, String> {
         if reserva.exists() {
             apagar(&velho);
             if velho.exists() {
-                return desistir(format!("não consegui tirar {}, sobra de uma atualização anterior; o programa \
-                    instalado não mudou", velho.display()));
+                return desistir(diz!("instalador.nao_consegui_tirar_sobra_atualizacao", valor = velho.display()));
             }
-        } else if let Err(e) = std::fs::rename(&velho, &reserva) {
-            return desistir(format!("não consegui guardar {} ({}); o programa instalado não mudou", velho.display(),
-                crate::erro_sistema::frase(&e, crate::erro_sistema::Acao::Gravar)));
+        } else if let Err(e) = renomear_com_espera(&velho, &reserva) {
+            return desistir(diz!("instalador.nao_consegui_guardar_programa_instalado", valor = velho.display(),
+                valor2 = motivo_da_troca(&e)));
         }
     }
     let reservas: Vec<String> = itens.iter().map(|(_, p)| ao_lado(p, "reserva")).filter(|r| r.exists())
         .map(|r| r.display().to_string()).collect();
-    let reparo = if reservas.is_empty() { String::new() } else {
-        format!(". Uma atualização antiga tinha ficado pela metade, e a cópia de antes dela continua em {}: para \
-            reparar, desinstale o MC Livre (os memoriais ficam) e instale de novo", reservas.join(", "))
-    };
+    // onde está a cópia de antes de uma atualização antiga que ficou pela metade: com ela, a mensagem ensina a reparar
+    let copia = reservas.join(", ");
     let tinham: Vec<bool> = itens.iter().map(|(_, p)| p.exists()).collect();
     if let Err(e) = gravar_marcador(&marcador, itens, &tinham) {
         let _ = std::fs::remove_file(&marcador);
         for (_, p) in itens { apagar(&ao_lado(p, "novo")); }
-        return Err(format!("não consegui começar a troca ({}); o programa instalado não mudou",
-            crate::erro_sistema::frase(&e, crate::erro_sistema::Acao::Gravar)));
+        return Err(diz!("instalador.nao_consegui_comecar_troca_programa",
+            valor = motivo_da_troca(&e)));
     }
     let mut trocados: Vec<(&Path, bool)> = Vec::new(); // (destino, tinha um velho)
     let mut nao_voltou: Vec<String> = Vec::new();
-    for (passo, (_, para)) in itens.iter().enumerate() {
+    for passo in ordem_da_troca(itens) {
+        let (_, para) = &itens[passo];
         let (novo, velho) = (ao_lado(para, "novo"), ao_lado(para, "velho"));
         let tinha = tinham[passo];
         let r = (|| {
             if tinha { renomear(para, &velho, passo).map_err(|e| (e, false))?; }
             if let Err(e) = renomear(&novo, para, passo) {
-                if tinha && std::fs::rename(&velho, para).is_err() { return Err((e, true)); }
+                if tinha && renomear_com_espera(&velho, para).is_err() { return Err((e, true)); }
                 return Err((e, false));
             }
             Ok(())
@@ -556,36 +655,38 @@ fn trocar_conjunto(itens: &[(PathBuf, PathBuf)]) -> Result<u64, String> {
         if let Err((e, preso)) = r {
             if preso { nao_voltou.push(velho.display().to_string()); }
             for (p, tinha) in trocados.iter().rev() {
+                // Se a volta falhou, manter a guarda nova até a próxima retomada.
+                if !nao_voltou.is_empty() && p.file_name().is_some_and(|n| n == EXE) { continue; }
                 apagar(p);
-                if *tinha && std::fs::rename(ao_lado(p, "velho"), p).is_err() {
+                if *tinha && renomear_com_espera(&ao_lado(p, "velho"), p).is_err() {
                     nao_voltou.push(ao_lado(p, "velho").display().to_string());
                 }
             }
             for (_, p) in itens { apagar(&ao_lado(p, "novo")); }
             // só se diz que voltou depois de conferir: cada item de antes no lugar, nenhum que não existia
             let voltou = nao_voltou.is_empty() && itens.iter().zip(&tinham).all(|((_, p), t)| p.exists() == *t);
+            let motivo = motivo_da_troca(&e);
             if !voltou || std::fs::remove_file(&marcador).is_err() {
-                let onde = if nao_voltou.is_empty() { String::new() } else { format!(": a cópia de antes ficou em {}", nao_voltou.join(", ")) };
-                return Err(format!("não consegui trocar {} ({}) nem pôr tudo de volta{onde}; a próxima instalação \
-                    tenta de novo{reparo}", para.display(), crate::erro_sistema::frase(&e, crate::erro_sistema::Acao::Gravar)));
+                return Err(nem_voltou(&para.display().to_string(), motivo, &nao_voltou.join(", "), &copia));
             }
             // com uma reserva de uma troca antiga, o que voltou é o que estava ativo, que pode misturar duas versões:
             // não se diz "voltou à versão de antes"
             if !reservas.is_empty() {
-                return Err(format!("não consegui trocar {} ({}); o programa instalado ficou como estava antes desta \
-                    tentativa{reparo}", para.display(), crate::erro_sistema::frase(&e, crate::erro_sistema::Acao::Gravar)));
+                return Err(diz!("instalador.ficou_como_estava_reparo", arquivo = para.display(), erro = motivo, copia = copia));
             }
-            return Err(format!("não consegui trocar {} ({}); o programa instalado voltou à versão de antes", para.display(),
-                crate::erro_sistema::frase(&e, crate::erro_sistema::Acao::Gravar)));
+            // A volta foi conferida. Sem executável no destino, não havia uma versão para restaurar.
+            if primeira {
+                return Err(diz!("instalador.nao_consegui_instalar_arquivo", valor = para.display(), valor2 = motivo));
+            }
+            return Err(diz!("instalador.nao_consegui_trocar_programa_instalado", valor = para.display(), valor2 = motivo));
         }
         trocados.push((para.as_path(), tinha));
     }
     // o conjunto novo está inteiro: primeiro o marcador sai (a troca está confirmada), depois os `.velho`; se o marcador
     // não sair, os `.velho` ficam, e a próxima tentativa recompõe o conjunto de antes e troca de novo
-    if std::fs::remove_file(&marcador).is_ok() {
-        for (_, para) in itens { apagar(&ao_lado(para, "velho")); apagar(&ao_lado(para, "reserva")); }
-    }
-    Ok(total)
+    std::fs::remove_file(&marcador).map_err(|_| aviso_instalacao_pendente())?;
+    for (_, para) in itens { apagar(&ao_lado(para, "velho")); apagar(&ao_lado(para, "reserva")); }
+    Ok((total, primeira))
 }
 
 pub struct Feito { pub exe: PathBuf }
@@ -671,69 +772,76 @@ fn inventariar_origem_de_teste(origem: &Path) {
     RAIZ_DE_TESTE.with(|r| r.borrow_mut().push((origem.to_path_buf(), texto)));
 }
 
+/// O que está errado numa lista, no idioma em uso.
+fn dizer_motivo(m: &crate::resumo::Motivo) -> String {
+    let modelo = crate::idioma::t(m.chave);
+    match m.linha { Some(n) => crate::idioma::montar(modelo, &[("valor", n.to_string())]), None => modelo.to_string() }
+}
+
 /// `prefixo`: a pasta do inventário dentro da origem ("mc-motor/" ou nada), só para a mensagem dizer o caminho inteiro.
-fn conferir_inventario(base: &Path, lido: Result<Vec<crate::resumo::Entrada>, String>, nome_inventario: &str, prefixo: &str,
-    extraia: &str) -> Result<(), String> {
-    let mut entradas = lido.map_err(|motivo| format!("o {nome_inventario} não se lê ({motivo}): {extraia}"))?;
+fn conferir_inventario(base: &Path, lido: Result<Vec<crate::resumo::Entrada>, crate::resumo::Motivo>, nome_inventario: &str,
+    prefixo: &str) -> Result<(), String> {
+    let mut entradas = lido.map_err(|m| diz!("instalador.nao_le_extraia_zip_inteiro", nome_inventario = nome_inventario,
+        motivo = dizer_motivo(&m)))?;
     // o .pyc da __pycache__ é cache que o Python refaz: aberto como portátil da pasta do zip, o motor reescreve os que
     // não batem com a data do .py extraído, e a instalação seguinte da mesma pasta não pode ser recusada por isso (o
     // .py de cada um continua conferido)
     entradas.retain(|e| !(e.caminho.ends_with(".pyc") && e.caminho.split('/').any(|p| p == "__pycache__")));
     crate::resumo::conferir(base, &entradas).map_err(|(c, porque)|
-        format!("{}, ao lado do instalador, {porque}: {extraia}", format!("{prefixo}{c}").replace('/', "\\")))
+        diz!("instalador.lado_instalador_extraia_zip_inteiro", valor = format!("{prefixo}{c}").replace('/', "\\"),
+            porque = crate::idioma::t(porque)))
 }
 
 fn conferir_origem(origem: &Path) -> Result<(), String> {
     let motor = origem.join(MOTOR);
-    let extraia = "extraia o zip inteiro antes de abrir; o programa instalado não mudou";
     if !motor.join("python").join("python.exe").is_file() {
-        return Err(format!("falta a pasta {MOTOR} ao lado do instalador: {extraia}"));
+        return Err(diz!("instalador.falta_pasta_lado_instalador_extraia", MOTOR = MOTOR));
     }
     for rel in MOTOR_CODIGO {
         if !motor.join(rel).is_file() {
-            return Err(format!("falta o código do motor ({MOTOR}\\{rel}) ao lado do instalador: {extraia}"));
+            return Err(diz!("instalador.falta_codigo_motor_lado_instalador", MOTOR = MOTOR, rel = rel));
         }
     }
     for fim in ["._pth", ".zip"] {
         if !tem_do_python(&motor.join("python"), fim) {
-            return Err(format!("falta o python3*{fim} em {MOTOR}\\python ao lado do instalador: {extraia}"));
+            return Err(diz!("instalador.falta_python3_python_lado_instalador", fim = fim, MOTOR = MOTOR));
         }
     }
     let avisos = MOTOR_AVISOS.iter().map(|r| (motor.join(r), format!("{MOTOR}\\{r}")))
         .chain(AVISOS.iter().map(|r| (origem.join(r), r.to_string())));
     for (p, nome) in avisos {
-        if !p.is_file() { return Err(format!("falta {nome} ao lado do instalador: {extraia}")); }
+        if !p.is_file() { return Err(diz!("instalador.falta_lado_instalador_extraia_zip", nome = nome)); }
     }
     let inv = std::fs::read_to_string(motor.join(INVENTARIO))
-        .map_err(|_| format!("falta {MOTOR}\\{INVENTARIO} ao lado do instalador: {extraia}"))?;
+        .map_err(|_| diz!("instalador.falta_lado_instalador_extraia_zip_2", MOTOR = MOTOR, INVENTARIO = INVENTARIO))?;
     let lista = crate::resumo::ler_inventario_fechado(&inv);
     if let Ok(entradas) = &lista {
         let modulos = crate::resumo::ler_inventario(&modulos_motor(origem))
-            .map_err(|motivo| format!("a lista dos módulos do motor (dentro do programa) não se lê ({motivo}): {extraia}"))?;
+            .map_err(|m| diz!("instalador.lista_modulos_motor_dentro_programa", motivo = dizer_motivo(&m)))?;
         for m in &modulos {
             if !entradas.iter().any(|e| e.caminho == m.caminho && e.tamanho == m.tamanho && e.resumo == m.resumo) {
-                return Err(format!("o {MOTOR}\\{INVENTARIO} não traz o módulo {MOTOR}\\{} desta versão: {extraia}",
-                    m.caminho.replace('/', "\\")));
+                return Err(diz!("instalador.nao_traz_modulo_desta_versao", MOTOR = MOTOR, INVENTARIO = INVENTARIO,
+                    valor = m.caminho.replace('/', "\\")));
             }
         }
-        conferir_inventario(&motor, Ok(modulos), "lista dos módulos do motor", &format!("{MOTOR}/"), extraia)?;
+        conferir_inventario(&motor, Ok(modulos), crate::idioma::t("instalador.lista_modulos_motor"), &format!("{MOTOR}/"))?;
     }
-    conferir_inventario(&motor, lista, &format!("{MOTOR}\\{INVENTARIO}"), &format!("{MOTOR}/"), extraia)?;
-    conferir_inventario(origem, crate::resumo::ler_inventario(&inventario_raiz(origem)), "inventário dos avisos (dentro do programa)",
-        "", extraia)
+    conferir_inventario(&motor, lista, &format!("{MOTOR}\\{INVENTARIO}"), &format!("{MOTOR}/"))?;
+    conferir_inventario(origem, crate::resumo::ler_inventario(&inventario_raiz(origem)), crate::idioma::t("instalador.inventario_avisos_dentro_programa"),
+        "")
 }
 
 /// Copia o programa de `origem` (a pasta do zip extraído) para `pasta`. Sem atalhos nem registro (os testes usam).
-fn copiar_programa(exe: &Path, origem: &Path, pasta: &Path) -> Result<u64, String> {
+fn copiar_programa(exe: &Path, origem: &Path, pasta: &Path) -> Result<(u64, bool), String> {
     conferir_origem(origem)?;
     let motor = origem.join(MOTOR);
-    std::fs::create_dir_all(pasta).map_err(|e| format!("não consegui criar {} ({})", pasta.display(), crate::erro_sistema::frase(&e, crate::erro_sistema::Acao::Gravar)))?;
+    std::fs::create_dir_all(pasta).map_err(|e| diz!("instalador.nao_consegui_criar", valor = pasta.display(), valor2 = motivo_da_troca(&e)))?;
     let mut itens = vec![(motor, pasta.join(MOTOR))];
     if origem.join(LICENCAS).is_dir() { itens.push((origem.join(LICENCAS), pasta.join(LICENCAS))); }
     for nome in TEXTOS {
         if origem.join(nome).is_file() { itens.push((origem.join(nome), pasta.join(nome))); }
     }
-    // o exe por último: sem ele, a instalação pela metade não abre um programa sem motor
+    // A ordem da cópia é independente da ativação. Veja ordem_da_troca.
     itens.push((exe.to_path_buf(), pasta.join(EXE)));
     trocar_conjunto(&itens)
 }
@@ -748,11 +856,11 @@ impl From<&str> for Falha { fn from(texto: &str) -> Self { texto.to_string().int
 struct Lugares { pasta: PathBuf, menu: PathBuf, area: Option<PathBuf>, chave: String }
 
 pub fn instalar(silencio: bool) -> Result<Feito, Falha> {
-    let pasta = pasta().ok_or("pasta da conta (LOCALAPPDATA) não encontrada")?;
+    let pasta = pasta().ok_or(crate::idioma::t("instalador.pasta_conta_localappdata_encontrada"))?;
     let eu = std::env::current_exe().map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Ler))?;
-    if mesma_pasta(eu.parent(), &pasta) { return Err("esta já é a cópia instalada".into()); }
-    let origem = eu.parent().ok_or("pasta do instalador não encontrada")?.to_path_buf();
-    let menu = menu_iniciar().ok_or("pasta do menu Iniciar não encontrada")?;
+    if mesma_pasta(eu.parent(), &pasta) { return Err(crate::idioma::t("instalador.copia_instalada").into()); }
+    let origem = eu.parent().ok_or(crate::idioma::t("instalador.pasta_instalador_encontrada"))?.to_path_buf();
+    let menu = menu_iniciar().ok_or(crate::idioma::t("instalador.pasta_menu_iniciar_encontrada"))?;
     conferir_cadastro(CHAVE)?;
     esperar_fechado(&pasta, silencio)?;
     instalar_em(&eu, &origem, &Lugares { pasta, menu, area: area_de_trabalho(), chave: CHAVE.into() })
@@ -763,36 +871,58 @@ pub fn instalar(silencio: bool) -> Result<Feito, Falha> {
 fn instalar_em(eu: &Path, origem: &Path, l: &Lugares) -> Result<Feito, Falha> {
     conferir_cadastro(&l.chave)?;
     let destino = l.pasta.join(EXE);
-    let primeira = !destino.exists();
-    let total = copiar_programa(eu, origem, &l.pasta)?;
+    let (total, primeira) = copiar_programa(eu, origem, &l.pasta)?;
     unsafe { CoInitializeEx(std::ptr::null(), 0x2) };
     let mut faltou: Vec<String> = Vec::new();
     // um atalho com o mesmo nome que aponta para outra cópia fica como está
     let livre = |a: &Path| !a.exists() || atalho_nosso(a, &l.pasta);
     let mut criar = |nome: &str, args: &str, descricao: &str, icone: Option<&Path>| {
         let a = l.menu.join(nome);
-        if livre(&a) { if let Err(motivo) = atalho(&a, &destino, args, descricao, icone) { faltou.push(format!("o atalho {nome} ({motivo})")); } }
+        if livre(&a) { if let Err(motivo) = atalho(&a, &destino, args, descricao, icone) { faltou.push(diz!("instalador.atalho", nome = nome, motivo = motivo)); } }
     };
-    criar(ATALHO, "", "Memória de cálculo livre", None);
-    criar(ATALHO_DESINSTALAR, "--desinstalar", "Tira o programa; os memoriais ficam", Some(&destino));
+    criar(ATALHO, "", crate::idioma::t("instalador.memoria_calculo_livre"), None);
+    criar(ATALHO_DESINSTALAR, "--desinstalar", crate::idioma::t("instalador.tira_programa_memoriais_ficam"), Some(&destino));
     // na Área de Trabalho: só na primeira instalação e só se não houver um atalho com esse nome (numa atualização, a
     // pessoa pode ter apagado o dela de propósito)
     if let Some(m) = l.area.as_ref().filter(|m| primeira && !m.join(ATALHO).exists()) {
-        let _ = atalho(&m.join(ATALHO), &destino, "", "Memória de cálculo livre", None);
+        let _ = atalho(&m.join(ATALHO), &destino, "", crate::idioma::t("instalador.memoria_calculo_livre"), None);
     }
     if let Err(motivo) = registrar_em(&l.chave, &destino, &l.pasta, (total / 1024) as u32) {
-        faltou.push(format!("o cadastro em Aplicativos instalados ({motivo})"));
+        faltou.push(diz!("instalador.cadastro_aplicativos_instalados", motivo = motivo));
     }
     if faltou.is_empty() { return Ok(Feito { exe: destino }); }
-    Err(Falha { texto: format!("o MC Livre {} está em {} e abre normalmente, mas faltou {}. Os memoriais não mudaram. Para \
-        completar, rode este instalador de novo", env!("CARGO_PKG_VERSION"), l.pasta.display(), faltou.join(" e ")),
+    Err(Falha { texto: diz!("instalador.mc_livre_abre_normalmente_mas", valor = env!("CARGO_PKG_VERSION"),
+        valor2 = l.pasta.display(), valor3 = faltou.join(crate::idioma::t("instalador.e_entre_itens"))),
         parcial: Some(destino) })
+}
+
+/// A cópia que desinstala trabalha na pasta temporária. O atalho abre o programa com a pasta instalada como pasta de trabalho; a cópia herdava essa pasta, e o Windows não apaga a pasta de trabalho de
+/// um programa aberto: ela ficava lá, vazia.
+fn comando_da_copia(copia: PathBuf, args: &[&str]) -> std::process::Command {
+    let mut c = std::process::Command::new(&copia);
+    c.args(args).current_dir(std::env::temp_dir());
+    c
+}
+
+/// Tira a pasta instalada só se ficou vazia (remove_dir recusa a que tem algo dentro). O exe que pediu a desinstalação pode ainda estar terminando, com ela como pasta de trabalho: tenta por uns segundos.
+fn tirar_pasta_vazia(pasta: &Path, prazo: Duration) {
+    let limite = Instant::now() + prazo;
+    while std::fs::remove_dir(pasta).is_err() && std::fs::read_dir(pasta).is_ok_and(|mut d| d.next().is_none()) && Instant::now() < limite {
+        std::thread::sleep(Duration::from_millis(100));
+    }
 }
 
 // O exe instalado não apaga a si mesmo aberto: a desinstalação roda de uma cópia na pasta temporária.
 fn desinstalar_pela_copia(silencio: bool) -> i32 {
-    if !silencio && perguntar("Tirar o MC Livre deste computador?\n\nOs memoriais (.mcl) e as escolhas ficam guardados.",
+    if !silencio && perguntar(crate::idioma::t("instalador.tirar_mc_livre_deste_computador"),
         0x4 | 0x20) != 6 { return 0; }
+    // em silêncio, a cópia já não tem como contar que o programa estava aberto: quem automatiza recebia 0 e nada saía. A espera
+    // é feita aqui, e o código de saída diz a verdade
+    if silencio {
+        if let Some(p) = pasta() {
+            if let Err(texto) = esperar_fechado(&p, true) { anotar_falha(&std::env::temp_dir(), &diz!("instalador.nao_consegui_desinstalar_registro", texto = texto)); return 1; }
+        }
+    }
     let r = (|| -> Result<(), String> {
         let copia = std::env::temp_dir().join(nome_da_copia(std::process::id()));
         copiar_para_desinstalar(&std::env::current_exe().map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Ler))?, &copia)
@@ -800,11 +930,11 @@ fn desinstalar_pela_copia(silencio: bool) -> i32 {
         let mut args = vec!["--desinstalar-agora"];
         if silencio { args.push("/S"); }
         // sem esperar: este exe roda de dentro da pasta instalada, e a cópia espera ele sair para apagar a pasta
-        std::process::Command::new(&copia).args(args).spawn().map(|_| ()).map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Outra))
+        comando_da_copia(copia, &args).spawn().map(|_| ()).map_err(|e| crate::erro_sistema::explicar(&e, crate::erro_sistema::Acao::Outra))
     })();
     match r {
         Ok(()) => 0,
-        Err(e) => { if !silencio { avisar_erro(&format!("Não consegui desinstalar: {}", crate::erro_sistema::sem_detalhe(&e))); } 1 }
+        Err(e) => { if !silencio { avisar_erro(&diz!("instalador.nao_consegui_desinstalar", valor = crate::erro_sistema::sem_detalhe(&e))); } 1 }
     }
 }
 
@@ -823,28 +953,27 @@ fn apagar_programa(pasta: &Path) -> Result<Vec<PathBuf>, String> {
         true
     };
     if !tirar(pasta.join(EXE)) {
-        return Err(format!("não consegui apagar {}; o MC Livre continua instalado", pasta.join(EXE).display()));
+        return Err(diz!("instalador.nao_consegui_apagar_mc_livre", valor = pasta.join(EXE).display()));
     }
     let familia = |n: &str| ["", ".novo", ".velho", ".reserva"].map(|fim| format!("{n}{fim}"));
     let nomes = [EXE].iter().chain(TEXTOS.iter()).chain([MOTOR, LICENCAS].iter()).flat_map(|n| familia(n))
         .chain(["MCLivre.new".to_string(), TROCA_EM_CURSO.to_string()]);
     let ficou = nomes.map(|n| pasta.join(n)).filter(|p| !tirar(p.clone())).collect();
-    let _ = std::fs::remove_dir(pasta);   // só se ficou vazia
+    tirar_pasta_vazia(pasta, Duration::from_secs(3));
     Ok(ficou)
 }
 
 /// O que dizer no fim da desinstalação.
 fn resumo_da_saida(ficou: &[PathBuf]) -> String {
-    let base = "O MC Livre foi tirado deste computador. Os memoriais continuam onde estavam.";
+    let base = crate::idioma::t("instalador.mc_livre_tirado_deste_computador");
     if ficou.is_empty() { return base.into(); }
     let lista: Vec<String> = ficou.iter().map(|p| p.display().to_string()).collect();
-    format!("{base}\n\nSó não consegui apagar isto, que está aberto em outro programa:\n{}\n\nFeche o outro programa e apague \
-        você mesmo.", lista.join("\n"))
+    diz!("instalador.nao_so_consegui_apagar_aberto", base = base, valor = lista.join("\n"))
 }
 
 fn desinstalar(silencio: bool) -> Result<Vec<PathBuf>, String> {
-    let pasta = pasta().ok_or("pasta da conta (LOCALAPPDATA) não encontrada")?;
-    let menu = menu_iniciar().ok_or("pasta do menu Iniciar não encontrada")?;
+    let pasta = pasta().ok_or(crate::idioma::t("instalador.pasta_conta_localappdata_encontrada"))?;
+    let menu = menu_iniciar().ok_or(crate::idioma::t("instalador.pasta_menu_iniciar_encontrada"))?;
     esperar_fechado(&pasta, silencio)?;
     desinstalar_em(&Lugares { pasta, menu, area: area_de_trabalho(), chave: CHAVE.into() })
 }
@@ -858,7 +987,7 @@ fn desinstalar_em(l: &Lugares) -> Result<Vec<PathBuf>, String> {
     let ficou = apagar_programa(&l.pasta)?;
     for lnk in nossos { let _ = std::fs::remove_file(lnk); }
     let r = unsafe { RegDeleteTreeW(HKCU, largo(&l.chave).as_ptr()) };
-    if r != 0 && r != 2 && ler_texto(&l.chave, "DisplayName").is_some() { return Err(format!("o Windows não apagou a chave de desinstalação (código {r})")); }
+    if r != 0 && r != 2 && ler_texto(&l.chave, "DisplayName").is_some() { return Err(diz!("instalador.nao_windows_apagou_chave_desinstalacao", r = r)); }
     Ok(ficou)
 }
 
@@ -868,7 +997,7 @@ pub fn nome_de_instalador(nome: &str) -> bool { nome.to_lowercase().starts_with(
 /// O código de saída e o texto: 1, nada mudou; 2, o programa está instalado, mas falta um atalho ou o cadastro.
 fn resumo_da_falha(f: &Falha) -> (i32, String) {
     let texto = crate::erro_sistema::sem_detalhe(&f.texto);
-    if f.parcial.is_some() { (2, format!("Instalação incompleta: {texto}.")) } else { (1, format!("Não consegui instalar o MC Livre: {texto}.")) }
+    if f.parcial.is_some() { (2, diz!("instalador.instalacao_incompleta", texto = texto)) } else { (1, diz!("instalador.nao_consegui_instalar_mc_livre", texto = texto)) }
 }
 
 /// Em silêncio não há quem leia uma caixa de aviso: o motivo fica em MCLivre-instalacao.txt, na pasta temporária.
@@ -881,6 +1010,7 @@ pub fn pedido() -> Option<i32> {
     let silencio = tem("/S");
     if tem("--desinstalar") { return Some(desinstalar_pela_copia(silencio)); }
     if tem("--desinstalar-agora") {
+        let _ = std::env::set_current_dir(std::env::temp_dir()); // também se a cópia foi chamada de outro jeito
         let r = desinstalar(silencio);
         // depois do OK, a cópia temporária pede para ser apagada e termina na hora (o Windows não apaga um exe aberto)
         terminar_copia(match r {
@@ -890,17 +1020,14 @@ pub fn pedido() -> Option<i32> {
                 else if !ficou.is_empty() { anotar_falha(&std::env::temp_dir(), &texto); }
                 0
             }
-            Err(e) => { if !silencio { avisar_erro(&format!("Não consegui desinstalar: {}", crate::erro_sistema::sem_detalhe(&e))); } 1 }
+            Err(e) => { if !silencio { avisar_erro(&diz!("instalador.nao_consegui_desinstalar", valor = crate::erro_sistema::sem_detalhe(&e))); } 1 }
         });
     }
     let eu = std::env::current_exe().ok()?;
     let nome = eu.file_name()?.to_string_lossy().into_owned();
     if !tem("--instalar") && !nome_de_instalador(&nome) { return None; }
     if !silencio {
-        let r = perguntar(&format!("Instalar o MC Livre {} nesta conta do Windows?\n\n\
-            Sim: instala, cria os atalhos no menu Iniciar e na Área de Trabalho e aparece em Aplicativos instalados, de \
-            onde se desinstala. Não precisa de administrador.\n\n\
-            Não: só abre o programa daqui, sem instalar (bom para pendrive).", env!("CARGO_PKG_VERSION")), 0x3 | 0x20);
+        let r = perguntar(&diz!("instalador.instalar_mc_livre_nesta_conta", valor = env!("CARGO_PKG_VERSION")), 0x3 | 0x20);
         if r == 7 { return None; }
         if r != 6 { return Some(0); }
     }
@@ -962,6 +1089,44 @@ mod testes {
     }
 
     // sobras no Temp: só as cópias do desinstalador saem, e só as antigas; o resto do Temp não é tocado
+    /// Só para o teste de baixo: um processo parado por um instante, com a pasta de trabalho que lhe deram.
+    #[test]
+    #[ignore]
+    fn fica_parado_um_instante() { std::thread::sleep(Duration::from_millis(1500)); }
+
+    #[test]
+    fn a_copia_nao_prende_a_pasta_instalada() {
+        use std::os::windows::process::CommandExt;
+        let r = Rascunho::novo("pasta-presa");
+        let eu = std::env::current_exe().unwrap();
+        let args = ["--ignored", "--exact", "instalador::testes::fica_parado_um_instante"];
+        // a suspeita do relatório, provada: com a pasta de trabalho herdada, a pasta vazia não sai enquanto a cópia está aberta
+        let presa = r.0.join("presa");
+        std::fs::create_dir_all(&presa).unwrap();
+        let mut velho = std::process::Command::new(&eu).args(args).current_dir(&presa).creation_flags(0x0800_0000).stdout(std::process::Stdio::null()).spawn().unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(std::fs::remove_dir(&presa).is_err());
+        // pelo comando de agora, sai na hora
+        let solta = r.0.join("solta");
+        std::fs::create_dir_all(&solta).unwrap();
+        let mut c = comando_da_copia(eu.clone(), &args);
+        assert_eq!(c.get_current_dir(), Some(std::env::temp_dir().as_path()));
+        let mut novo = c.creation_flags(0x0800_0000).stdout(std::process::Stdio::null()).spawn().unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(std::fs::remove_dir(&solta).is_ok());
+        // quem ainda está terminando solta a pasta dentro do prazo
+        tirar_pasta_vazia(&presa, Duration::from_secs(10));
+        assert!(!presa.exists());
+        let _ = (velho.wait(), novo.wait());
+        // com algo dentro, fica, e não espera à toa
+        let cheia = r.0.join("cheia");
+        std::fs::create_dir_all(&cheia).unwrap();
+        std::fs::write(cheia.join("minha folha.mcl"), "x").unwrap();
+        let t = Instant::now();
+        tirar_pasta_vazia(&cheia, Duration::from_secs(10));
+        assert!(cheia.join("minha folha.mcl").exists() && t.elapsed() < Duration::from_secs(1));
+    }
+
     #[test]
     fn copias_do_desinstalador_no_temp_saem_pelo_nome() {
         let r = Rascunho::novo("sobras");
@@ -1046,6 +1211,76 @@ mod testes {
         assert!(destino.join("meu-memorial.mcl").is_file());
     }
 
+    #[test]
+    fn troca_rc4_so_repete_recusas_de_acesso_e_trava() {
+        for codigo in [5, 32, 33, 2, 3, 19, 112, 183, 225, 1224] {
+            let mut vezes = 0;
+            let r = repetir_renomeacao(|| {
+                vezes += 1;
+                if vezes == 1 { Err(std::io::Error::from_raw_os_error(codigo)) } else { Ok(()) }
+            });
+            if matches!(codigo, 5 | 32 | 33) {
+                assert!(r.is_ok() && vezes == 2, "código {codigo}, {vezes} tentativa(s)");
+            } else {
+                assert_eq!(r.unwrap_err().raw_os_error(), Some(codigo));
+                assert_eq!(vezes, 1, "código {codigo}");
+            }
+        }
+    }
+
+    #[test]
+    fn troca_rc4_recusa_persistente_tem_limite_e_orientacao() {
+        let mut vezes = 0;
+        let e = repetir_renomeacao(|| {
+            vezes += 1;
+            assert!(vezes <= 6);
+            Err(std::io::Error::from_raw_os_error(5))
+        }).unwrap_err();
+        assert_eq!(e.raw_os_error(), Some(5));
+        assert_eq!(vezes, 6);
+        let texto = motivo_da_troca(&e);
+        assert!(texto.contains("Feche o MC Livre") && texto.contains("arquivos abertos")
+            && texto.contains("tente de novo") && !texto.contains("permite gravar"), "{texto}");
+    }
+
+    #[test]
+    fn troca_rc4_trava_breve_na_ida_e_na_retomada() {
+        let r = Rascunho::novo("trava-breve");
+        let ativo = r.0.join(EXE);
+        let velho = ao_lado(&ativo, "velho");
+        let itens = [(r.0.join("origem"), ativo.clone())];
+        std::fs::write(&ativo, b"antes").unwrap();
+        for ida in [true, false] {
+            let trava = prender(if ida { &ativo } else { &velho });
+            let soltar = std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_millis(80));
+                drop(trava);
+            });
+            let resultado = if ida {
+                renomear(&ativo, &velho, 0).map_err(|e| e.to_string())
+            } else {
+                retomar_troca_interrompida(&itens)
+            };
+            soltar.join().unwrap();
+            resultado.unwrap();
+        }
+        assert_eq!(std::fs::read(&ativo).unwrap(), b"antes");
+        assert!(!velho.exists());
+    }
+
+    #[test]
+    fn troca_rc4_primeira_instalacao_nao_promete_versao_anterior() {
+        let r = Rascunho::novo("primeira-troca");
+        let z = zip_extraido(&r.0);
+        let destino = r.0.join("instalado");
+        FALHAR_NA_TROCA.with(|f| f.set(Some(1)));
+        let resultado = copiar_programa(&z.join("Instalar-MCLivre-0.9.1.exe"), &z, &destino);
+        FALHAR_NA_TROCA.with(|f| f.set(None));
+        let e = resultado.unwrap_err();
+        assert!(e.contains("não consegui instalar") && e.contains(&destino.display().to_string()) && !e.contains("versão de antes"), "{e}");
+        assert_eq!(std::fs::read_dir(&destino).unwrap().count(), 0);
+    }
+
     // auditoria 19: uma troca que falha no meio (o exe, o último passo; ou a pasta de licenças) devolve o conjunto
     // velho inteiro (passo 1: licencas; 3: LICENSE; 5: o exe), sem sobras ".novo" nem ".velho"
     #[test]
@@ -1117,12 +1352,70 @@ mod testes {
         for p in [&nossa, &outra] { std::fs::create_dir_all(p).unwrap(); std::fs::write(p.join(EXE), b"x").unwrap(); }
         let lnk = r.0.join("MC Livre.lnk");
         atalho(&lnk, &outra.join(EXE), "", "teste", None).unwrap();
-        assert_eq!(alvo_do_atalho(&lnk).map(|a| a.display().to_string().to_lowercase()),
-            Some(outra.join(EXE).display().to_string().to_lowercase()));
+        assert_eq!(alvo_do_atalho(&lnk).map(|a| chave_da_pasta(&a)), Some(chave_da_pasta(&outra.join(EXE))));
         assert!(!atalho_nosso(&lnk, &nossa));
         atalho(&lnk, &nossa.join(EXE), "", "teste", None).unwrap();
         assert!(atalho_nosso(&lnk, &nossa));
         assert!(!atalho_nosso(&r.0.join("nao-existe.lnk"), &nossa));
+    }
+
+    /// O nome curto que o Windows deu à pasta; None no disco que não os cria.
+    fn curto(p: &Path) -> Option<PathBuf> {
+        #[link(name = "kernel32")]
+        extern "system" { fn GetShortPathNameW(longo: *const u16, curto: *mut u16, tam: u32) -> u32; }
+        let mut buf = [0u16; 1024];
+        let n = unsafe { GetShortPathNameW(largo_p(p).as_ptr(), buf.as_mut_ptr(), 1024) } as usize;
+        let c = PathBuf::from(String::from_utf16_lossy(&buf[..n]));
+        (n > 0 && c.display().to_string().contains('~')).then_some(c)
+    }
+
+    // a pasta que chega no nome curto do Windows é a mesma do nome comprido: o atalho é nosso e o programa aberto aparece
+    #[test]
+    fn a_pasta_no_nome_curto_e_a_mesma() {
+        let r = Rascunho::novo("nome bem comprido");
+        unsafe { CoInitializeEx(std::ptr::null(), 0x2) };
+        let nossa = r.0.join("pasta instalada comprida");
+        std::fs::create_dir_all(&nossa).unwrap();
+        std::fs::copy(PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32").join("PING.EXE"), nossa.join(EXE)).unwrap();
+        let Some(breve) = curto(&nossa) else { eprintln!("disco sem nomes curtos: nada a provar"); return };
+        assert!(mesma_pasta(Some(&breve), &nossa) && mesma_pasta(Some(&nossa), &breve));
+        assert!(!mesma_pasta(Some(&r.0), &breve) && !mesma_pasta(None, &breve));
+        let lnk = r.0.join("MC Livre.lnk");
+        for (alvo, pasta) in [(&nossa, &breve), (&breve, &nossa)] {
+            atalho(&lnk, &alvo.join(EXE), "", "teste", None).unwrap();
+            assert!(atalho_nosso(&lnk, pasta), "{} em {}", alvo.display(), pasta.display());
+        }
+        // o que ainda não existe se compara pelo que já existe acima dele
+        assert_eq!(chave_da_pasta(&breve.join("nova").join("a")), chave_da_pasta(&nossa.join("nova").join("a")));
+        use std::os::windows::process::CommandExt;
+        let mut aberto = std::process::Command::new(nossa.join(EXE)).args(["-n", "20", "127.0.0.1"]).creation_flags(0x0800_0000)
+            .stdout(std::process::Stdio::null()).spawn().unwrap();
+        let (pelo_curto, pelo_longo) = (abertos_em(&breve), abertos_em(&nossa));
+        let _ = aberto.kill();
+        let _ = aberto.wait();
+        assert_eq!((pelo_curto, pelo_longo), (vec![aberto.id()], vec![aberto.id()]));
+    }
+
+    // em silêncio, com o programa aberto: espera o prazo e recusa; com ele fechado, segue na hora
+    #[test]
+    fn em_silencio_o_programa_aberto_e_recusa_e_nao_sucesso() {
+        let r = Rascunho::novo("silencio");
+        let exe = r.0.join(EXE);
+        std::fs::copy(PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32").join("PING.EXE"), &exe).unwrap();
+        assert!(esperar_fechado_ate(&r.0, true, Duration::from_millis(100)).is_ok());
+        use std::os::windows::process::CommandExt;
+        let mut aberto = std::process::Command::new(&exe).args(["-n", "20", "127.0.0.1"]).creation_flags(0x0800_0000)
+            .stdout(std::process::Stdio::null()).spawn().unwrap();
+        let recusa = esperar_fechado_ate(&r.0, true, Duration::from_millis(400));
+        let _ = aberto.kill();
+        let _ = aberto.wait();
+        assert!(recusa.unwrap_err().contains("está aberto; nada foi mudado"));
+        // a espera vem antes de a cópia nascer, e a caixa cita o nome do botão do Windows
+        let fonte = include_str!("instalador.rs");
+        let f = &fonte[fonte.find("fn desinstalar_pela_copia").unwrap()..];
+        assert!(f.find("esperar_fechado(&p, true)").unwrap() < f.find("copiar_para_desinstalar(").unwrap());
+        assert!(fonte[..fonte.find("mod testes {").unwrap()].contains("instalado_aberto_salve\"), 0x5"));
+        assert!(crate::idioma::em_portugues("instalador.mc_livre_instalado_aberto_salve").ends_with("Repetir."));
     }
 
     // num ramo de teste do registro da conta (fora do Uninstall), apagado no fim

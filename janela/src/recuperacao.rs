@@ -55,13 +55,13 @@ fn arquivo(pasta: &Path, doc: &str, fim: &str) -> PathBuf {
 
 pub fn gravar(pasta: &Path, doc: &str, nome: &str, texto: &str) -> Result<(), String> {
     if !doc_valido(doc) || doc == ANTIGA {
-        return Err("documento inválido".into());
+        return Err(crate::idioma::t("recuperacao.documento_invalido").into());
     }
     if texto.len() > MAX_BYTES {
-        return Err("memorial grande demais".into());
+        return Err(crate::idioma::t("recuperacao.memorial_grande_demais").into());
     }
     if !texto.starts_with("mc-livre ") {
-        return Err("não é um memorial .mcl".into());
+        return Err(crate::idioma::t("recuperacao.nao_memorial_mcl").into());
     }
     let atual = arquivo(pasta, doc, ".mcl");
     if atual.exists() {

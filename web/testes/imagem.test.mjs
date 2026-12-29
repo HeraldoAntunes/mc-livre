@@ -4,7 +4,7 @@
 //
 // imagem (src/folha/imagem.ts e o modelo), sem janela.
 import { test } from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import assert from 'node:assert/strict';
 import { validarImagem, tipoDaImagem, urlSegura, MAX_BYTES, MAX_ARQUIVO, bytesNoArquivo, conferirTamanhoNoArquivo } from '../src/folha/imagem.ts';
 import { novaFolha, criarRegiao, redimensionar, mudarLegenda } from '../src/folha/modelo.ts';

@@ -45,7 +45,7 @@ try {
   await n.ate(`document.querySelector('[aria-label="Tabela de dados"]')`); await dorme(300);
   q = await lido(); certo('as três células do relatório', q, q.inserir && !q.avisos.length && !q.erros.length && !q.perguntas.length && q.unidade === '' && q.celulas.join() === '1,50e03,2,50e03,3,10e03');
   await foto('tabela-cientifica-quadro.png');
-  r = await inserirESomar(p, 'soma(Carga)='); certo('a soma é 7100', r, r.split('  //  ').at(-1) === '7100');
+  r = await inserirESomar(p, 'soma(Carga)='); certo('a soma é 7100', r, r.split('  //  ').at(-1) === '7{.}100');
   await foto('tabela-cientifica-folha.png');
 
   p = await nova(); await n.colar('1\t2\n3\t4'); await n.ate(`document.querySelector('[aria-label="Tabela de dados"]')`);

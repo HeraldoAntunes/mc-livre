@@ -7,6 +7,7 @@
 // resumo é só da tela, do papel e da imagem: a fórmula guarda todos os valores, o cálculo usa todos e a edição mostra todos.
 // A escolha mora nas opções da região (`dados: recolhidos` ou `dados: abertos`; docs/FORMATO.md 3.1), como a `tabela: toda`.
 // Funções puras; testes em testes/dados-na-folha.test.mjs.
+import { t } from '../textos.ts';
 import { criarRegiao, tamanhoPagina, type Folha, type Ponto } from './modelo.ts';
 import type { FormulaDeDados } from './tabelaDados.ts';
 
@@ -46,7 +47,7 @@ export function resumoDosDados(latex: string): { latex: string; escondidas: numb
 }
 
 /** O texto das linhas que não aparecem: "mais 96 linhas". */
-export function textoDoResumo(n: number): string { return n === 1 ? 'mais 1 linha' : `mais ${n} linhas`; }
+export function textoDoResumo(n: number): string { return t('resultado.mais_linhas', { n }); }
 
 /** Uma estimativa, em mm, até a tela medir. */
 function tamanhoDe(d: FormulaDeDados): [number, number] {
@@ -69,6 +70,7 @@ export function inserirDados(f: Folha, ponto: Ponto, dados: FormulaDeDados[]): [
     if (x > x0 && x + w > largura - f.margem) { x = x0; y += maisAlta + f.grade; maisAlta = 0; }
     if (y + h > altura - f.margem && y > f.margem) { pagina++; x = x0; y = f.margem; maisAlta = 0; }
     const [nova, id] = criarRegiao(folha, 'formula', pagina, x, y, d.latex, [w, h]);
+    if (!id) return [f, []];
     folha = { ...nova, regioes: nova.regioes.map((r) => (r.id === id && d.legenda ? { ...r, legenda: d.legenda.slice(0, 200) } : r)) };
     if (d.linhas > LINHAS_A_VISTA) folha = comVistaDosDados(folha, id, 'recolhidos');
     ids.push(id);

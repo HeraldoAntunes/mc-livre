@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .mensagens import diz
 from .linear import do_arquivo
 
 MAX_BYTES = 20 * 1024 * 1024
@@ -90,7 +91,7 @@ def _atributos(texto: str | None, linha: int) -> dict:
             break
         m = _ATRIBUTO.match(miolo, i)
         if not m:
-            raise ArquivoInvalido(f"linha {linha}: atributo que não entendi: {miolo[i:]!r}")
+            raise ArquivoInvalido(diz("arquivo.linha_atributo_entendi", f"linha {linha}: atributo que não entendi: {miolo[i:]!r}", linha=linha, i=repr(miolo[i:])))
         valor = m.group(2) if m.group(2) is not None else m.group(3)
         if m.group(2) is not None:
             valor = re.sub(r"\\(.)", r"\1", valor)
@@ -119,11 +120,11 @@ def versao_declarada(texto: str) -> int | None:
 def ler_texto(texto: str, gravado: bool = True) -> Memorial:
     """`gravado`: o texto é de um arquivo, em que 3.281 sempre foi 3,281. O texto que o agente manda agora segue a regra nova, que recusa."""
     if len(texto.encode("utf-8")) > MAX_BYTES:
-        raise ArquivoInvalido("arquivo grande demais")
+        raise ArquivoInvalido(diz("arquivo.arquivo_grande_demais", "arquivo grande demais"))
     linhas = texto.replace("\r\n", "\n").split("\n")
     achou = _cabecalho(linhas)
     if achou is None:
-        raise ArquivoInvalido('a primeira linha de um arquivo .mcl é "mc-livre 1"')
+        raise ArquivoInvalido(diz("arquivo.primeira_linha_arquivo_mcl_mc", 'a primeira linha de um arquivo .mcl é "mc-livre 1"'))
     versao, n = achou
     cabecalho: dict = {}
     blocos: list = []
@@ -141,7 +142,7 @@ def ler_texto(texto: str, gravado: bool = True) -> Memorial:
                     atual.conteudo = do_arquivo(atual.conteudo, atual.tipo == "grafico")
                 blocos.append(atual)
                 if len(blocos) > MAX_BLOCOS:
-                    raise ArquivoInvalido("blocos demais no arquivo")
+                    raise ArquivoInvalido(diz("arquivo.blocos_demais_arquivo", "blocos demais no arquivo"))
                 atual, corpo = None, []
             else:
                 corpo.append(linha)
@@ -154,19 +155,19 @@ def ler_texto(texto: str, gravado: bool = True) -> Memorial:
             continue
         chave, sep, valor = linha.partition(":")
         if not sep or blocos:
-            raise ArquivoInvalido(f"linha {k + 1}: não entendi {linha!r}")
+            raise ArquivoInvalido(diz("arquivo.nao_linha_entendi", f"linha {k + 1}: não entendi {linha!r}", k=k + 1, linha=repr(linha)))
         cabecalho[chave.strip()] = valor.strip()
     if atual is not None:
-        raise ArquivoInvalido(f"o bloco da linha {atual.linha} não foi fechado com :::")
+        raise ArquivoInvalido(diz("arquivo.bloco_linha_fechado", f"o bloco da linha {atual.linha} não foi fechado com :::", linha=atual.linha))
     return Memorial(versao, cabecalho, blocos)
 
 
 def ler_arquivo(caminho: str | Path) -> Memorial:
     caminho = Path(caminho)
     if caminho.stat().st_size > MAX_BYTES:
-        raise ArquivoInvalido("arquivo grande demais")
+        raise ArquivoInvalido(diz("arquivo.arquivo_grande_demais", "arquivo grande demais"))
     try:
         texto = caminho.read_text(encoding="utf-8-sig")
     except UnicodeDecodeError as e:
-        raise ArquivoInvalido("o arquivo não está em UTF-8") from e
+        raise ArquivoInvalido(diz("arquivo.nao_arquivo_utf_8", "o arquivo não está em UTF-8")) from e
     return ler_texto(texto)

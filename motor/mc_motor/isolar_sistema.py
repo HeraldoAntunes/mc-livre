@@ -16,6 +16,7 @@ from functools import lru_cache
 
 import sympy as sp
 
+from .mensagens import diz, frase, lista, nem
 from . import calculo as C
 from . import isolar as I
 from . import linear as L
@@ -23,7 +24,7 @@ from . import matrizes as M
 from . import simbolico as S
 
 MAX_LETRAS = 3
-USO = "isolar([equação 1 | equação 2]; [x | y])"
+USO = diz("isolar_sistema.isolar_equacao_1_equacao_2", "isolar([equação 1 | equação 2]; [x | y])")
 
 
 def eh(no) -> bool:
@@ -42,29 +43,30 @@ def _ler(no, amb) -> tuple:
     """(equações, letras), conferidas uma a uma pela mesma regra do isolar de uma letra."""
     equacoes, letras = _lista(no.args[0]), _lista(no.args[1])
     if equacoes is None or letras is None or not all(isinstance(e, L.Nome) for e in letras):
-        raise C.ErroDeCalculo(f"para isolar mais de uma letra, use dois vetores: {USO}")
+        raise C.ErroDeCalculo(diz("isolar_sistema.isolar_letra_use_dois_vetores", f"para isolar mais de uma letra, use dois vetores: {USO}", USO=USO))
     nomes = [e.nome for e in letras]
     if len(set(nomes)) != len(nomes):
-        raise C.ErroDeCalculo("isolar: há letra repetida")
+        raise C.ErroDeCalculo(diz("isolar_sistema.isolar_ha_letra_repetida", "isolar: há letra repetida"))
     if len(nomes) > MAX_LETRAS:
-        raise C.ErroDeCalculo(f"isolar trabalha com até {MAX_LETRAS} letras ao mesmo tempo. Para mais, use resolverlin(A; b), que dá os números")
+        raise C.ErroDeCalculo(diz("isolar_sistema.isolar_trabalha_ate_letras_mesmo", f"isolar trabalha com até {MAX_LETRAS} letras ao mesmo tempo. Para mais, use resolverlin(A; b), que dá os números", MAX_LETRAS=MAX_LETRAS))
     if len(nomes) < 2:
-        raise C.ErroDeCalculo(f"isolar: para uma letra só, use {I.USO}")
+        raise C.ErroDeCalculo(diz("isolar_sistema.isolar_letra_so_use", f"isolar: para uma letra só, use {I.USO}", USO=I.USO))
     if len(equacoes) != len(nomes):
-        raise C.ErroDeCalculo(f"isolar pede uma equação para cada letra: há {len(equacoes)} {'equação' if len(equacoes) == 1 else 'equações'} e {len(nomes)} letras")
+        raise C.ErroDeCalculo(diz("isolar.uma_equacao_por_letra", f"isolar pede uma equação para cada letra: há {len(equacoes)} {'equação' if len(equacoes) == 1 else 'equações'} e {len(nomes)} letras",
+                                  n=len(equacoes), letras=len(nomes)))
     if sum(map(S._contar, equacoes)) > S.MAX_NOS:
-        raise C.ErroDeCalculo("sistema grande demais para o isolar (mais de 500 partes)")
+        raise C.ErroDeCalculo(diz("isolar_sistema.sistema_grande_demais_isolar_500", "sistema grande demais para o isolar (mais de 500 partes)"))
     achadas = set()
     for k, e in enumerate(equacoes, 1):
         nela = {n.nome for n in C._nos(e) if isinstance(n, L.Nome)} & set(nomes)
         if not nela and isinstance(e, L.Operacao) and e.op == "=":
-            raise C.ErroDeCalculo(f"isolar: a equação {k} não tem nenhuma das letras pedidas")
+            raise C.ErroDeCalculo(diz("isolar_sistema.nao_isolar_equacao_nenhuma_letras", f"isolar: a equação {k} não tem nenhuma das letras pedidas", k=k))
         for n in sorted(nela) or nomes[:1]:
             I._ler(L.Chamada("isolar", (e, L.Nome(n))), amb)
         achadas |= nela
     faltam = [n for n in nomes if n not in achadas]
     if faltam:
-        raise C.ErroDeCalculo(f"a letra {faltam[0]} não aparece nas equações")
+        raise C.ErroDeCalculo(diz("isolar_sistema.nao_letra_aparece_equacoes", f"a letra {faltam[0]} não aparece nas equações", faltam=faltam[0]))
     return tuple(equacoes), tuple(nomes)
 
 
@@ -117,13 +119,13 @@ def _resolver(equacoes: tuple, nomes: tuple, proprios: frozenset) -> tuple:
     for k, (esq, dir_) in enumerate(lados, 1):
         coefs = _coeficientes(esq - dir_, xs)
         if coefs is None:
-            raise C.ErroDeCalculo(f"a equação {k} não é linear em {' e '.join(nomes) if len(nomes) == 2 else ', '.join(nomes[:-1]) + ' e ' + nomes[-1]}: "
-                                  "o isolar com mais de uma letra só trabalha com sistema linear. Use resolver, com os chutes, que dá os números")
+            raise C.ErroDeCalculo(diz("isolar.nao_linear", f"a equação {k} não é linear em {' e '.join(nomes) if len(nomes) == 2 else ', '.join(nomes[:-1]) + ' e ' + nomes[-1]}: "
+                                      "o isolar com mais de uma letra só trabalha com sistema linear. Use resolver, com os chutes, que dá os números", k=k, lista=lista(nomes)))
         linhas.append(coefs)
     A, b = [linha[:-1] for linha in linhas], [-linha[-1] for linha in linhas]
     det = _determinante(A)
     if _nula(det):
-        raise C.ErroDeCalculo("o determinante do sistema é zero: ou as equações se repetem, ou se contradizem. Não há uma resposta só para isolar")
+        raise C.ErroDeCalculo(diz("isolar_sistema.determinante_sistema_zero_equacoes_repetem", "o determinante do sistema é zero: ou as equações se repetem, ou se contradizem. Não há uma resposta só para isolar"))
     det = sp.expand(det)
     valores = [_bonita(sp.expand(_determinante([[b[i] if j == k else A[i][j] for j in range(len(xs))] for i in range(len(xs))])), det) for k in range(len(xs))]
     troca = dict(zip(xs, valores))
@@ -132,7 +134,7 @@ def _resolver(equacoes: tuple, nomes: tuple, proprios: frozenset) -> tuple:
         raise C.ErroDeCalculo(I.SEM_SOLUCAO)
     if any(v.has(sp.I, sp.nan, sp.zoo, sp.oo) for v in valores) or not all(_nula((e - d).subs(troca, simultaneous=True)) for e, d in lados) \
             or not _confere(lados, troca, condicoes):
-        raise C.ErroDeCalculo("não consegui conferir a resposta deste sistema: use resolver, com os chutes")
+        raise C.ErroDeCalculo(diz("isolar_sistema.nao_consegui_conferir_resposta_deste", "não consegui conferir a resposta deste sistema: use resolver, com os chutes"))
     return tuple(I.Solucao(v, condicoes) for v in valores)
 
 
@@ -165,9 +167,9 @@ def solucoes(no, amb, prazo: float | None = None, livres=()) -> tuple:
     try:
         return S.com_prazo(lambda: _resolver(equacoes, nomes, proprios), prazo), nomes
     except S.NaoSimbolico as e:
-        raise C.ErroDeCalculo(str(e)) from None
+        raise C.ErroDeCalculo(frase(e)) from None
     except (RecursionError, MemoryError):
-        raise C.ErroDeCalculo("o sistema ficou grande demais para o isolar") from None
+        raise C.ErroDeCalculo(diz("isolar_sistema.sistema_ficou_grande_demais_isolar", "o sistema ficou grande demais para o isolar")) from None
 
 
 def mostrar(r, no, amb, opcoes: dict, livres=()) -> None:
@@ -178,7 +180,7 @@ def mostrar(r, no, amb, opcoes: dict, livres=()) -> None:
     forma = S.em_decimal if opcoes.get("simbolico") == "decimal" else lambda e: e
     nos = [escritor.no(forma(s.valor)) for s in todas]
     if sum(map(S._contar, nos)) > S.MAX_RESULTADO:
-        raise C.ErroDeCalculo("a resposta ficou grande demais para mostrar")
+        raise C.ErroDeCalculo(diz("isolar_sistema.resposta_ficou_grande_demais_mostrar", "a resposta ficou grande demais para mostrar"))
     r.valor, r.dimensao = expr_linear(L.MatrizLiteral(tuple((n,) for n in nos))), [len(nos), 1]
     escritas = [I._escrever_condicao(c, escritor) for c in todas[0].condicoes]
     complexas = [n for n in I._nao_reais(no, amb) if n not in livres]
@@ -194,7 +196,7 @@ def mostrar(r, no, amb, opcoes: dict, livres=()) -> None:
     if complexas:
         r.aviso = I.SO_REAIS.format(complexas[0])
     elif quebradas:
-        r.aviso = "com os valores da folha, não vale a condição " + " nem ".join(quebradas)
+        r.aviso = diz("isolar_sistema.valores_folha_vale_condicao", "com os valores da folha, não vale a condição " + " nem ".join(quebradas), quebradas=nem(quebradas))
 
 
 def numerico(no, amb, locais):
@@ -206,5 +208,5 @@ def numerico(no, amb, locais):
     escritor = I._Escritor(amb)
     ruins = I.quebra(todas[0], amb, escritor, locais)
     if ruins:
-        raise C.ErroDeCalculo(f"com os valores da folha, não vale a condição {' nem '.join(ruins)} do isolar")
+        raise C.ErroDeCalculo(diz("isolar_sistema.valores_folha_vale_condicao_isolar", f"com os valores da folha, não vale a condição {' nem '.join(ruins)} do isolar", ruins=nem(ruins)))
     return M.criar([[C._num(C.avaliar_grandeza(escritor.no(s.valor), amb, locais))] for s in todas])

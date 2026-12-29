@@ -5,7 +5,7 @@
 // Ler as coordenadas do gráfico com o mouse. Perto de um ponto calculado, a leitura é a dele, com o valor que o motor deu; longe de todos, é a
 // posição do cursor, com ≈. Entre dois pontos nada se inventa: a reta desenhada não é a conta. Só da tela: não vai para o papel nem para a imagem.
 // Funções puras; testes em testes/leitura-grafico.test.mjs.
-import { formatarNumero, quadroDoGrafico, type DadosGrafico } from './desenhoGrafico.ts';
+import { formatarNumero, nomeDaSerie, quadroDoGrafico, type DadosGrafico } from './desenhoGrafico.ts';
 
 export interface Leitura {
   /** O ponto lido, em px do desenho (480 × 320). */
@@ -50,7 +50,7 @@ export function lerNoGrafico(d: DadosGrafico, px: number, py: number, largura = 
   const linhas = [`${d.nome_x || 'x'} ${sinal} ${escrever(x, passo(x0, x1, x, larg, d.escala_x === 'log'))}${un(d.unidade_x)}`,
     `y ${sinal} ${escrever(y, passo(y0, y1, y, alt, d.escala_y === 'log'))}${un(d.unidade_y)}`];
   if (p && d.series.length > 1) {
-    const s = d.series[p.serie], nome = (s.legenda ?? '').trim() || s.nome;
+    const s = d.series[p.serie], nome = (s.legenda ?? '').trim() || nomeDaSerie(s);
     linhas.unshift(nome.length > 24 ? nome.slice(0, 23) + '…' : nome);
   }
   const lx = p ? p.px : px, ly = p ? p.py : py;

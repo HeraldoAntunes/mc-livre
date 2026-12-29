@@ -452,3 +452,22 @@ def test_funcao_de_precisao_fixa_reprova(monkeypatch):
 def test_funcao_nova_entra_sozinha_no_registro(monkeypatch):
     monkeypatch.setitem(C.FUNCOES_PRONTAS, "nova", (1, lambda a: a))
     assert "nova" in registro()
+
+
+# O sinal de um valor pequeno que o motor não prova. Os níveis recusam; se o tempo acabasse antes deles, saía 0, com aviso, no lugar de -1.
+SINAIS_SEM_PROVA = [("c := -10^(-13)*J0(1)", "c"), ("c := integral(-10^(-19)*exp(-x^2); x; 0; 1)", "c"), ("c := 10^(-15)*(gama(1/3)-3)", "c")]
+
+
+@pytest.mark.parametrize("prazo", [0.0, K.PRAZO])
+@pytest.mark.parametrize("preparo, nome", SINAIS_SEM_PROVA)
+def test_sinal_sem_prova_recusa_tambem_quando_o_tempo_acaba(preparo, nome, prazo, monkeypatch):
+    monkeypatch.setattr(K, "PRAZO", prazo)
+    r = folha(preparo, f"sign({nome}) =", f"2*sign({nome})+5 =", f"s := sign({nome})", "s =")
+    assert [q.preciso for q in r[1:]] == [None] * 4, [(q.formula, q.valor, q.aviso) for q in r]
+    assert all("Não foi possível confirmar" in q.erro for q in r[1:4])
+
+
+def test_sinal_com_prova_ou_longe_do_zero_nao_depende_do_tempo(monkeypatch):
+    monkeypatch.setattr(K, "PRAZO", 0.0)
+    r = folha("sign(-1,602*10^(-19)) =", "sign(sqrt(2)^2-2) =", "sign(-J0(1)) =", "sign(sin(30°)-0,5) =", "sign(-1,602*10^(-19)*cos(1)) =")
+    assert [q.valor for q in r] == ["-1", "0", "-1", "0", "-1"], [(q.formula, q.valor, q.erro) for q in r]

@@ -72,3 +72,29 @@ def test_as_regras_contra_a_diferenca_central(f):
             avalia = lambda no, t: mpmath.mpf(str(C.sp.N(C.avaliar(no, amb, {"x": C.U.pura(C.sp.Float(str(t), 40))}), 35)))  # noqa: E731
             central = mpmath.diff(lambda t: avalia(L.ler_expressao(f), t), mpmath.mpf(x), h=mpmath.mpf("1e-8"))
             assert abs(avalia(arvore, mpmath.mpf(x)) - central) < mpmath.mpf("1e-6") * (1 + abs(central)), (f, x)
+
+
+GRAUS = "cos(40°)*x^3 - sin(40°)*x"
+
+
+@pytest.mark.parametrize("linhas, valor", [
+    ([f"derivada(max({GRAUS}; 0); x; 2) ="], lambda c, s: 12 * c - s), ([f"derivada(min({GRAUS}; 100); x; 2) ="], lambda c, s: 12 * c - s),
+    ([f"derivada(max({GRAUS}; 0); x; -1/2) ="], lambda c, s: 3 * c / 4 - s), ([f"f(x) := max({GRAUS}; 0)", "derivada(f(x)^2; x; 2) ="], lambda c, s: 2 * (8 * c - 2 * s) * (12 * c - s)),
+    ([f"derivada(max({GRAUS}; 5*x); x; -3) ="], lambda c, s: 5), (["derivada(max(4*cos(10°)*x^3 - 4*sin(10°)*x; 0*x); x; -3) + 1 ="], lambda c, s: 1),
+    (["derivada(max(sqrt(3)*x^3 - sqrt(2)*x; 0); x; 2) ="], lambda c, s: 12 * mpmath.sqrt(3) - mpmath.sqrt(2)),
+    (["f(x) := max(cos(40°)*x^3 - 2 [m^2]*x; 0 [m^3])", "derivada(f(x); x; 2 [m]) ="], lambda c, s: 12 * c - 2),
+    (["g(z) := cos(40°)*z^3", "derivada(max(g(x) - x; min(x; 1)); x; 2) ="], lambda c, s: 12 * c - 1)])
+def test_max_e_min_com_angulo_ou_raiz_nos_coeficientes(linhas, valor):
+    """O SymPy fatorava números enormes para comparar os dois argumentos com x em letra, e a conta passava do tempo."""
+    a = mpmath.radians(40)
+    certo(ultima(*linhas), float(valor(mpmath.cos(a), mpmath.sin(a))))
+
+
+@pytest.mark.parametrize("conta", ["derivada(max(x; x^2); x; 1) =", "derivada(max(x; 10*sign(x-2)); x; 2) =", f"derivada(max({GRAUS}; 0); x; 0) =", f"derivada(max({GRAUS}; 0); x; sqrt(tan(40°))) ="])
+def test_no_bico_e_no_salto_do_max_nao_ha_derivada(conta):
+    """No empate não há um ramo só. E o argumento menor no ponto pode saltar por cima do outro logo ao lado."""
+    assert ultima(conta).valor is None
+
+
+def test_o_max_que_a_folha_redefiniu():
+    certo(ultima("max(a; b) := a", "derivada(max(x; x^2); x; 3) ="), 1)

@@ -3,13 +3,18 @@
 
 <h1 align="center">MC Livre <img src="docs/img/bandeira-brasil.svg" alt="Brasil" title="Feito no Brasil" width="20" height="14"></h1>
 
+<div align="center">
+
+**Português** · [English](README.en.md) · [Español](README.es.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md)
+
+</div>
+
 <p align="center"><b>Memória de cálculo livre e offline: uma folha que calcula sozinha, de cima para baixo.</b><br>
 Escreva as fórmulas em notação matemática, com unidades, e veja os resultados na hora. Números complexos, matrizes,
 sistemas, gráficos 2D e 3D, PDF e cópia como imagem. Livre, gratuito e sem internet.</p>
 
 <p align="center">
   <a href="https://github.com/HeraldoAntunes/mc-livre/releases"><img src="https://img.shields.io/github/v/release/HeraldoAntunes/mc-livre?include_prereleases&label=vers%C3%A3o" alt="Versão"></a>
-  <img src="https://img.shields.io/badge/situa%C3%A7%C3%A3o-pr%C3%A9--lan%C3%A7amento%20%2F%20em%20testes-e8590c" alt="Situação: pré-lançamento, em testes">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-blue" alt="Licença MIT"></a>
   <a href="https://doi.org/10.5281/zenodo.25613766"><img src="https://zenodo.org/badge/DOI/10.5281/zenodo.25613766.svg" alt="DOI"></a>
   <a href="https://github.com/HeraldoAntunes/mc-livre/releases"><img src="https://img.shields.io/github/downloads/HeraldoAntunes/mc-livre/total?label=downloads" alt="Downloads"></a>
@@ -42,28 +47,30 @@ sistemas, gráficos 2D e 3D, PDF e cópia como imagem. Livre, gratuito e sem int
 
 ### Qual arquivo baixar?
 
-Pré-lançamento atual: **1.0.0**, marcada como pré-lançamento no GitHub enquanto passa pelo uso em aula. As montagens de teste levam o sufixo `-rc` (por exemplo, 1.0.0-rc.1), e o programa mostra **versão de
-teste** em Ajuda → Sobre; a versão publicada não tem sufixo.
+**MC Livre 1.1.0** para Windows. Para conferir a versão instalada, abra **Ajuda → Sobre**.
 
 | Para quê | Baixar |
 |---|---|
-| **Instalar no computador (Windows)** | [**Instalar-MCLivre-1.0.0.zip**](https://github.com/HeraldoAntunes/mc-livre/releases/download/v1.0.0/Instalar-MCLivre-1.0.0.zip) |
-| Usar sem instalar (versão portátil, para pendrive) | [MCLivre-1.0.0-portatil.zip](https://github.com/HeraldoAntunes/mc-livre/releases/download/v1.0.0/MCLivre-1.0.0-portatil.zip) |
+| **Instalar no computador (Windows)** | [**Instalar-MCLivre-1.1.0.zip**](https://github.com/HeraldoAntunes/mc-livre/releases/download/v1.1.0/Instalar-MCLivre-1.1.0.zip) |
+| Usar sem instalar (versão portátil, para pendrive) | [MCLivre-1.1.0-portatil.zip](https://github.com/HeraldoAntunes/mc-livre/releases/download/v1.1.0/MCLivre-1.1.0-portatil.zip) |
 
 - **Grátis e livre:** licença [MIT](LICENSE). Use, copie, instale em quantos computadores quiser e distribua,
   mantendo o aviso de licença.
 - **Sem internet, sem conta, sem anúncios:** as contas são feitas no seu computador.
-- **Em testes:** esta publicação é um pré-lançamento. As mudanças estão nas [novidades](CHANGELOG.md).
 
 > **Aviso:** projeto independente, fornecido no estado em que se encontra, **sem garantia de qualquer tipo**. Confira
 > os resultados antes de usá-los num projeto real. O MC Livre não tem relação com outros programas de memória de
 > cálculo; as marcas citadas pertencem aos seus donos.
 
+> **Idioma:** a partir da versão 1.1, o idioma do programa se escolhe em **Exibir → Idioma**: português ou inglês. Espanhol,
+> chinês simplificado e russo são **experimentais**: a tradução foi feita com IA, sem revisão de falante nativo. As contas e
+> o arquivo são os mesmos em qualquer idioma. A versão 1.0.0 é só em português.
+
 ## Instalar
 
-1. Baixe o **Instalar-MCLivre-1.0.0.zip** e extraia o zip inteiro (botão direito, **Extrair tudo**). O programa
+1. Baixe o **Instalar-MCLivre-1.1.0.zip** e extraia o zip inteiro (botão direito, **Extrair tudo**). O programa
    precisa da pasta `mc-motor`, que vem ao lado dele; o `LEIA-ME.txt` do zip repete este passo a passo.
-2. Abra o **Instalar-MCLivre-1.0.0.exe**. Ele pergunta se instala:
+2. Abra o **Instalar-MCLivre-1.1.0.exe**. Ele pergunta se instala:
    - **Sim:** instala só para a sua conta (não pede administrador), cria o atalho **MC Livre** no menu Iniciar e na
      Área de Trabalho e aparece em Aplicativos instalados, de onde se desinstala;
    - **Não:** só abre o programa dali mesmo, sem instalar (bom para pendrive).
@@ -72,14 +79,20 @@ teste** em Ajuda → Sobre; a versão publicada não tem sufixo.
 
 Desinstalar não apaga nenhum memorial.
 
-### Instalar pelo winget
-
-Em breve: o pedido à lista de programas do Windows (`winget`) será feito depois que a 1.0.0 sair do teste.
-
 ### Conferir o arquivo baixado
 
-Cada versão traz o `SHA256SUMS.txt`. No PowerShell, `Get-FileHash .\Instalar-MCLivre-1.0.0.zip` mostra o SHA-256,
+Cada versão traz o `SHA256SUMS.txt`. No PowerShell, `Get-FileHash .\Instalar-MCLivre-1.1.0.zip` mostra o SHA-256,
 que deve ser igual ao da linha do arquivo.
+
+## Novidades da versão 1.1
+
+A versão anterior é a 1.0.0. **Se você usa essa versão, atualize:** em alguns casos ela podia dar um número errado sem avisar. O que rever nas folhas antigas está nas [notas da versão](CHANGELOG.md).
+
+Na 1.1, a unidade `[ano]` vale 365 dias exatos. Digite `1600 [mm/ano] = [mm/d]` para obter 4,383561644 mm por dia. A escrita `[ano]` é a mesma nos cinco idiomas. Sem colchetes, `ano` continua disponível como nome de variável. Consulte as [notas da versão](CHANGELOG.md) para ver as demais mudanças.
+
+### Digitação de fórmulas
+
+Na versão anterior, 1.0.0, uma unidade digitada junto do denominador podia passar despercebida. Para calcular 10 m/s, escreva `(36/3,6) [m/s]` ou use a seta para a direita depois de `36/3,6`. Se o numerador for adimensional e você digitar a unidade junto do número de baixo, o MC avisa e conserva a conta desenhada. A seta também permite dividir de novo. Digite `12/3`, pressione a seta e complete com `/2=` para obter 2. Veja o [guia](docs/GUIA-DE-USO.md) e os [limites da versão](docs/LIMITES-CONHECIDOS-1.1.md).
 
 ## Como é
 
@@ -107,7 +120,7 @@ As folhas da capa, do circuito e da viga estão em [docs/exemplos](docs/exemplos
   (retangular e polar), vetores e matrizes, sistemas e raízes, derivada, integral, limites e o resultado simbólico.
 - **Mostrar a substituição:** a linha com os valores no lugar das variáveis, para conferir a conta.
 - **Gráficos** 2D (funções, paramétricos, polares, pontos) e 3D (superfícies e curvas), com unidades nos eixos.
-- **Tabela de dados:** cole as células do Excel ou abra um CSV, e ajuste reta, parábola ou exponencial, com o gráfico dos pontos. Número de leitura
+- **Tabela de dados:** cole as células do Excel, abra um .xlsx ou um CSV, e ajuste reta, parábola ou exponencial, com o gráfico dos pontos. Número de leitura
   duvidosa vira pergunta.
 - **Campos para o aluno:** ele preenche um valor ou escolhe numa lista, e o resto da folha fica protegido de mudança sem querer. Não é segurança de prova.
 - **Seções recolhíveis** e trancáveis, cabeçalho e rodapé editáveis na própria página, com campos (título, data,
@@ -142,8 +155,7 @@ Nem toda expressão permite essa conferência.
 
 - **O número mostrado está certo em todos os algarismos que aparecem.** O MC cerca o valor verdadeiro entre dois números e só dá o selo
   quando os dois, escritos com as casas da tela, são o mesmo número que você vê. Se você mudar as casas decimais, ele confere de novo.
-- **Nada escondido no meio do intervalo escapa.** A conta cobre o trecho inteiro, e não só alguns pontos. Um pulso estreito, uma quina ou
-  uma divisão por zero impedem o selo.
+- **A conferência cobre todo o intervalo.** Um pulso estreito ou uma divisão por zero pode impedir a prova. Uma quina nem sempre impede o selo: a integral de |x| de −1 a 2, por exemplo, dá 2,5 e recebe o selo.
 - **Na resposta em letras** (`derivada(x^3·sen(x); x) →`), a igualdade é demonstrada por álgebra e conferida com números. Ela vale onde
   os dois lados existem.
 
@@ -158,9 +170,7 @@ você deu aos nomes entram como estão; o selo confere a conta feita com eles.
 - Que a fórmula é a do seu problema. O MC confere a conta, e não a escolha da equação, dos dados ou das unidades.
 - Que a conta sem selo está errada. "Não conferido" quer dizer que o MC não tem como provar.
 
-Ficam sem selo, com o número e o aviso: contas com `se`, módulo, `max` e `min`; limite infinito, ou um limite em que a função não existe, como
-`ln(x)` em 0; temperatura em °C ou °F; nome que vem de uma conta sem selo; a derivada ou a integral dentro de outra conta; oscilações muito rápidas; números acima de 10⁹
-no meio da conta; e o que passar do tempo da conferência.
+O aviso pode aparecer em contas com `se`, módulo, `max` ou `min`, limites infinitos, temperaturas em °C ou °F, nomes definidos sem selo e contas que incluem uma derivada ou integral. Oscilações rápidas, valores intermediários acima de 10⁹ ou o fim do prazo de conferência também podem impedir a prova. Confira o selo em cada resultado: de 0 a 1, a integral de `ln(x)` recebe o selo, e a de `x·ln(x)` dá −0,25 com o aviso.
 
 **O que fazer quando aparecer “não conferido”**
 
@@ -216,7 +226,7 @@ resultado aparece no selo **Testes**, no alto desta página, e o histórico est�
 | Revisão | 27 rodadas de revisão feitas por assistentes de IA separados dos que ajudaram a escrever o código |
 
 **O que não foi testado:** Windows 10 e uso prolongado em aula. Passar nos testes não garante que não haja erro:
-confira os resultados importantes. Os casos conhecidos estão nos [limites da versão 1.0](docs/LIMITES-CONHECIDOS-1.0.md).
+confira os resultados importantes. Os casos conhecidos estão nos [limites da versão 1.1](docs/LIMITES-CONHECIDOS-1.1.md).
 
 Para rodar os testes no seu computador, veja [como contribuir](.github/CONTRIBUTING.md).
 
@@ -254,7 +264,7 @@ confere: o programa é fornecido sem garantia.
 
 **Por que o Salvar demorou?** Durante uma conta lenta (até 35 s), Salvar, Abrir, Simplificar e o menu IA esperam a
 conta terminar. Se você editar várias vezes seguidas durante a conta, a folha pode refazer contas que já ficaram para
-trás antes de mostrar a última. O Cancelar responde na hora. Isso melhora na próxima versão.
+trás antes de mostrar a última. O Cancelar responde na hora.
 
 **Dá para abrir arquivos de outros programas de cálculo?** Não. O MC Livre tem formato próprio (`.mcl`, texto
 simples) e não lê nem grava o formato de outros programas.
@@ -315,7 +325,7 @@ Se usar o MC Livre num trabalho, artigo ou material didático, cite a versão us
 O DOI [10.5281/zenodo.25613766](https://doi.org/10.5281/zenodo.25613766) leva sempre à versão mais nova; o da 1.0.0 é
 [10.5281/zenodo.25613767](https://doi.org/10.5281/zenodo.25613767).
 
-> Antunes, H. (2026). *MC Livre: memória de cálculo livre* (v1.0.0) [Software]. https://github.com/HeraldoAntunes/mc-livre
+> Antunes, H. (2026). *MC Livre: memória de cálculo livre* (v1.1.0) [Software]. https://github.com/HeraldoAntunes/mc-livre
 
 ## Licença e créditos
 
@@ -328,7 +338,7 @@ gramática das fórmulas). Como ele foi usado, e de qual versão, está em [NOTI
 interface foram feitos para o MC Livre.
 
 **Como foi feito:** desenvolvido por Heraldo Antunes com apoio de assistentes de programação de inteligência
-artificial (Claude, da Anthropic), usados como ferramenta. A concepção, as decisões, a revisão e os testes são do
+artificial (Claude, da Anthropic, e Codex, da OpenAI), usados como ferramenta. A concepção, as decisões, a revisão e os testes são do
 autor, que responde pelo programa. A participação e a declaração de uso de IA estão em [AUTORES.md](AUTORES.md).
 
 ## Programas Livres <img src="docs/img/bandeira-brasil.svg" alt="Brasil" title="Feito no Brasil" width="20" height="14">

@@ -86,3 +86,23 @@ test('sem caractere, com Ctrl ou em composição, o acento não prende a tecla',
   morta();
   assert.equal(papelDaTecla(T('a', 'KeyA', { isComposing: true })), 'normal');
 });
+
+test('qual tecla morta é o circunflexo: o navegador diz o teclado, e o que já saiu dela vale mais', async () => {
+  const { conhecerTeclado, morreEmCircunflexo, papelDaTecla: papel, caractereDepoisDaMorta: veio, esquecerAcento: esquecer, sobraDaMorta } = await import('../src/teclado.ts');
+  const d = (code, shiftKey = false) => ({ key: 'Dead', code, shiftKey, ctrlKey: false, altKey: false, getModifierState: () => false });
+  const abnt2 = new Map([['Quote', '~'], ['BracketLeft', '´']]);
+  conhecerTeclado(abnt2);
+  assert.deepEqual([d('Quote', true), d('Quote'), d('BracketLeft'), d('BracketLeft', true)].map(morreEmCircunflexo), [true, false, false, false]);
+  conhecerTeclado(new Map([['Backquote', '^'], ['Equal', '´']])); // Alemanha
+  assert.deepEqual([d('Backquote'), d('Equal'), d('Equal', true)].map(morreEmCircunflexo), [true, false, false]);
+  conhecerTeclado(new Map([['Digit6', '6'], ['Backquote', '`'], ['Quote', "'"]])); // americano internacional
+  assert.deepEqual([d('Digit6', true), d('Backquote', true), d('Quote', true)].map(morreEmCircunflexo), [true, false, false]);
+  conhecerTeclado(null); // o navegador não disse: aprende na primeira vez
+  assert.equal(morreEmCircunflexo(d('Quote', true)), false);
+  papel(d('Quote', true)); papel({ key: 'a', code: 'KeyA', shiftKey: false }); assert.equal(veio({ charCode: 226 }), 'â');
+  assert.equal(morreEmCircunflexo(d('Quote', true)), true);
+  // ^ e Backspace: o acento que o Windows solta não é o que a pessoa escreveu
+  papel(d('Quote', true)); papel({ key: 'Backspace', code: 'Backspace' }); assert.equal(sobraDaMorta({ charCode: 94 }), true);
+  papel({ key: 'b', code: 'KeyB' }); assert.equal(sobraDaMorta({ charCode: 98 }), false);
+  esquecer();
+});

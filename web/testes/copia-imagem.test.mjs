@@ -374,9 +374,9 @@ test('texto da cópia quebra pela largura medida na fonte, no mesmo espaço de d
 // vai pela janela (janela/src/area_transferencia.rs, com testes no cargo test), e a página confere os ppp lidos de volta.
 test('cópia como imagem vai pela janela e confere os ppp lidos da área de transferência', async () => {
   const { avisoDaCopia } = await import('../src/folha.ts');
-  assert.equal(avisoDaCopia(300, 300, '2 regiões'), 'Imagem copiada: 2 regiões, 300 ppp. Cole no outro programa.');
-  assert.match(avisoDaCopia(600, 96, '1 região'), /ficou com 96 ppp \(pedidos 600\)/);
-  assert.match(avisoDaCopia(300, null, '1 região'), /sem os ppp/);
+  assert.equal(avisoDaCopia(300, 300, 2), 'Imagem copiada: 2 regiões, 300 ppp. Cole no outro programa.');
+  assert.match(avisoDaCopia(600, 96, 1), /1 região, .*ficou com 96 ppp \(pedidos 600\)/);
+  assert.match(avisoDaCopia(300, null, 1), /sem os ppp/);
   const { readFileSync } = await import('node:fs');
   const folha = readFileSync(new URL('../src/folha/Folha.svelte', import.meta.url), 'utf8');
   const copiar = folha.slice(folha.indexOf('async function copiarComoImagem'), folha.indexOf('async function salvarComoImagem'));

@@ -14,6 +14,7 @@ from fractions import Fraction
 
 import sympy as sp
 
+from .mensagens import diz
 from . import linear as L
 from .calculo import _nos, CONSTANTES, FUNCOES_PRONTAS, ErroDeCalculo, nome_oficial, nomes_da_resposta
 
@@ -40,7 +41,7 @@ def _simbolico(no, proprios=frozenset()):
         oficial = nome_oficial(no.nome)
         if oficial in FUNCOES_PRONTAS and oficial not in ("round", "floor", "ceil", "trunc", "mod", "fact"):
             return FUNCOES_PRONTAS[oficial][1](*[_simbolico(a, proprios) for a in no.args])
-    raise ErroDeCalculo("só sei simplificar contas com + − · / ^ e funções como sin, cos, tan, sqrt, ln")
+    raise ErroDeCalculo(diz("simplificar.so_sei_simplificar_contas_funcoes", "só sei simplificar contas com + − · / ^ e funções como sin, cos, tan, sqrt, ln"))
 
 
 _DE_FUNCAO = {sp.sin: "sin", sp.cos: "cos", sp.tan: "tan", sp.cot: "cot", sp.sec: "sec", sp.csc: "csc",
@@ -100,7 +101,7 @@ def _de_sympy(e):
     for f, nome in _DE_FUNCAO.items():
         if e.func == f:
             return L.Chamada(nome, tuple(_de_sympy(a) for a in e.args))
-    raise ErroDeCalculo("não sei escrever este resultado simplificado")
+    raise ErroDeCalculo(diz("simplificar.nao_sei_escrever_resultado_simplificado", "não sei escrever este resultado simplificado"))
 
 
 def _parenteses_se_soma(no):
@@ -124,7 +125,7 @@ def _contar(no) -> int:
 
 def simplificar_expr(no, proprios=frozenset()):
     if _contar(no) > MAX_NOS:
-        raise ErroDeCalculo("expressão grande demais para simplificar")
+        raise ErroDeCalculo(diz("simplificar.expressao_grande_demais_simplificar", "expressão grande demais para simplificar"))
     nomes = nomes_da_resposta(no)
 
     def trocar(n):  # sen continua sen
@@ -138,7 +139,7 @@ def simplificar_expr(no, proprios=frozenset()):
     antes = {n.nome for n in _nos(no) if isinstance(n, (L.Nome, L.Chamada))}
     novos = {n.nome for n in _nos(pronta) if isinstance(n, (L.Nome, L.Chamada))} - antes
     if novos & proprios:
-        raise ErroDeCalculo(f"não simplifiquei: a resposta usaria {sorted(novos & proprios)[0]}, que tem outro sentido nesta folha")
+        raise ErroDeCalculo(diz("simplificar.nao_simplifiquei_resposta_usaria_outro", f"não simplifiquei: a resposta usaria {sorted(novos & proprios)[0]}, que tem outro sentido nesta folha", proprios=sorted(novos & proprios)[0]))
     return pronta
 
 

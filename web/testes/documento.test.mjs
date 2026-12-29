@@ -153,3 +153,11 @@ test('somente leitura na folha: Salvar e Salvar como desligados, sem cópia de r
   assert.match(f, /salvar: !!somenteLeitura/); // a barra se monta do catálogo: o Salvar desliga só para leitura
   assert.match(corpo('abrir'), /somenteLeitura: marcaSomenteLeitura\(resposta\)/);
 });
+
+test('o Salvar sugere o nome do arquivo de onde veio a cópia recuperada; senão, o título', async () => {
+  const { nomeParaSalvar } = await import('../src/folha/documento.ts'), { lerGrade } = await import('../src/folha/regua.ts');
+  assert.equal(nomeParaSalvar('Viga: aula 3', null), 'Viga_ aula 3.mcl');
+  assert.equal(nomeParaSalvar('Viga', 'minha aula.mcl'), 'minha aula.mcl');
+  assert.equal(nomeParaSalvar(undefined, null), 'memorial.mcl');
+  assert.deepEqual([null, 'sim', 'nao'].map(lerGrade), [true, true, false]); // a grade é ligada de fábrica
+});

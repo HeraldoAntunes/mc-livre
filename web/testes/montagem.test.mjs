@@ -20,6 +20,7 @@ const ENDERECOS_PERMITIDOS = new Map([
   ['http://www.w3.org', 'nome de espaço do SVG e do MathML (createElementNS), não é acesso'],
   ['https://svelte.dev', 'link de documentação dentro de mensagens de erro do Svelte'],
   ['http://ipc.localhost', 'canal interno do Tauri (só na CSP)'],
+  ['https://doi.org', 'DOI do programa, mostrado no Sobre e aberto no navegador (abrir_pagina)'],
   ['https://github.com', 'endereço do repositório, mostrado no Sobre e aberto no navegador (abrir_pagina)'],
 ]);
 

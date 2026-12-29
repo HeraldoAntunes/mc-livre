@@ -9,7 +9,7 @@ import { navegador, dorme, LAYOUTS } from './navegador.mjs';
 
 // ---- a prova ----
 const dist = process.argv[2] ?? path.join(import.meta.dirname, '../../dist'), vezes = Number(process.argv[3] ?? 2);
-const CASOS = ['2^3+4=', '2^ 3+4=', 'a/b+1=', '[1;2;3]=', '12*(3+4)/5=', '3 [m]+4 [m]=', 'x:2,5', 'v?', 'a_1:3', '"a^o~"=', '5!=', '200*(1+8%)=', '1.000=', '1.234,56=', '1.234.567=', '2.5=', '1,234.56='].filter((t) => !process.env.TECLADO_SO || process.env.TECLADO_SO.split(',').includes(t));
+const CASOS = ['2^3+4=', '2^ 3+4=', 'a/b+1=', '[1;2;3]=', '12*(3+4)/5=', '3 [m]+4 [m]=', 'x:2,5', 'v?', 'a_1:3', '"a^o~"=', '5!=', '200*(1+8%)=', '1.000=', '1.234,56=', '1.234.567=', '2.5=', '1,234.56=', '2^a=', 'x^E=', '3^o', '(1+2)^i=', '[m]^u', 'a_1^e'].filter((t) => !process.env.TECLADO_SO || process.env.TECLADO_SO.split(',').includes(t));
 // digitado corrido, sem a seta: com um termo só o = sai do grupo; com conta dentro ele fica lá, e o motor recusa e lembra a seta. O esperado é escrito à mão
 const ESCRITOS = [['2^3=', '2^3='], ['1/2=', '\\frac12='], ['e^2=', 'e^2='], ['5^-1=', '5^{-1}='], ['2^3+1=', '2^{3+1=}'], ['1/2+1=', '\\frac{1}{2+1=}'], ['x^2/2=', 'x^{\\frac{2}{2=}}'], ['x^2<4', 'x^2<4'], ['1/2->', '\\frac12\\to']];
 const teclados = process.argv[4]?.split(',') ?? Object.keys(LAYOUTS);

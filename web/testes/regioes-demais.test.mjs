@@ -6,7 +6,7 @@
 // demais e o limite (src/folha.ts, motor/mc_motor/cli.py).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { calcular, ErroDoMotor, RegioesDemais, avisoDeSaida, AVISO_REGIOES_DEMAIS, AVISO_REGIOES_DEMAIS_CALCULO,
   LIMITE_REGIOES } from '../src/folha.ts';
 
@@ -21,7 +21,7 @@ test('o texto do aviso diz regiões demais e o limite', () => {
   assert.equal(LIMITE_REGIOES, 10_000);
   const py = readFileSync(new URL('../../motor/mc_motor/cli.py', import.meta.url), 'utf8');
   assert.match(py, /MAX_REGIOES = 10_000/);
-  assert.match(py, /REGIOES_DEMAIS = "regiões demais \(o limite é 10\.000\)"/);
+  assert.match(py, /REGIOES_DEMAIS = diz\("cli\.regioes_demais", "regiões demais \(o limite é 10\.000\)"/);
 });
 
 test('a recusa do motor por regiões demais vira RegioesDemais, com o limite', async () => {

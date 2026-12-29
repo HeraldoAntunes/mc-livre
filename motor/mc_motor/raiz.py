@@ -22,6 +22,7 @@ import mpmath
 import sympy as sp
 from mpmath.ctx_iv import MPIntervalContext
 
+from .mensagens import Molde, diz
 from . import calculo as C
 from . import escala as E
 from . import identidade
@@ -34,11 +35,11 @@ LARGURAS = ("1e-20", "1e-16", "1e-13")  # metade do trecho da prova, relativa à
 PRAZO_DA_BUSCA = 3.0  # segundos da busca longe do chute; ela só acrescenta respostas
 LONGE = 220  # dobras do chute para cada lado
 MAX_SOMA = 500
-SEM_PROVA = "resolver: raiz achada por aproximação, sem prova de que existe. Confira à mão."
-OUTRO_SINAL = "resolver: a raiz tem o sinal contrário ao do chute."
-SISTEMA_SEM_PROVA = "resolver: resposta achada por aproximação, sem prova de que resolve o sistema. Confira à mão."
-NAO_CONVERGIU = "resolver não convergiu a partir deste chute; tente outro chute, mais perto da resposta"
-SO_ENCOSTA = ("perto de {x} a curva se aproxima de zero sem trocar de sinal, e não dá para provar que ali há uma raiz. Num polinômio, use "
+SEM_PROVA = diz("raiz.resolver_raiz_achada_aproximacao_sem", "resolver: raiz achada por aproximação, sem prova de que existe. Confira à mão.")
+OUTRO_SINAL = diz("raiz.resolver_raiz_sinal_contrario_chute", "resolver: a raiz tem o sinal contrário ao do chute.")
+SISTEMA_SEM_PROVA = diz("raiz.resolver_resposta_achada_aproximacao_sem", "resolver: resposta achada por aproximação, sem prova de que resolve o sistema. Confira à mão.")
+NAO_CONVERGIU = diz("raiz.nao_resolver_convergiu_partir_deste", "resolver não convergiu a partir deste chute; tente outro chute, mais perto da resposta")
+SO_ENCOSTA = Molde("raiz.perto_curva_aproxima_zero_sem", "perto de {x} a curva se aproxima de zero sem trocar de sinal, e não dá para provar que ali há uma raiz. Num polinômio, use "
               "raizes(p; x)")
 
 
@@ -66,6 +67,7 @@ class Avaliador:
         self.iv.dps = CASAS
         self.amb, self.locais, self.derivadas = amb, locais, derivadas
         self.guardados: dict = {}  # as partes sem incógnita, já calculadas pelo motor
+        self.indices: dict[int, U.Grandeza] = {}
         self.n = 0
 
     # ---------- entrada e constantes ----------
@@ -93,7 +95,11 @@ class Avaliador:
             q = C._num(C.avaliar_grandeza(no, amb, locais))
             if isinstance(q, M.Matriz) or not isinstance(q, U.Grandeza) or q.absoluta:
                 raise Fora
-            self.guardados[chave] = self.numero(q.valor), no
+            # A chave usa identidade. Manter vivos todos os objetos da chave
+            # impede que o Python reutilize o id de uma parcela anterior.
+            if len(self.guardados) >= 8192:
+                self.guardados.clear()
+            self.guardados[chave] = self.numero(q.valor), no, amb, tuple(locais.values())
         return _Valor(self.guardados[chave][0], [self.iv.mpf(0)] * self.n)
 
     @staticmethod
@@ -213,7 +219,10 @@ class Avaliador:
                 raise Fora
             r = self.fixo(self.iv.mpf(0 if nome == "sum" else 1))
             for k in range(int(ini), int(fim) + 1):
-                t = self.ver(args[3], dep, amb, {**locais, args[0].nome: U.pura(sp.Integer(k))})
+                # As mesmas parcelas voltam nas duas pontas e no intervalo.
+                if k not in self.indices:
+                    self.indices[k] = U.pura(sp.Integer(k))
+                t = self.ver(args[3], dep, amb, {**locais, args[0].nome: self.indices[k]})
                 r = self.vezes(r, t) if nome == "prod" else _Valor(r.v + t.v, [p + q for p, q in zip(r.d, t.d)])
             return r
         if nome in C.FUNCOES_ESPECIAIS or nome not in C.FUNCOES_PRONTAS:
@@ -387,6 +396,29 @@ def exata(f, r, escala) -> sp.Expr | None:
     return None
 
 
+def _dominio_da_aproximacao(nos, nomes, r, amb, locais):
+    """Sem prova de raiz, um resíduo pequeno não autoriza atravessar um furo.
+
+    Consulte as equações escritas, sem cancelamentos, na menor caixa usada
+    pela prova. Se um operador não admite intervalos, continua valendo a
+    verificação numérica com aviso. Uma descontinuidade impede a resposta.
+    """
+    av = Avaliador(amb, locais)
+    with mpmath.workdps(CASAS):
+        dep = {}
+        for nome, x in zip(nomes, r):
+            d = abs(x) * mpmath.mpf(LARGURAS[0])
+            dep[nome] = _Valor(av.iv.mpf([x - d, x + d]))
+        for no in nos:
+            try:
+                av.ver(no, dep)
+            except (Descontinua, ZeroDivisionError):
+                return False
+            except (Fora, C.Aviso, U.ErroDeUnidade, TypeError, AttributeError, *_ERROS):
+                continue
+    return True
+
+
 def _parece_raiz(f, r) -> bool:
     """Sem intervalos: o sinal troca e o tamanho cai na proporção do trecho, por várias ordens de grandeza. É um indício, e o número sai com aviso."""
     try:
@@ -430,15 +462,16 @@ def _refinar(f, x0, x1):
         return None
 
 
-def _entre(f, a, b):
-    """A raiz entre a e b, onde f troca de sinal: bissecção pela média geométrica enquanto o trecho é largo, e depois a secante."""
+def _entre(f, a, b, casas=None):
+    """A raiz entre a e b, onde f troca de sinal: bissecção pela média geométrica enquanto o trecho é largo, e depois a secante.
+    `casas`: os algarismos em que parar, quando não é preciso ir até o fim."""
     try:
         with mpmath.workdps(C.dps_numerico() + 20):
-            fa = f(a)
+            fa, casas = f(a), C.dps_numerico() if casas is None else casas
             for _ in range(400):
                 m = mpmath.sqrt(a * b) * (1 if a > 0 else -1) if a * b > 0 and not mpmath.mpf("0.5") < a / b < 2 else (a + b) / 2
                 fm = f(m)
-                if fm == 0 or abs(b - a) <= abs(m) * mpmath.mpf(10) ** (-C.dps_numerico()):
+                if fm == 0 or abs(b - a) <= abs(m) * mpmath.mpf(10) ** -casas:
                     return m
                 if (fm > 0) == (fa > 0):
                     a, fa = m, fm
@@ -480,6 +513,88 @@ def _longe(f, chute, lados, ate=LONGE):
                     r = _entre(f, *(lado * escala * mpmath.mpf(2) ** t for t in (a, b)))
                     if r is not None:
                         yield r
+
+
+def _afinar(f, r):
+    """A raiz r, com doze algarismos certos, levada até o fim pela secante; None se ela não para perto de r. A bissecção até o fim leva várias vezes mais."""
+    try:
+        with mpmath.workdps(C.dps_numerico() + 20):
+            x0, x1 = r, r * (1 + mpmath.mpf("1e-12"))
+            f0, f1 = f(x0), f(x1)
+            for _ in range(12):
+                if f1 == f0:
+                    return None
+                x2 = x1 - f1 * (x1 - x0) / (f1 - f0)
+                if abs(x2 - r) > abs(r) * mpmath.mpf("1e-10"):
+                    return None
+                if abs(x2 - x1) <= abs(x2) * mpmath.mpf(10) ** (5 - C.dps_numerico()):
+                    return x2
+                x0, f0, x1, f1 = x1, f1, x2, f(x2)
+    except _ERROS:
+        pass
+    return None
+
+
+def _divisores(no, variavel: str) -> list:
+    """As partes de `no` que ficam embaixo de uma divisão e dependem da incógnita: no zero de cada uma pode haver um polo."""
+    achados = []
+
+    def abrir(d):
+        while isinstance(d, (L.Parenteses, L.Oposto)):
+            d = d.expr if isinstance(d, L.Parenteses) else d.arg
+        if isinstance(d, L.Operacao) and d.op in ("*", "×"):
+            abrir(d.esq)
+            abrir(d.dir)
+        elif isinstance(d, L.Operacao) and d.op == "^":
+            abrir(d.esq)
+        elif Avaliador._usa(d, (variavel,)) and d not in achados:
+            achados.append(d)
+
+    for n in C._nos(no):
+        if isinstance(n, L.Operacao) and n.op == "/":
+            abrir(n.dir)
+        elif isinstance(n, L.Operacao) and n.op == "^" and (k := C._fracao(n.dir)) is not None and k < 0:
+            abrir(n.esq)
+    return achados
+
+
+def _junto_do_polo(f, chute, lado):
+    """As raízes que um polo esconde da malha: em 4x²/(1 − x) = 50, a raiz 0,93 e o polo 1 caem na mesma casa, a função troca de sinal duas vezes ali e as duas
+    pontas ficam com o mesmo sinal. Aqui a malha é fina e cada polo separa os dois lados, e a troca de sinal volta a aparecer. Da mais perto do chute para a mais longe."""
+    corpo, amb = C._abrir_funcoes(f.corpo, f.variavel, f.amb, f.locais, com_derivada=True)
+    fim = time.monotonic() + PRAZO_DA_BUSCA
+    escala = abs(chute) or mpmath.mpf(1)
+    malha = [lado * escala * mpmath.mpf(2) ** (mpmath.mpf(k) / 8) for k in range(-32, 33)]
+    polos = []
+
+    def valor(g, x):
+        try:
+            v = g(x)
+            return v if mpmath.isfinite(v) else None
+        except _ERROS:
+            return None
+
+    for d in _divisores(corpo, f.variavel):
+        g = C._FuncaoNumerica(d, f.variavel, f.dims_x, amb, f.locais, f.onde)
+        try:
+            pontas = [valor(g, x) for x in malha]
+        except (C.Aviso, U.ErroDeUnidade, TypeError, AttributeError):
+            continue
+        for a, b, ga, gb in zip(malha, malha[1:], pontas, pontas[1:]):
+            if time.monotonic() > fim:
+                return
+            if ga is not None and gb is not None and ga * gb <= 0 and (p := a if ga == 0 else b if gb == 0 else _entre(g, a, b)):
+                polos.append(p)
+    if not polos:
+        return
+    beira = mpmath.mpf("1e-15")
+    pontos = sorted([(x, valor(f, x)) for x in malha] + [(x, valor(f, x)) for p in polos for x in (p * (1 - beira), p * (1 + beira))], key=lambda par: abs(par[0]))
+    trocas = [(a, b) for (a, fa), (b, fb) in zip(pontos, pontos[1:]) if fa and fb and fa * fb < 0 and not any(abs(a) < abs(p) < abs(b) for p in polos)]
+    for a, b in sorted(trocas, key=lambda par: min(abs(par[0] - chute), abs(par[1] - chute))):
+        if time.monotonic() > fim:
+            return
+        if (r := _entre(f, a, b, 12)) is not None and (fina := _afinar(f, r) or _entre(f, a, b)) is not None:
+            yield fina
 
 
 def achar(no, variavel: str, f, chute, amb, locais) -> tuple:
@@ -540,11 +655,16 @@ def achar(no, variavel: str, f, chute, amb, locais) -> tuple:
             v = julgar(r)
             if v is not None:
                 return v, None if mesmo_lado(v) else OUTRO_SINAL
+        if reserva is None and lados == (lado,):  # antes de procurar do outro lado do zero, ou de responder com a raiz de lá
+            for r in _junto_do_polo(f, chute, lado):
+                v = julgar(r)
+                if v is not None and mesmo_lado(v):
+                    return v, None
     if reserva is not None:
         return reserva, None
     if outro is not None:
         return outro, OUTRO_SINAL
-    if indicio is not None:
+    if indicio is not None and _dominio_da_aproximacao([no], [variavel], [indicio], amb, locais):
         return indicio, SEM_PROVA
     if encosta is not None:
         raise C.ErroDeCalculo("resolver: " + SO_ENCOSTA.format(x=f"{variavel} = {C.formatar(sp.Float(encosta, 6), 6)[0]}"))
@@ -627,7 +747,7 @@ def achar_sistema(nos, nomes, F, chutes, amb, locais) -> tuple:
         raiz = mpmath.findroot(F, tuple(chutes))
         r = list(raiz) if isinstance(raiz, mpmath.matrix) else [raiz]
         if any(isinstance(x, mpmath.mpc) for x in r):
-            raise C.ErroDeCalculo("resolver achou uma raiz que não é real; tente outros chutes")
+            raise C.ErroDeCalculo(diz("raiz.resolver_achou_raiz_real_tente", "resolver achou uma raiz que não é real; tente outros chutes"))
         return r
 
     fontes = [do_motor, lambda: newton(melhor) if melhor else None, lambda: newton(list(chutes))]
@@ -646,9 +766,9 @@ def achar_sistema(nos, nomes, F, chutes, amb, locais) -> tuple:
                 return r, None
         except (Fora, Descontinua, C.Aviso, U.ErroDeUnidade, TypeError, AttributeError, *_ERROS):
             sem_intervalo = True
-    if melhor is not None and _parece_sistema(F, melhor):
+    if melhor is not None and _parece_sistema(F, melhor) and _dominio_da_aproximacao(nos, nomes, melhor, amb, locais):
         return melhor, SISTEMA_SEM_PROVA
-    raise C.ErroDeCalculo("resolver não convergiu a partir destes chutes; tente outros, mais perto da resposta")
+    raise C.ErroDeCalculo(diz("raiz.nao_resolver_convergiu_partir_destes", "resolver não convergiu a partir destes chutes; tente outros, mais perto da resposta"))
 
 
 def _parece_sistema(F, r) -> bool:

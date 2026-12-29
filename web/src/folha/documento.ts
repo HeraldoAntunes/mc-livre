@@ -10,7 +10,10 @@
 // de uma cópia mais nova, nem recria uma cópia já descartada.
 
 /** Espera entre a última mudança e a gravação da cópia (curta: o que se perde numa queda é no máximo isto). */
+import { t } from '../textos.ts';
 import { separarErro } from '../erroSistema.ts';
+import { SEM_NOME } from '../folha.ts';
+import { dizer } from '../mensagens.ts';
 export const ESPERA_RECUPERACAO_MS = 300;
 /** Prazo da página para guardar a cópia quando a janela fecha. Passou dele ou a cópia falhou: a página pergunta se
  *  sai mesmo assim (reauditoria, achado 4); a janela só fecha sozinha se a página não responder ao aviso de fechar. */
@@ -29,16 +32,17 @@ export function docIdValido(doc: unknown): doc is string {
 }
 
 /** O aviso de um arquivo aberto só para leitura (versão do formato mais nova que a deste programa). */
-export const AVISO_SOMENTE_LEITURA = 'Este arquivo é de uma versão mais nova do MC Livre: aberto só para leitura, e Salvar fica desligado. Para mudar, atualize o MC Livre.';
+export const AVISO_SOMENTE_LEITURA = t('documento.arquivo_versao_nova_mc_livre');
 
 /** A marca de somente leitura que o motor devolve ao abrir (motor/mc_motor/formato.py: `somente_leitura: true` e
  *  `motivo_somente_leitura` na folha; também aceita a marca na resposta), ou null. O texto vai para o aviso. */
 export function marcaSomenteLeitura(resposta: any): string | null {
+  const noIdioma = Array.isArray(resposta?.motivo_partes) ? dizer(resposta.motivo_partes).trim() : ''; // com o código, no idioma da tela
   for (const onde of [resposta, resposta?.folha]) {
     const m = onde?.somente_leitura;
-    const motivo = typeof onde?.motivo_somente_leitura === 'string' && onde.motivo_somente_leitura.trim()
-      ? onde.motivo_somente_leitura.trim() : null;
-    if (m === true) return motivo ? motivo.charAt(0).toUpperCase() + motivo.slice(1) + (/[.!]$/.test(motivo) ? '' : '.') : AVISO_SOMENTE_LEITURA;
+    const motivo = noIdioma || (typeof onde?.motivo_somente_leitura === 'string' && onde.motivo_somente_leitura.trim()
+      ? onde.motivo_somente_leitura.trim() : null);
+    if (m === true) return motivo ? motivo.charAt(0).toUpperCase() + motivo.slice(1) + (/[.!。]$/.test(motivo) ? '' : /[。，：；]/.test(motivo) ? '。' : '.') : AVISO_SOMENTE_LEITURA;
     if (typeof m === 'string' && m.trim()) return m.trim();
     if (m && typeof m === 'object') return typeof m.motivo === 'string' && m.motivo.trim() ? m.motivo.trim() : AVISO_SOMENTE_LEITURA;
   }
@@ -99,7 +103,7 @@ export class Recuperacao {
     this.fila = vez.catch((e) => {
       // prova da rc.1, achado 3: a frase é nossa; o texto e o código do Windows vão no detalhe
       const { texto, detalhe } = separarErro(e);
-      this.falhou(`Não consegui gravar a cópia de recuperação: ${texto}`, detalhe);
+      this.falhou(t('documento.nao_consegui_gravar_copia_recuperacao', { texto }), detalhe);
     });
     return repassar ? vez : this.fila;
   }
@@ -118,10 +122,10 @@ export interface CopiaGuardada { doc: string; nome: string; texto: string }
 
 /** As cópias que a janela devolveu, conferidas (o formato antigo, um texto só, vira uma cópia sem nome). */
 export function copiasGuardadas(r: unknown): CopiaGuardada[] {
-  if (typeof r === 'string') return r ? [{ doc: 'antiga', nome: 'sem nome', texto: r }] : [];
+  if (typeof r === 'string') return r ? [{ doc: 'antiga', nome: SEM_NOME, texto: r }] : [];
   if (!Array.isArray(r)) return [];
   return r.filter((c) => c && docIdValido(c.doc) && typeof c.texto === 'string' && c.texto)
-    .map((c) => ({ doc: c.doc, nome: typeof c.nome === 'string' && c.nome.trim() ? c.nome.trim() : 'sem nome', texto: c.texto }));
+    .map((c) => ({ doc: c.doc, nome: typeof c.nome === 'string' && c.nome.trim() ? c.nome.trim() : SEM_NOME, texto: c.texto }));
 }
 
 // ---- o estado do documento à vista (estilo Profissional) ----
@@ -130,7 +134,7 @@ export function copiasGuardadas(r: unknown): CopiaGuardada[] {
 // leitura, alterações pendentes, salvo. Cada estado tem um ícone e uma palavra (nunca só a cor).
 export type EstadoDoDocumento = 'salvo' | 'pendente' | 'calculando' | 'erro' | 'leitura';
 export const ROTULO_DO_ESTADO: Readonly<Record<EstadoDoDocumento, string>> = {
-  salvo: 'Salvo', pendente: 'Alterações pendentes', calculando: 'Calculando', erro: 'Erro', leitura: 'Somente leitura',
+  salvo: t('documento.salvo'), pendente: t('documento.alteracoes_pendentes'), calculando: t('documento.calculando'), erro: t('documento.erro'), leitura: t('documento.somente_leitura'),
 };
 export const ICONE_DO_ESTADO: Readonly<Record<EstadoDoDocumento, string>> = {
   salvo: 'salvo', pendente: 'pendente', calculando: 'calculando', erro: 'erro', leitura: 'cadeado',
@@ -141,4 +145,9 @@ export function estadoDoDocumento(e: { somenteLeitura: boolean; naoSalva: boolea
   if (e.calculando) return 'calculando';
   if (e.somenteLeitura) return 'leitura';
   return e.naoSalva ? 'pendente' : 'salvo';
+}
+
+/** O nome que a caixa de Salvar sugere: o do arquivo de onde veio a cópia recuperada; senão, o título da folha. */
+export function nomeParaSalvar(titulo: string | undefined, doArquivo: string | null): string {
+  return `${(doArquivo?.replace(/\.mcl$/i, '') || titulo || 'memorial').replace(/[\\/:*?"<>|]/g, '_')}.mcl`;
 }

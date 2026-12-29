@@ -36,12 +36,14 @@ from functools import cmp_to_key
 
 import sympy as sp
 
+from .mensagens import diz
 from . import calculo as C
 from . import matrizes as M
 from . import unidades as U
 
 MAX_DADOS = M.MAX_VETOR
 PERTO = sp.Float("1e-12")  # diferença relativa que manda conferir. Nunca prova que dois valores são iguais
+PERTO_MODA = sp.Float("1e-20")  # um valor já arredondado que chega tão perto de outro pode ser o mesmo
 PERTO_CHAVE = sp.Float("1e-27")  # o mesmo, entre chaves de 30 algarismos (_chave)
 PERTO_EXATO = sp.Float("1e-40")  # o mesmo, entre valores avaliados com 50 algarismos confirmados
 MAX_NOS_PRODUTOS = 4000  # soma de produtos que ainda se desenvolve para provar que ela se anula
@@ -102,20 +104,20 @@ def _dados(args: list, nome: str, c: Conta) -> tuple[list, tuple, frozenset]:
     for a in args:
         elementos += list(a.elementos()) if isinstance(a, M.Matriz) else [C._num(a)]
     if not elementos:
-        raise C.ErroDeCalculo(f"{nome} pede ao menos um valor")
+        raise C.ErroDeCalculo(diz("estatistica.pede_menos_valor", f"{nome} pede ao menos um valor", nome=nome))
     if len(elementos) > MAX_DADOS:
-        raise C.ErroDeCalculo(f"{nome}: dados demais (mais de {MAX_DADOS})")
+        raise C.ErroDeCalculo(diz("estatistica.dados_demais", f"{nome}: dados demais (mais de {MAX_DADOS})", nome=nome, MAX_DADOS=MAX_DADOS))
     dims = {e.dims for e in elementos if not (e.sem_dimensao and e.valor.is_zero)}
     if len(dims) > 1:
-        raise U.ErroDeUnidade(f"{nome}: os dados têm unidades que não combinam")
+        raise U.ErroDeUnidade(diz("estatistica.dados_unidades_combinam", f"{nome}: os dados têm unidades que não combinam", nome=nome))
     if any(e.absoluta for e in elementos):
-        raise U.ErroDeUnidade(f"{nome}: temperatura em °C ou °F nos dados; use K")
+        raise U.ErroDeUnidade(diz("estatistica.temperatura_dados_use", f"{nome}: temperatura em °C ou °F nos dados; use K", nome=nome))
     valores = []
     for e in elementos:
         if C.eh_complexo(e.valor):
-            raise C.ErroDeCalculo(f"{nome} pede números reais, sem complexo")
+            raise C.ErroDeCalculo(diz("estatistica.pede_numeros_reais_sem_complexo", f"{nome} pede números reais, sem complexo", nome=nome))
         if not e.valor.is_number:
-            raise C.ErroDeCalculo(f"{nome}: um dos dados não tem valor")
+            raise C.ErroDeCalculo(diz("estatistica.dados_valor", f"{nome}: um dos dados não tem valor", nome=nome))
         valores.append(C.D.reduzir(e.valor) if c.exata else e.valor)
     avisos = frozenset().union(*(e.avisos for e in elementos))
     return valores, (next(iter(dims)) if dims else U.SEM), avisos
@@ -136,6 +138,9 @@ def _somar(v: list, c: Conta):
 def media(args, c):
     v, d, a = _dados(args, "media", c)
     return _g(_somar(v, c) / len(v), d, a)
+
+
+FAIXA_SOLTA = diz("estatistica.faixa_solta", "a faixa entrou como outro argumento, e o número antes dela, como um valor a mais. Para a faixa com passo, ponha parênteses: soma((0; 0,5..2))")
 
 
 def soma(args, c):
@@ -204,7 +209,7 @@ def _representante(x):
     return not x.is_Rational, sp.count_ops(x), sp.default_sort_key(x)
 
 
-MODA_SEM_PROVA = "moda: contei como iguais valores que coincidem em 1000 algarismos, sem prova de que são o mesmo."
+MODA_SEM_PROVA = diz("estatistica.moda_contei_como_iguais_valores", "moda: contei como iguais valores que coincidem em 1000 algarismos, sem prova de que são o mesmo.")
 
 
 def _ordem_sem_prova(x, y) -> int:
@@ -251,6 +256,9 @@ def _moda(args, c, sem_prova=False):
                 continue
             if c.verificar and (x.has(sp.Float) or y.has(sp.Float)):
                 raise PerdaDePrecisao
+            if (x.has(sp.Float) or y.has(sp.Float)) and abs(chave - grupos[k][0]) <= PERTO_MODA * max(abs(chave), abs(grupos[k][0])):
+                duvidas.append(k)  # a integral numérica e 1 - cos(1): iguais até onde a conta foi, e daí para a frente não se sabe
+                continue
             try:
                 igual = _ordem_exata(x, y) == 0
             except C.DominioIncerto:
@@ -298,11 +306,11 @@ def _mais_frequente(grupos: list, incertos: list, c: Conta, ordem):
     if maior == 1:
         if incertos:
             raise C.DominioIncerto(MODA_INCERTA)
-        raise C.ErroDeCalculo("moda: nenhum valor se repete")
+        raise C.ErroDeCalculo(diz("estatistica.moda_nenhum_valor_repete", "moda: nenhum valor se repete"))
     return melhor[1]
 
 
-MODA_INCERTA = "moda: não foi possível confirmar se dois dos valores são iguais. Simplifique a expressão."
+MODA_INCERTA = diz("estatistica.nao_moda_possivel_confirmar_dois", "moda: não foi possível confirmar se dois dos valores são iguais. Simplifique a expressão.")
 
 
 def _menor(g, h, c: Conta, ordem) -> bool:
@@ -324,7 +332,7 @@ def _firme(v):
     if n is None and C.D.nulo(v):
         return sp.S.Zero
     if n is None:
-        raise C.DominioIncerto("A diferença entre dois dos dados não pôde ser confirmada. Simplifique a expressão.")
+        raise C.DominioIncerto(diz("estatistica.diferenca_entre_dois_dados_pode", "A diferença entre dois dos dados não pôde ser confirmada. Simplifique a expressão."))
     return n
 
 
@@ -364,11 +372,14 @@ def _soma_quadrados(v: list, c: Conta):
     return s
 
 
+_DA_POPULACAO = {"variancia": "variancap", "desvio": "desviop"}
+
+
 def _variancia(args, nome: str, amostral: bool, c: Conta):
     v, d, a = _dados(args, nome, c)
     n = len(v)
     if amostral and n < 2:
-        raise C.ErroDeCalculo(f"{nome} (da amostra) pede ao menos 2 valores; para a população, use {nome}p")
+        raise C.ErroDeCalculo(diz("estatistica.amostra_pede_menos_2_valores", f"{nome} (da amostra) pede ao menos 2 valores; para a população, use {_DA_POPULACAO[nome]}", nome=nome, populacao=_DA_POPULACAO[nome]))
     return _soma_quadrados(v, c) / (n - 1 if amostral else n), d, a
 
 
@@ -402,28 +413,28 @@ def _posicao(ordenados: list, p, c: Conta):
 
 def _fracao(q: U.Grandeza, nome: str, maximo):
     if isinstance(q, M.Matriz):
-        raise C.ErroDeCalculo(f"{nome}: a ordem é um número, não um vetor")
+        raise C.ErroDeCalculo(diz("estatistica.ordem_numero_vetor", f"{nome}: a ordem é um número, não um vetor", nome=nome))
     if not q.sem_dimensao:
-        raise U.ErroDeUnidade(f"{nome}: a ordem é um número sem unidade")
+        raise U.ErroDeUnidade(diz("estatistica.ordem_numero_sem_unidade", f"{nome}: a ordem é um número sem unidade", nome=nome))
     p = q.valor if q.valor.is_Rational else sp.Rational(str(sp.N(q.valor, C.precisao())))
     if not (0 <= p <= maximo):
-        raise C.ErroDeCalculo(f"{nome}: a ordem vai de 0 a {maximo}" + (" (ou de 0 a 100 [%])" if maximo == 1 else ""))
+        raise C.ErroDeCalculo(diz("estatistica.ordem_percentil" if maximo == 1 else "estatistica.ordem", f"{nome}: a ordem vai de 0 a {maximo}" + (" (ou de 0 a 100 [%])" if maximo == 1 else ""), nome=nome, maximo=maximo))
     return p
 
 
 def quartil(args, c):
     if len(args) < 2:
-        raise C.ErroDeCalculo("quartil pede (dados; q), com q de 0 a 4")
+        raise C.ErroDeCalculo(diz("estatistica.quartil_pede_dados_0_4", "quartil pede (dados; q), com q de 0 a 4"))
     q = _fracao(args[-1], "quartil", 4)
     if not q.is_Integer:
-        raise C.ErroDeCalculo("quartil: q é 0, 1, 2, 3 ou 4")
+        raise C.ErroDeCalculo(diz("estatistica.quartil_0_1_2_3", "quartil: q é 0, 1, 2, 3 ou 4"))
     v, d, a = _dados(args[:-1], "quartil", c)
     return _g(_posicao(_ordenar(v, c), q / 4, c), d, a)
 
 
 def percentil(args, c):
     if len(args) < 2:
-        raise C.ErroDeCalculo("percentil pede (dados; p), com p de 0 a 1")
+        raise C.ErroDeCalculo(diz("estatistica.percentil_pede_dados_0_1", "percentil pede (dados; p), com p de 0 a 1"))
     p = _fracao(args[-1], "percentil", 1)
     v, d, a = _dados(args[:-1], "percentil", c)
     return _g(_posicao(_ordenar(v, c), p, c), d, a)
@@ -431,13 +442,13 @@ def percentil(args, c):
 
 def _pares(args, nome: str, c: Conta):
     if len(args) != 2:
-        raise C.ErroDeCalculo(f"{nome} pede (x; y), dois vetores do mesmo tamanho")
+        raise C.ErroDeCalculo(diz("estatistica.pede_dois_vetores_mesmo_tamanho", f"{nome} pede (x; y), dois vetores do mesmo tamanho", nome=nome))
     x, dx, ax = _dados(args[:1], nome, c)
     y, dy, ay = _dados(args[1:], nome, c)
     if len(x) != len(y):
-        raise C.ErroDeCalculo(f"{nome}: x tem {len(x)} valores e y tem {len(y)}; precisam ser iguais")
+        raise C.ErroDeCalculo(diz("estatistica.valores_precisam_iguais", f"{nome}: x tem {len(x)} valores e y tem {len(y)}; precisam ser iguais", nome=nome, n=len(x), n2=len(y)))
     if len(x) < 2:
-        raise C.ErroDeCalculo(f"{nome} pede ao menos 2 pares")
+        raise C.ErroDeCalculo(diz("estatistica.pede_menos_2_pares", f"{nome} pede ao menos 2 pares", nome=nome))
     return x, y, (dx, dy), ax | ay
 
 
@@ -469,7 +480,7 @@ def _reta(x: list, y: list, nome: str, c: Conta) -> tuple:
     ex, nx = _desvios(x, c)
     ey, ny = _desvios(y, c)
     if all(d.is_zero for d in nx):
-        raise C.ErroDeCalculo(f"{nome}: os valores de x são todos iguais")
+        raise C.ErroDeCalculo(diz("estatistica.valores_todos_iguais", f"{nome}: os valores de x são todos iguais", nome=nome))
     if all(d.is_zero for d in ny):
         return sp.Integer(0), y[0], None, True
     k = max(range(len(nx)), key=lambda i: _tamanho(nx[i]))
@@ -484,7 +495,7 @@ def _reta(x: list, y: list, nome: str, c: Conta) -> tuple:
     if not sxy.is_Rational and _tamanho(sxy) <= PERTO * sp.sqrt(_tamanho(sxx) * _tamanho(syy)):
         exata = sp.Add(*(a * b for a, b in zip(ex, ey))) - sp.Add(*ex) * sp.Add(*ey) / len(ex)
         if sp.count_ops(exata) > MAX_NOS_PRODUTOS:
-            raise C.DominioIncerto(f"{nome}: não foi possível confirmar a covariância. Simplifique os dados.")
+            raise C.DominioIncerto(diz("estatistica.nao_possivel_confirmar_covariancia_simplifique", f"{nome}: não foi possível confirmar a covariância. Simplifique os dados.", nome=nome))
         sxy = C._confirmar_parcela(sp.expand(exata))
     inc = sxy / sxx
     inter = y[0] + (sp.Add(*ny) - inc * sp.Add(*nx)) / len(nx) - inc * x[0]
@@ -505,7 +516,7 @@ def _nula(exata, p, q) -> bool:
 def _confirmar_intercepto(inter, parcelas: list, nome: str):
     n = sp.N(inter, 55)
     if _tamanho(n) <= sp.Float("1e-20") * max(map(_tamanho, parcelas)):
-        raise C.DominioIncerto(f"{nome}: não foi possível confirmar o intercepto. Simplifique os dados.")
+        raise C.DominioIncerto(diz("estatistica.nao_possivel_confirmar_intercepto_simplifique", f"{nome}: não foi possível confirmar o intercepto. Simplifique os dados.", nome=nome))
     return n
 
 
@@ -514,36 +525,39 @@ def correlacao(args, c):
     if c.exata:
         _inc, _inter, r, constante = _reta(x, y, "correlacao", c)
         if constante:
-            raise C.ErroDeCalculo("correlacao: os valores de y são todos iguais")
+            raise C.ErroDeCalculo(diz("estatistica.correlacao_valores_todos_iguais", "correlacao: os valores de y são todos iguais"))
         return _g(r, U.SEM, a)
     _mx, _my, sxx, syy, sxy = _somas(x, y, c)
     for s, nome, dados in ((sxx, "x", x), (syy, "y", y)):
         if _nulo(s, dados):
-            raise C.ErroDeCalculo(f"correlacao: os valores de {nome} são todos iguais")
+            raise C.ErroDeCalculo(diz("estatistica.correlacao_valores_todos_iguais_2", f"correlacao: os valores de {nome} são todos iguais", nome=nome))
     r = sxy / sp.sqrt(sxx * syy)
     c.conferir([sp.Integer(1)], r, min(_folga(x, sxx), _folga(y, syy)))
     return _g(r, U.SEM, a)
 
 
 def regressao(args, c):
+    from .ajuste import sem_r2
     x, y, (dx, dy), a = _pares(args, "regressao", c)
     if c.exata:
         inclinacao, intercepto, r, constante = _reta(x, y, "regressao", c)
         r2 = sp.Integer(1) if constante else r ** 2
+        do_r2 = sem_r2("regressao") if constante else frozenset()
     else:
         mx, my, sxx, syy, sxy = _somas(x, y, c)
         if _nulo(sxx, x):
-            raise C.ErroDeCalculo("regressao: os valores de x são todos iguais")
+            raise C.ErroDeCalculo(diz("estatistica.regressao_valores_todos_iguais", "regressao: os valores de x são todos iguais"))
         inclinacao = sxy / sxx
         intercepto = my - inclinacao * mx
         r2 = sp.Integer(1)
-        if not _nulo(syy, y):
+        do_r2 = sem_r2("regressao") if _nulo(syy, y) else frozenset()
+        if not do_r2:
             r2 = sxy ** 2 / (sxx * syy)
             folga = min(_folga(x, sxx), _folga(y, syy))
             c.conferir([sp.Integer(1)], sxy / sp.sqrt(sxx * syy), folga)
             c.conferir([my, inclinacao * mx], intercepto, folga)
     return M.criar([[_g(inclinacao, tuple(b - e for b, e in zip(dy, dx)), a)], [_g(intercepto, dy, a)],
-                    [_g(r2, U.SEM, a)]])
+                    [_g(r2, U.SEM, frozenset(a) | do_r2)]])
 
 
 from .ajuste import ajusteexp, ajusteparabola  # noqa: E402 - o módulo usa os ajudantes daqui
@@ -563,5 +577,5 @@ APELIDOS = {"média": "media", "mean": "media", "median": "mediana", "mode": "mo
 
 def chamar(nome: str, args: list, verificar: bool = False, origem: bool = False):
     if not args:
-        raise C.ErroDeCalculo(f"{nome} pede ao menos um valor")
+        raise C.ErroDeCalculo(diz("estatistica.pede_menos_valor", f"{nome} pede ao menos um valor", nome=nome))
     return FUNCOES[nome](args, Conta(verificar, origem))

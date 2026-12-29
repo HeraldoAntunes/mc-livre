@@ -7,6 +7,7 @@
 // matriz em 2D (o `bmatrix` que o motor manda), tabela da faixa (até 50 linhas e "mostrar tudo"), complexo nas duas
 // formas (o motor já manda na forma escolhida), `±` como "x = 2 e x = −3", `→` (também numa definição e com matriz
 // simbólica) e texto. Campos do motor: docs/FORMATO.md 3.4 a 3.7. Funções puras; testes em testes/resultado.test.mjs.
+import { t } from '../textos.ts';
 
 export interface ColunaTabela {
   titulo?: string; titulo_latex?: string; unidade?: string | null; valores?: string[]; valores_latex?: string[];
@@ -92,15 +93,23 @@ export function desenhoDoResultado(b: BlocoResultado | undefined, conteudo = '',
   if (pergunta && b.mais_menos && Array.isArray(b.valores_latex) && b.valores_latex.length >= 2) {
     const nome = b.nome ? ladoEsquerdo(conteudo) : '';
     const [primeiro, ...resto] = b.valores_latex;
-    const ligacao = nome ? `\\;\\text{e}\\;${nome}=` : '\\;\\text{e}\\;';
+    const ligacao = `\\;\\text{${t('resultado.mais_menos_e')}}\\;${nome ? `${nome}=` : ''}`;
     return { latex: [primeiro, ...resto].join(ligacao), escondidas: 0 };
   }
   return b.valor_latex ? { latex: b.valor_latex, escondidas: 0 } : NADA;
 }
 
+/** A resposta em letras que não cabe na página, em linhas: cada solução do isolar numa, e a condição na última. Os pontos de quebra são os que o motor escreve, `\\ \\text{ ou }\\ ` e
+ *  `,\\quad\\text{se }`, em qualquer língua. Sem eles, ou se um deles está dentro de um grupo, fica como veio. */
+export function emLinhas(latex: string): string {
+  const partes = latex.split(/(?=\\ \\text\{ [^{}]+ \}\\ )|,(?=\\quad\\text\{)/);
+  const fechada = (p: string) => { let n = 0; for (const c of p.replace(/\\[{}]/g, '')) { if (c === '{') n++; else if (c === '}' && --n < 0) return false; } return n === 0; };
+  return partes.length < 2 || !partes.every(fechada) ? latex : `\\begin{array}{l}${partes.map((p) => `\\displaystyle ${p}`).join('\\\\[0.3em]')}\\end{array}`;
+}
+
 /** O aviso das linhas recolhidas, igual na tela (no botão) e no papel. */
 export function textoDasEscondidas(n: number): string {
-  return n === 1 ? 'mais 1 linha' : `mais ${n} linhas`;
+  return t('resultado.mais_linhas', { n });
 }
 
 /** Desfazer e Refazer (depois): o Ctrl+Z logo depois de abrir um arquivo volta a outro memorial, com os

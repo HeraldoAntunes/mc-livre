@@ -5,7 +5,7 @@
 // Mensagens no PDF e na impressão: Todas, Só as importantes ou Nenhuma (Arquivo → Configurar página).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { stripTypeScriptTypes } from 'node:module';
 import * as P from '../src/folha/mensagensPapel.ts';
 import { atender } from '../src/folha/agenteAberto.ts';
@@ -15,7 +15,7 @@ import { formulasDoTexto, idDaFormulaNoTexto } from '../src/folha/texto.ts';
 
 const ler = (n) => readFileSync(new URL(n, import.meta.url), 'utf8').replace(/\r/g, '');
 const fonte = ler('../src/folha/Folha.svelte'), css = ler('../src/global.css');
-const KELVIN = P.AVISOS_INFORMATIVOS[0];
+const KELVIN = 'temperatura em °C convertida para kelvin';
 const ALERTA = '⚠ não conferido: divida o intervalo ou confira à mão';
 const BLOCOS = {
   ok: { valor: '2', selo: 'conferido' }, simples: { valor: '3' }, kelvin: { valor: '293', aviso: KELVIN },
@@ -25,11 +25,11 @@ const BLOCOS = {
 };
 
 test('o aviso informativo é o do motor, e na dúvida o aviso é importante', () => {
-  assert.match(ler('../../motor/mc_motor/unidades.py'), new RegExp(`AVISO_KELVIN = "${KELVIN}"`));
+  assert.match(ler('../../motor/mc_motor/unidades.py'), new RegExp(`AVISO_KELVIN = diz\\("unidades.temperatura_convertida_kelvin", "${KELVIN}"`));
   const informam = Object.entries(BLOCOS).filter(([, b]) => P.soInformativo(b)).map(([n]) => n);
   assert.deepEqual(informam, ['kelvin']);
   assert.equal(P.soInformativo({ aviso: KELVIN }), false, 'sem resultado, não é só informação');
-  assert.equal(P.soInformativo({ aviso: `${P.LIDO_COM_E}2e+1 é 2*10^1. Para o número de Euler, escreva 2*e + 1`, valor: '20' }), true, 'como o número foi lido');
+  assert.equal(P.soInformativo({ aviso: `lido como potência de 10: 2e+1 é 2*10^1. Para o número de Euler, escreva 2*e + 1`, valor: '20' }), true, 'como o número foi lido');
   assert.equal(P.soInformativo({ aviso: KELVIN, valor: '1', erro: 'x' }), false);
 });
 
@@ -91,9 +91,9 @@ function montar(nivel, resposta = true, blocos = BLOCOS) {
     const document = { fonts: { ready: null }, documentElement: { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c) } } };
     const tick = async () => { if (perguntaPapel) return; }, calculoEmDia = async () => {}, tabelaToda = () => false, linhasDaTabela = () => 0,
       partirTabelas = (f) => ({ folha: f, pedacos: {} }), escondidas = () => new Set(fora), regiaoDesligada = () => false, todasAsSecoes = (f) => f,
-      ajustarFormulasNoPapel = async (_p, fazer) => { ordem.push([...classes].join()); return fazer(); }, ordem = [],
+      desenhado = async () => {}, ajustarFormulasNoPapel = async (_p, fazer) => { ordem.push([...classes].join()); return fazer(); }, ordem = [],
       gerarPdf = async () => { saidas.push(['pdf', [...classes].join()]); return [1]; }, escolherParaSalvar = async () => 'x', gravarNa = async () => {},
-      nomeDoPdf = () => 'a.pdf', cancelado = () => false, avisoDeSaida = (a, e) => a + e,
+      nomeDoPdf = () => 'a.pdf', nomeNaTela = (n) => n, cancelado = () => false, avisoDeSaida = (a, e) => a + e,
       window = { print: () => saidas.push(['impressão', [...classes].join()]) };
     ${['secoesDoPapel', 'comSecoesDaEscolha', 'marcasForaDoPapel', 'podeSairSemMarcas', 'comoNoPapel', 'exportarPdf', 'imprimir'].map(funcao).join('\n')}
     return { exportarPdf, imprimir, saidas, ordem, classes, situacao: () => situacao, pergunta: () => perguntaPapel, folha: () => folha, marcas: marcasForaDoPapel };`;

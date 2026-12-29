@@ -106,15 +106,21 @@ pub fn inventariar(base: &Path, rels: &[String]) -> std::io::Result<String> {
     Ok(texto)
 }
 
+/// O que está errado numa lista: a chave do texto (idiomas/<idioma>/janela.json) e a linha, quando há. Só a chave: o build.rs
+/// usa este arquivo sem o idioma.rs, e quem escreve a frase é o instalador.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Motivo { pub chave: &'static str, pub linha: Option<usize> }
+impl Motivo { fn so(chave: &'static str) -> Self { Motivo { chave, linha: None } } }
+
 pub struct Entrada { pub resumo: String, pub tamanho: u64, pub caminho: String }
 
 /// Lê um inventário. Recusa linha fora do formato e caminho que sai da pasta (absoluto, com `..` ou com `:`).
-pub fn ler_inventario(texto: &str) -> Result<Vec<Entrada>, String> {
+pub fn ler_inventario(texto: &str) -> Result<Vec<Entrada>, Motivo> {
     let mut out = Vec::new();
     for (i, linha) in texto.lines().enumerate() {
         let linha = linha.trim_end_matches('\r');
         if linha.is_empty() { continue; }
-        let estranha = || format!("linha {} do inventário fora do formato", i + 1);
+        let estranha = || Motivo { chave: "resumo.linha_inventario_fora_formato", linha: Some(i + 1) };
         let (resumo, resto) = linha.split_once("  ").ok_or_else(estranha)?;
         let (tamanho, caminho) = resto.split_once("  ").ok_or_else(estranha)?;
         let tamanho: u64 = tamanho.parse().map_err(|_| estranha())?;
@@ -123,11 +129,11 @@ pub fn ler_inventario(texto: &str) -> Result<Vec<Entrada>, String> {
         let partes: Vec<&str> = caminho.split(['/', '\\']).collect();
         if caminho.is_empty() || caminho.contains(':') || caminho.starts_with(['/', '\\'])
             || partes.iter().any(|p| p.is_empty() || *p == "." || *p == "..") {
-            return Err(format!("linha {} do inventário com um caminho fora da pasta", i + 1));
+            return Err(Motivo { chave: "resumo.linha_inventario_caminho_fora_pasta", linha: Some(i + 1) });
         }
         out.push(Entrada { resumo, tamanho, caminho: caminho.replace('\\', "/") });
     }
-    if out.is_empty() { return Err("o inventário está vazio".into()); }
+    if out.is_empty() { return Err(Motivo::so("resumo.inventario_vazio")); }
     Ok(out)
 }
 
@@ -144,34 +150,34 @@ pub fn fechar_inventario(corpo: &str) -> String {
 
 /// Lê um inventário que tem de terminar na linha de fim: confere a contagem e o resumo do texto acima dela e só então
 /// lê as entradas (ler_inventario).
-pub fn ler_inventario_fechado(texto: &str) -> Result<Vec<Entrada>, String> {
-    let cortado = || "a lista termina antes da linha de fim (cortada ou de outra montagem)".to_string();
+pub fn ler_inventario_fechado(texto: &str) -> Result<Vec<Entrada>, Motivo> {
+    let cortado = || Motivo::so("resumo.lista_termina_antes_linha_fim");
     let sem_quebra = texto.strip_suffix('\n').ok_or_else(cortado)?;
     let inicio = sem_quebra.rfind('\n').map_or(0, |i| i + 1);
     let (corpo, fim) = (&texto[..inicio], &sem_quebra[inicio..]);
     let campos: Vec<&str> = fim.split("  ").collect();
     let [FIM, linhas, resumo] = campos[..] else { return Err(cortado()) };
     if linhas.parse::<usize>().ok() != Some(corpo.lines().count()) || corpo.split('\n').any(|l| l.ends_with('\r')) {
-        return Err("a linha de fim não confere com o número de linhas da lista (cortada ou mudada)".into());
+        return Err(Motivo::so("resumo.linha_fim_confere_numero_linhas"));
     }
     if resumo != sha256(corpo.as_bytes()) {
-        return Err("a linha de fim não confere com o resumo da lista (cortada ou mudada)".into());
+        return Err(Motivo::so("resumo.linha_fim_confere_resumo_lista"));
     }
     let entradas = ler_inventario(corpo)?;
-    if entradas.len() != corpo.lines().count() { return Err("a lista tem linha vazia".into()); }
+    if entradas.len() != corpo.lines().count() { return Err(Motivo::so("resumo.lista_linha_vazia")); }
     Ok(entradas)
 }
 
 /// Confere cada arquivo do inventário dentro de `base`: existe, tem o tamanho e o resumo. Devolve o primeiro que falta
-/// ou não confere (caminho relativo e o porquê).
+/// ou não confere (caminho relativo e a chave do porquê).
 pub fn conferir(base: &Path, entradas: &[Entrada]) -> Result<(), (String, &'static str)> {
     for e in entradas {
         let p = base.join(&e.caminho);
-        if !p.is_file() { return Err((e.caminho.clone(), "falta")); }
+        if !p.is_file() { return Err((e.caminho.clone(), "resumo.falta")); }
         match do_arquivo(&p) {
-            Err(_) => return Err((e.caminho.clone(), "não se lê")),
-            Ok((t, _)) if t != e.tamanho => return Err((e.caminho.clone(), "está incompleto (tamanho diferente)")),
-            Ok((_, r)) if r != e.resumo => return Err((e.caminho.clone(), "está diferente do pacote")),
+            Err(_) => return Err((e.caminho.clone(), "resumo.nao_le")),
+            Ok((t, _)) if t != e.tamanho => return Err((e.caminho.clone(), "resumo.incompleto_tamanho_diferente")),
+            Ok((_, r)) if r != e.resumo => return Err((e.caminho.clone(), "resumo.diferente_pacote")),
             Ok(_) => {}
         }
     }

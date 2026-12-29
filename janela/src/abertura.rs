@@ -14,9 +14,9 @@ use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
-pub const ETAPA_MOTOR: &str = "Abrindo o motor de cálculo…";
-pub const ETAPA_FOLHA: &str = "Preparando a folha…";
-pub const DESCRICAO: &str = "Memória de cálculo livre";
+// os textos vêm do catálogo, no idioma que o main.rs decidiu antes de mostrar a tela
+fn descricao() -> &'static str { crate::idioma::t("abertura.memoria_calculo_livre") }
+fn etapa_de_novo() -> &'static str { crate::idioma::t("abertura.folha_demorou") }
 /// Tamanho do cartão em pixels lógicos (96 dpi).
 pub const LARGURA: i32 = 460;
 pub const ALTURA: i32 = 252;
@@ -24,7 +24,8 @@ pub const ALTURA: i32 = 252;
 pub const FADE_MS: u32 = 220;
 /// Uma volta da barra, em ms.
 pub const VOLTA_MS: u32 = 1600;
-/// Segurança: a tela nunca fica mais que isto (a janela principal já está por baixo).
+/// Segurança: a tela nunca fica mais que isto (a janela principal já está por baixo). Só se estende, uma vez, quando a
+/// folha não apareceu nesse tempo e a página está sendo carregada de novo.
 pub const LIMITE_MS: u32 = 25_000;
 
 static JANELA: AtomicIsize = AtomicIsize::new(0);
@@ -32,6 +33,7 @@ static ESCALA: AtomicU32 = AtomicU32::new(96);
 static MOTOR_PRONTO: AtomicBool = AtomicBool::new(false);
 static FOLHA_PRONTA: AtomicBool = AtomicBool::new(false);
 static SUMIR: AtomicBool = AtomicBool::new(false);
+static DE_NOVO: AtomicBool = AtomicBool::new(false);
 static ESCURO: AtomicBool = AtomicBool::new(false);
 static INICIO: OnceLock<Instant> = OnceLock::new();
 static FADE: Mutex<Option<Instant>> = Mutex::new(None);
@@ -112,10 +114,25 @@ pub fn alfa_do_fade(t_ms: u32) -> u8 {
 }
 
 /// A etapa que aparece: o motor primeiro; com ele pronto, a folha.
-pub fn etapa_atual(motor_pronto: bool) -> &'static str { if motor_pronto { ETAPA_FOLHA } else { ETAPA_MOTOR } }
+pub fn etapa_atual(motor_pronto: bool) -> &'static str {
+    if motor_pronto { crate::idioma::t("abertura.preparando_folha") } else { crate::idioma::t("abertura.abrindo_motor_calculo") }
+}
 
 /// A tela sai quando as duas coisas ficaram prontas (a folha pintou e o motor respondeu ou falhou).
 pub fn pode_sumir(motor_pronto: bool, folha_pronta: bool) -> bool { motor_pronto && folha_pronta }
+
+/// O que fazer com a folha que não apareceu: `ms` desde o começo; `de_novo`, se a página já foi carregada outra vez.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Espera { Seguir, Recarregar, Avisar, Fim }
+pub fn espera_da_folha(ms: u32, pintou: bool, de_novo: bool) -> Espera {
+    if pintou { Espera::Fim }
+    else if !de_novo && ms >= LIMITE_MS { Espera::Recarregar }
+    else if de_novo && ms >= 2 * LIMITE_MS { Espera::Avisar }
+    else { Espera::Seguir }
+}
+
+/// Até quando o cartão fica: o dobro do tempo quando a página foi carregada de novo.
+pub fn limite_do_cartao(de_novo: bool) -> u32 { if de_novo { 2 * LIMITE_MS } else { LIMITE_MS } }
 
 /// Canto de cima à esquerda do cartão de `l` x `a`, centrado em (`cx`, `cy`) e inteiro dentro da área de trabalho.
 pub fn posicao(area: (i32, i32, i32, i32), centro: Option<(i32, i32)>, l: i32, a: i32) -> (i32, i32) {
@@ -126,19 +143,16 @@ pub fn posicao(area: (i32, i32, i32, i32), centro: Option<(i32, i32)>, l: i32, a
     (x, y)
 }
 
-/// Texto da caixa de aviso quando algo falha (nossas palavras, em português, dizendo o que fazer).
+/// Texto da caixa de aviso quando algo falha (nossas palavras, no idioma da tela, dizendo o que fazer).
 pub fn mensagem(falha: Falha) -> &'static str {
     match falha {
-        Falha::Janela => "O MC Livre não conseguiu abrir a janela.\n\nFeche este aviso e abra o MC Livre de novo. Se \
-            acontecer outra vez, reinicie o computador. Se ainda assim não abrir, confira se o Microsoft Edge WebView2 \
-            está instalado.\n\nSeus arquivos não foram afetados.",
-        Falha::Motor => "O motor de cálculo do MC Livre não abriu.\n\nA folha vai abrir, mas as contas não serão \
-            calculadas. Feche o MC Livre e abra de novo. Se acontecer outra vez, baixe o programa de novo: a pasta \
-            mc-motor precisa estar ao lado do MCLivre.exe.\n\nSeus arquivos não foram afetados.",
+        Falha::Janela => crate::idioma::t("abertura.nao_mc_livre_conseguiu_abrir"),
+        Falha::Folha => crate::idioma::t("abertura.folha_nao_apareceu"),
+        Falha::Motor => crate::idioma::t("abertura.motor_calculo_mc_livre_abriu"),
     }
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Falha { Janela, Motor }
+pub enum Falha { Janela, Motor, Folha }
 
 // ---------------------------------------------------------------- a janela (Windows)
 
@@ -267,6 +281,20 @@ pub fn folha_pronta() {
     talvez_sumir();
 }
 
+/// Vigia a folha: a janela às vezes nascia branca, sem mensagem, e não se recuperava. Passado o limite, carrega a página de novo uma
+/// vez; se ainda assim nada aparece, avisa. Numa thread própria; quando a folha pinta, acaba.
+pub fn vigiar_folha(recarregar: impl Fn() + Send + 'static) {
+    std::thread::spawn(move || loop {
+        let ms = ms_desde(*INICIO.get_or_init(Instant::now));
+        match espera_da_folha(ms, FOLHA_PRONTA.load(Ordering::SeqCst), DE_NOVO.load(Ordering::SeqCst)) {
+            Espera::Seguir => std::thread::sleep(std::time::Duration::from_millis(200)),
+            Espera::Recarregar => { DE_NOVO.store(true, Ordering::SeqCst); avisar_janela(WM_APP_ETAPA); recarregar(); }
+            Espera::Avisar => { falhar(Falha::Folha); return; }
+            Espera::Fim => return,
+        }
+    });
+}
+
 fn talvez_sumir() {
     if pode_sumir(MOTOR_PRONTO.load(Ordering::SeqCst), FOLHA_PRONTA.load(Ordering::SeqCst)) { sumir(); }
 }
@@ -354,7 +382,8 @@ unsafe extern "system" fn processar(h: isize, m: u32, w: usize, l: isize) -> isi
         WM_PAINT => { pintar(h); 0 }
         WM_TIMER => {
             let inicio = *INICIO.get_or_init(Instant::now);
-            if ms_desde(inicio) > LIMITE_MS { sumir(); }
+            // a folga de 1 s deixa o vigia decidir antes se a página será carregada de novo
+            if ms_desde(inicio) > limite_do_cartao(DE_NOVO.load(Ordering::SeqCst)) + 1000 { sumir(); }
             let fade = *FADE.lock().unwrap();
             if let Some(f) = fade {
                 let alfa = alfa_do_fade(ms_desde(f));
@@ -446,12 +475,12 @@ unsafe fn pintar(h: isize) {
     if icone != 0 { DrawIconEx(dc, mx, my, icone, lado, lado, 0, 0, 3 /* DI_NORMAL */); DestroyIcon(icone); }
     let tx = mx + lado + px(20);
     texto(dc, "MC Livre", Retangulo { esq: tx, topo: my - px(2), dir: l - px(28), baixo: my + px(36) }, 30, 600, c.texto, false);
-    texto(dc, DESCRICAO, Retangulo { esq: tx, topo: my + px(36), dir: l - px(28), baixo: my + px(60) }, 14, 400, c.texto2, false);
+    texto(dc, descricao(), Retangulo { esq: tx, topo: my + px(36), dir: l - px(28), baixo: my + px(60) }, 14, 400, c.texto2, false);
     // embaixo: a etapa à esquerda, a versão discreta à direita e a barra fina
     let base = a - px(38);
-    let etapa = etapa_atual(MOTOR_PRONTO.load(Ordering::SeqCst));
+    let etapa = if DE_NOVO.load(Ordering::SeqCst) { etapa_de_novo() } else { etapa_atual(MOTOR_PRONTO.load(Ordering::SeqCst)) };
     texto(dc, etapa, Retangulo { esq: mx, topo: base - px(28), dir: l - px(120), baixo: base - px(6) }, 12, 400, c.texto2, false);
-    texto(dc, &format!("versão {}", env!("CARGO_PKG_VERSION")),
+    texto(dc, &crate::idioma::diz!("abertura.versao", valor = env!("CARGO_PKG_VERSION")),
         Retangulo { esq: l - px(150), topo: base - px(28), dir: l - mx, baixo: base - px(6) }, 11, 400, c.texto3, true);
     let (bx, bl, ba) = (mx, l - 2 * mx, px(3).max(2));
     pilula(dc, Retangulo { esq: bx, topo: base, dir: bx + bl, baixo: base + ba }, c.trilho);
@@ -537,6 +566,21 @@ mod testes {
         assert!(pode_sumir(true, true));
     }
 
+    // a primeira abertura em branco: uma tentativa de carregar de novo, depois o aviso, e nunca com a folha já na tela
+    #[test]
+    fn folha_que_nao_aparece_carrega_de_novo_uma_vez_e_depois_avisa() {
+        assert_eq!(espera_da_folha(0, false, false), Espera::Seguir);
+        assert_eq!(espera_da_folha(LIMITE_MS - 1, false, false), Espera::Seguir);
+        assert_eq!(espera_da_folha(LIMITE_MS, false, false), Espera::Recarregar);
+        assert_eq!(espera_da_folha(LIMITE_MS, false, true), Espera::Seguir);
+        assert_eq!(espera_da_folha(2 * LIMITE_MS, false, true), Espera::Avisar);
+        for (ms, de_novo) in [(0, false), (LIMITE_MS, false), (2 * LIMITE_MS, true), (u32::MAX, true)] {
+            assert_eq!(espera_da_folha(ms, true, de_novo), Espera::Fim);
+        }
+        assert_eq!((limite_do_cartao(false), limite_do_cartao(true)), (LIMITE_MS, 2 * LIMITE_MS));
+        assert!(mensagem(Falha::Folha).contains("abra de novo") && mensagem(Falha::Folha).contains("não foram afetados"));
+    }
+
     #[test]
     fn cartao_centrado_e_dentro_da_tela() {
         let area = (0, 0, 1920, 1040);
@@ -549,11 +593,11 @@ mod testes {
 
     #[test]
     fn textos_em_portugues_sem_travessao() {
-        for t in [ETAPA_MOTOR, ETAPA_FOLHA, DESCRICAO, mensagem(Falha::Janela), mensagem(Falha::Motor)] {
+        for t in [etapa_atual(false), etapa_atual(true), etapa_de_novo(), descricao(), mensagem(Falha::Janela), mensagem(Falha::Motor), mensagem(Falha::Folha)] {
             assert!(!t.contains('—') && !t.contains('–'), "travessão em {t}");
             assert!(!t.contains("  "), "espaço duplo em {t}");
         }
-        assert!(ETAPA_MOTOR.ends_with('…') && ETAPA_FOLHA.ends_with('…'));
+        assert!(etapa_atual(false).ends_with('…') && etapa_atual(true).ends_with('…'));
         assert!(mensagem(Falha::Janela).contains("não foram afetados"));
         assert!(mensagem(Falha::Motor).contains("mc-motor"));
     }

@@ -5,6 +5,7 @@
   Arquivo → Modelos prontos (modelos.ts): escolher um abre um memorial novo com ele.
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
   import { onMount } from "svelte";
   import Icone from "../Icone.svelte";
   import { MODELOS_PRONTOS } from "../modelos";
@@ -18,16 +19,16 @@
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") { e.preventDefault(); fechar(); } }} />
 
 <div class="fundo" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) fechar(); }}>
-  <div class="caixa" role="dialog" tabindex="-1" aria-label="Modelos prontos">
-    <h2>Modelos prontos</h2>
-    <p>Folhas de exemplo com dados inventados. Abrem como um memorial novo: mude à vontade.</p>
+  <div class="caixa" role="dialog" tabindex="-1" aria-label={t('modelos.modelos_prontos')}>
+    <h2>{t('modelos.modelos_prontos')}</h2>
+    <p>{t('modelos.folhas_exemplo_dados_inventados_abrem')}</p>
     <ul bind:this={lista}>
       {#each MODELOS_PRONTOS as m (m.id)}
         <li><button onclick={() => abrir(TEXTOS[`../../modelos/${m.id}.mcl`], m.titulo)}>
           <Icone nome={m.icone} tamanho={24} /><span><b>{m.titulo}</b><small>{m.descricao}</small></span></button></li>
       {/each}
     </ul>
-    <div class="acoes"><button onclick={fechar}>Fechar</button></div>
+    <div class="acoes"><button onclick={fechar}>{t('modelos.fechar')}</button></div>
   </div>
 </div>
 

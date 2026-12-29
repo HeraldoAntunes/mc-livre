@@ -32,7 +32,7 @@ def test_o_celsius_composto_vale_como_o_kelvin():
 def test_a_temperatura_absoluta_no_produto_continua_com_aviso():
     r = ultima(*CALOR, "m*c*T_2 = [kJ]")
     assert r.valor == "295,65718" and r.aviso == "temperatura em °C convertida para kelvin"
-    assert "peça em K ou Δ°C" in ultima("0,5 [°C/W]*100 [W] = [°C]").aviso
+    assert "Se é uma diferença, peça em [Δ°C]" in ultima("0,5 [°C/W]*100 [W] = [°C]").aviso and ultima("0,5 [°C/W]*100 [W] = [Δ°C]").valor == "50"
 
 
 @pytest.mark.parametrize("linha", ["n := 1750 [rpm]", "188 [rad/s] = [rpm]", "n := 3 [RPM]"])

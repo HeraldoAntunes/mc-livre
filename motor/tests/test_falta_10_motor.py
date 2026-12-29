@@ -146,7 +146,7 @@ def test_faixa_como_argumento_inteiro_continua_igual():
 @pytest.mark.parametrize("formulas, trecho", [
     (("x := 1..3", "y := 1..2", "x * y ->"), "tamanhos diferentes"),
     (("x := 1..3", "x ± 1 ->"), "não junta faixa e ±"),
-    (("x := 1..3", "x - max(x) ->"), "ao mesmo tempo"),
+    (("x := 1..3", "x - media(x) ->"), "ao mesmo tempo"),
     (("x := 1..300", "x * y ->"), "faixa longa demais"),
 ])
 def test_faixa_e_mais_menos_no_seta_explicam(formulas, trecho):

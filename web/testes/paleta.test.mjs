@@ -190,3 +190,20 @@ test('botão 3D: acende e insere o modelo de superfície no ponto', async () => 
 function folhaSvelte3d() {
   return readFileSync(new URL('../src/folha/Folha.svelte', import.meta.url), 'utf8');
 }
+
+import { latexParaTela, latexParaNeutro, linearParaTela, linearParaNeutro } from '../src/sintaxe.ts';
+
+test('ano tem dica de duração e conserva a mesma escrita no arquivo em todos os idiomas', () => {
+  const ano = PALETA.grupos.find((g) => g.id === 'unidades').botoes.find((b) => b.id === 'ano');
+  assert.equal(ano?.rotulo, 'ano');
+  assert.match(ano.latex, /\\mathrm\{ano\}/);
+  for (const idioma of ['pt-BR', 'en', 'es', 'ru', 'zh']) {
+    const textos = JSON.parse(readFileSync(join(web, '..', 'idiomas', idioma, 'paleta.json'), 'utf8'));
+    const dica = textos['unidades.ano.dica'];
+    assert.match(dica, /365.*8760/);
+    if (idioma === 'pt-BR') assert.equal(dicaDo(ano), dica);
+    assert.equal(latexParaNeutro(latexParaTela(ano.exemplo, idioma), idioma), ano.exemplo);
+    const conta = 'ano := 1600 [mm/ano]';
+    assert.equal(linearParaNeutro(linearParaTela(conta, idioma), idioma), conta);
+  }
+});

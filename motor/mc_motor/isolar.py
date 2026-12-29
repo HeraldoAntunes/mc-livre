@@ -20,6 +20,7 @@ from functools import lru_cache
 import mpmath
 import sympy as sp
 
+from .mensagens import Molde, diz, frase, nem
 from . import calculo as C
 from . import linear as L
 from . import matrizes as M
@@ -27,9 +28,9 @@ from . import simbolico as S
 from . import textos as T
 from . import unidades as U
 
-USO = "isolar(equação; letra), como em isolar(F = m·a; a)"
-NAO_SEI = "não consigo isolar {x} nesta equação: use resolver(equação; {x}; chute), que dá o número"
-SEM_SOLUCAO = "a equação não tem solução real"
+USO = diz("isolar.isolar_equacao_letra_como_isolar", "isolar(equação; letra), como em isolar(F = m·a; a)")
+NAO_SEI = Molde("isolar.nao_consigo_isolar_nesta_equacao", "não consigo isolar {x} nesta equação: use resolver(equação; {x}; chute), que dá o número")
+SEM_SOLUCAO = diz("isolar.nao_equacao_solucao_real", "a equação não tem solução real")
 FUNCOES = {"sin", "cos", "tan", "cot", "sec", "csc", "asin", "acos", "atan", "sinh", "cosh", "tanh", "asinh", "acosh", "atanh",
            "exp", "ln", "log", "sqrt", "root", "abs"}
 MAX_PASSOS = 24
@@ -96,35 +97,35 @@ def _ler(no, amb):
     """(equação, letra), conferidas. **A regra das letras mora aqui**: em isolar, um nome com valor na folha continua letra. No
     resto do → ele entra com o valor."""
     if len(no.args) != 2:
-        raise C.ErroDeCalculo(f"isolar pede {USO}")
+        raise C.ErroDeCalculo(diz("isolar.isolar_pede", f"isolar pede {USO}", USO=USO))
     equacao, letra = _sem_parenteses(no.args[0]), _sem_parenteses(no.args[1])
     if not (isinstance(equacao, L.Operacao) and equacao.op == "="):
-        raise C.ErroDeCalculo(f"isolar pede uma equação, com = no meio: {USO}")
+        raise C.ErroDeCalculo(diz("isolar.isolar_pede_equacao_meio", f"isolar pede uma equação, com = no meio: {USO}", USO=USO))
     if not isinstance(letra, L.Nome):
-        raise C.ErroDeCalculo(f"isolar pede uma letra no segundo lugar: {USO}")
+        raise C.ErroDeCalculo(diz("isolar.isolar_pede_letra_segundo_lugar", f"isolar pede uma letra no segundo lugar: {USO}", USO=USO))
     if S._contar(equacao) > S.MAX_NOS:
-        raise C.ErroDeCalculo("equação grande demais para o isolar (mais de 500 partes)")
+        raise C.ErroDeCalculo(diz("isolar.equacao_grande_demais_isolar_500", "equação grande demais para o isolar (mais de 500 partes)"))
     x = letra.nome
     if x in C.CONSTANTES and x not in amb.nomes:
-        raise C.ErroDeCalculo(f"{x} é uma constante ({C.CONSTANTES_DESCRICAO.get(x, 'número pi')}), não uma letra livre: use outro nome")
+        raise C.ErroDeCalculo(diz("isolar.nao_constante_letra_livre_use", f"{x} é uma constante ({C.CONSTANTES_DESCRICAO.get(x, 'número pi')}), não uma letra livre: use outro nome", x=x, pi=C.CONSTANTES_DESCRICAO.get(x, 'número pi')))
     for n in C._nos(equacao):
         if isinstance(n, L.Nome) and n.nome in ("i", "j") and n.nome not in amb.nomes:
-            raise C.ErroDeCalculo(f"isolar trabalha com números reais, e {n.nome} é a unidade imaginária: use outro nome")
+            raise C.ErroDeCalculo(diz("isolar.isolar_trabalha_numeros_reais_unidade", f"isolar trabalha com números reais, e {n.nome} é a unidade imaginária: use outro nome", nome=n.nome))
         if isinstance(n, (L.Nome, L.Chamada)) and n.nome in amb.nomes:
             valor = amb.nomes[n.nome][1]
             if isinstance(n, L.Chamada) or isinstance(valor, C._Funcao):
-                raise C.ErroDeCalculo(f"{n.nome} é uma função da folha: no isolar, escreva a conta dela na equação")
+                raise C.ErroDeCalculo(diz("isolar.funcao_folha_isolar_escreva_conta", f"{n.nome} é uma função da folha: no isolar, escreva a conta dela na equação", nome=n.nome))
             if isinstance(valor, T.Texto) or (isinstance(valor, M.Matriz) and not valor.lista):
-                raise C.ErroDeCalculo(f"{n.nome} é um {'texto' if isinstance(valor, T.Texto) else 'vetor ou matriz'}: isolar trabalha "
-                                      "com letras que valem um número")
+                raise C.ErroDeCalculo(diz("isolar.nao_e_numero." + ("texto" if isinstance(valor, T.Texto) else "matriz"), f"{n.nome} é um {'texto' if isinstance(valor, T.Texto) else 'vetor ou matriz'}: isolar trabalha "
+                                      "com letras que valem um número", nome=n.nome))
         elif isinstance(n, L.Chamada) and C.nome_oficial(n.nome) not in FUNCOES:
-            raise C.ErroDeCalculo(f"isolar não trabalha com {n.nome}")
+            raise C.ErroDeCalculo(diz("isolar.nao_isolar_trabalha", f"isolar não trabalha com {n.nome}", nome=n.nome))
         elif isinstance(n, (L.MatrizLiteral, L.Indice, L.Faixa, L.MaisMenos, L.Texto, L.Nao, L.Fatorial)):
-            raise C.ErroDeCalculo("isolar trabalha com contas de números: + − · / ^, raiz, exp, ln e as trigonométricas")
+            raise C.ErroDeCalculo(diz("isolar.isolar_trabalha_contas_numeros_raiz", "isolar trabalha com contas de números: + − · / ^, raiz, exp, ln e as trigonométricas"))
         elif isinstance(n, L.Operacao) and n is not equacao and n.op not in ("+", "-", "*", "/", "^"):
-            raise C.ErroDeCalculo("isolar pede uma equação só, sem comparações dentro dela")
+            raise C.ErroDeCalculo(diz("isolar.isolar_pede_equacao_so_sem", "isolar pede uma equação só, sem comparações dentro dela"))
     if not any(isinstance(n, L.Nome) and n.nome == x for n in C._nos(equacao)):
-        raise C.ErroDeCalculo(f"a letra {x} não aparece na equação")
+        raise C.ErroDeCalculo(diz("isolar.nao_letra_aparece_equacao", f"a letra {x} não aparece na equação", x=x))
     return equacao, x
 
 
@@ -164,7 +165,7 @@ class _DaEquacao(S._Conversor):
         if nome == "root" and len(args) == 2:
             n = args[1]
             if not (n.is_Integer and 2 <= n <= 60):
-                raise C.ErroDeCalculo("isolar pede raiz de índice inteiro, de 2 a 60")
+                raise C.ErroDeCalculo(diz("isolar.isolar_pede_raiz_indice_inteiro", "isolar pede raiz de índice inteiro, de 2 a 60"))
             if n % 2:
                 return RaizReal(u, n)
             self.dominio.append(Condicao("≥", u))
@@ -397,10 +398,10 @@ class _Isolador:
         """f(x) = 0, com x em mais de um lugar: fatores de grau 1 ou 2 em x, ou numa parte que contém todos os x."""
         numerador = sp.expand(sp.fraction(sp.together(f))[0])
         if numerador == 0:
-            raise C.ErroDeCalculo(f"a equação vale para qualquer valor de {self.x.name} em que os dois lados existem")
+            raise C.ErroDeCalculo(diz("isolar.equacao_vale_qualquer_valor_dois", f"a equação vale para qualquer valor de {self.x.name} em que os dois lados existem", name=self.x.name))
         if not numerador.has(self.x):
             v = _vale("≠", sp.factor(numerador))
-            raise C.ErroDeCalculo(SEM_SOLUCAO if v else f"a letra {self.x.name} some da equação: não há o que isolar")
+            raise C.ErroDeCalculo(SEM_SOLUCAO if v else diz("isolar.letra_some_equacao_ha_isolar", f"a letra {self.x.name} some da equação: não há o que isolar", name=self.x.name))
         try:
             k, fatores = sp.factor_list(numerador)
         except (sp.PolynomialError, NotImplementedError):
@@ -524,7 +525,7 @@ def _resolver(equacao, nome: str, proprios: frozenset, ocupados: frozenset) -> t
         raise C.ErroDeCalculo(NAO_SEI.format(x=nome))
     for s in saida:
         if s.valor.has(sp.I, sp.nan, sp.zoo, sp.oo) or not _confere(esq, dir_, x, s, inteiro):
-            raise C.ErroDeCalculo(f"não consegui conferir a resposta de isolar {nome}: use resolver(equação; {nome}; chute)")
+            raise C.ErroDeCalculo(diz("isolar.nao_consegui_conferir_resposta_isolar", f"não consegui conferir a resposta de isolar {nome}: use resolver(equação; {nome}; chute)", nome=nome))
     return tuple(saida), inteiro
 
 
@@ -535,14 +536,14 @@ def solucoes(no, amb, prazo: float | None = None, livres=()) -> tuple:
     try:
         return S.com_prazo(lambda: _resolver(equacao, x, proprios, frozenset(n for n in _INTEIROS if n in amb.nomes)), prazo)
     except S.NaoSimbolico as e:
-        raise C.ErroDeCalculo(str(e)) from None
+        raise C.ErroDeCalculo(frase(e)) from None
     except (RecursionError, MemoryError):
-        raise C.ErroDeCalculo("a equação ficou grande demais para o isolar") from None
+        raise C.ErroDeCalculo(diz("isolar.equacao_ficou_grande_demais_isolar", "a equação ficou grande demais para o isolar")) from None
 
 
 # ---------- os valores da folha ----------
 
-SO_REAIS = "{} vale um número complexo, e a fórmula do isolar só vale para letras reais"
+SO_REAIS = Molde("isolar.vale_numero_complexo_formula_isolar", "{} vale um número complexo, e a fórmula do isolar só vale para letras reais", "valor")
 
 
 def _nomes(no) -> list:
@@ -639,7 +640,7 @@ def mostrar(r, no, amb, opcoes: dict, livres=()) -> None:
     forma = S.em_decimal if opcoes.get("simbolico") == "decimal" else lambda e: e
     nos = [escritor.no(forma(s.valor)) for s in todas]
     if sum(map(S._contar, nos)) > S.MAX_RESULTADO:
-        raise C.ErroDeCalculo("a resposta ficou grande demais para mostrar")
+        raise C.ErroDeCalculo(diz("isolar.resposta_ficou_grande_demais_mostrar", "a resposta ficou grande demais para mostrar"))
     r.valor = expr_linear(nos[0]) if len(nos) == 1 else expr_linear(L.MatrizLiteral(tuple((n,) for n in nos)))
     r.dimensao = None if len(nos) == 1 else [len(nos), 1]
     comuns = [c for c in todas[0].condicoes if all(c in s.condicoes for s in todas)]
@@ -660,13 +661,13 @@ def mostrar(r, no, amb, opcoes: dict, livres=()) -> None:
     complexas = [n for n in _nao_reais(no, amb) if n not in livres]
     gerais += [(f"{n} real", f"{expr_latex(L.Nome(n))}\\text{{ real}}") for n in complexas]
     r.valor_latex = "\\ \\text{ ou }\\ ".join(partes) + (",\\quad\\text{se }" + ",\\ ".join(b for _a, b in gerais) if gerais else "")
-    r.condicoes = [a for a, _b in gerais] + [f"{a} ({'soluções' if len(k) > 1 else 'solução'} {' e '.join(k)})" for a, k in textos.items()] or None
+    r.condicoes = [a for a, _b in gerais] + [f"{a} ({diz("isolar.solucoes", 'soluções') if len(k) > 1 else diz("isolar.solucao", 'solução')} {' e '.join(k)})" for a, k in textos.items()] or None
     r.tipo_valor = "simbolico"
     quebradas = dict.fromkeys(q for s in todas for q in quebra(s, amb, escritor))
     if complexas:
         r.aviso = SO_REAIS.format(complexas[0])
     elif quebradas:
-        r.aviso = "com os valores da folha, não vale a condição " + " nem ".join(quebradas)
+        r.aviso = diz("isolar.valores_folha_vale_condicao", "com os valores da folha, não vale a condição " + " nem ".join(quebradas), quebradas=nem(quebradas))
 
 
 def quebra(s: Solucao, amb, escritor=None, locais=None) -> list:
@@ -690,7 +691,7 @@ def _falsa(rel, e, amb, escritor, locais=None) -> bool:
                 sinal = C._sinal_lateral(v)
                 certo = None if sinal is None else sinal != 0 if rel == "≠" else sinal > 0 if rel == ">" else sinal >= 0
             if certo is None:
-                raise C.ErroDeCalculo("a condição do isolar depende do ponto")
+                raise C.ErroDeCalculo(diz("isolar.condicao_isolar_depende_ponto", "a condição do isolar depende do ponto"))
             if not certo:
                 return True
             continue
@@ -712,13 +713,13 @@ def numerico(no, amb, locais):
     for _base, expoente in _potencias_em_letra(no):
         n = C._num(C.avaliar_grandeza(expoente, amb, locais)).valor
         if n.is_integer and n.is_even:
-            raise C.ErroDeCalculo(f"com este expoente par, a equação tem também a solução negativa: escreva o número no expoente, como em x^{n}")
+            raise C.ErroDeCalculo(diz("isolar.expoente_par_equacao_tambem_solucao", f"com este expoente par, a equação tem também a solução negativa: escreva o número no expoente, como em x^{n}", n=n))
     if any(s.valor.has(inteiro) for s in todas):
-        raise C.ErroDeCalculo(f"há infinitas soluções, uma para cada {inteiro.name} inteiro: veja a fórmula com →")
+        raise C.ErroDeCalculo(diz("isolar.ha_infinitas_solucoes_cada_inteiro", f"há infinitas soluções, uma para cada {inteiro.name} inteiro: veja a fórmula com →", name=inteiro.name))
     escritor, valores = _Escritor(amb), []
     for s in todas:
         ruins = quebra(s, amb, escritor, locais)
         if ruins:
-            raise C.ErroDeCalculo(f"com os valores da folha, não vale a condição {' nem '.join(ruins)} do isolar")
+            raise C.ErroDeCalculo(diz("isolar.valores_folha_vale_condicao_isolar", f"com os valores da folha, não vale a condição {' nem '.join(ruins)} do isolar", ruins=nem(ruins)))
         valores.append(C._num(C.avaliar_grandeza(escritor.no(s.valor), amb, locais)))
     return valores[0] if len(valores) == 1 else M.criar([[v] for v in valores])

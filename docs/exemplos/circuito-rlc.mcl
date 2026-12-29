@@ -53,6 +53,11 @@ casas: 0
 v(t; r) := V_0 * (1 - ω_0 / ω(r) * e^(-α(r) * t) * cos(ω(r) * t - arctan(α(r) / ω(r))))
 :::
 
+::: formula {id=q0 x=160 y=102 w=70 h=13}
+v(π / ω(4 [Ω]); 4 [Ω]) = [V]
+casas: 2
+:::
+
 ::: grafico {id=g1 x=19 y=107 w=127 h=84,7}
 variavel: t
 de: 0 [ms]
@@ -83,32 +88,27 @@ y_min: 0
 y_max: 20
 :::
 
-::: formula {id=q0 x=160 y=110 w=70 h=13}
-v(π / ω(4 [Ω]); 4 [Ω]) = [V]
-casas: 2
-:::
-
-::: formula {id=u0 x=240 y=110 w=50 h=13}
+::: formula {id=u0 x=160 y=117 w=50 h=13}
 π / ω(4 [Ω]) = [ms]
 casas: 3
 :::
 
-::: formula {id=q1 x=160 y=126 w=70 h=13}
+::: formula {id=q1 x=160 y=130 w=70 h=13}
 v(π / ω(8 [Ω]); 8 [Ω]) = [V]
 casas: 2
 :::
 
-::: formula {id=u1 x=240 y=126 w=50 h=13}
+::: formula {id=u1 x=160 y=145 w=50 h=13}
 π / ω(8 [Ω]) = [ms]
 casas: 3
 :::
 
-::: formula {id=q2 x=160 y=142 w=70 h=13}
+::: formula {id=q2 x=160 y=158 w=70 h=13}
 v(π / ω(16 [Ω]); 16 [Ω]) = [V]
 casas: 2
 :::
 
-::: formula {id=u2 x=240 y=142 w=50 h=13}
+::: formula {id=u2 x=160 y=173 w=50 h=13}
 π / ω(16 [Ω]) = [ms]
 casas: 3
 :::

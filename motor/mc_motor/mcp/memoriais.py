@@ -15,10 +15,8 @@ from ..arquivo import Bloco, Memorial, ler_arquivo, ler_texto, versao_declarada
 from ..formato import VERSAO_FORMATO, _ler_mm, _mm, gravar_atomico, memorial_para_texto
 from ..linear import ErroDeLeitura, ler_formula
 from .guardas import Config, Recusa, relativo
+from .lugar import GRADE, MARGEM, NA_FOLHA, guardar_ordem, ordem_dos_blocos, assentar, assentar as empurrar, tamanho_pagina  # noqa: F401
 
-PAPEIS = {"A4": (210.0, 297.0), "Carta": (215.9, 279.4)}
-MARGEM = 15.0
-GRADE = 5.0
 ESPACO = 5.0
 MAX_LOTE = 500
 MAX_TEXTO = 100_000
@@ -32,12 +30,6 @@ def agora() -> str:
 
 
 # ---------- página ----------
-
-def tamanho_pagina(m: Memorial) -> tuple:
-    partes = (m.cabecalho.get("papel") or "A4 retrato").split()
-    largura, altura = PAPEIS.get(partes[0] if partes else "A4", PAPEIS["A4"])
-    return (altura, largura) if len(partes) > 1 and partes[1] == "paisagem" else (largura, altura)
-
 
 def _caixa(b: Bloco) -> dict:
     a = b.atributos
@@ -65,60 +57,9 @@ def posicionados(m: Memorial) -> list:
     return [b for b in m.blocos if b.tipo in TIPOS and "x" in b.atributos and "y" in b.atributos]
 
 
-def empurrar(m: Memorial, origens: list) -> None:
-    """Quem está embaixo e encosta desce até o fim de quem chegou, em cascata; quem passa do fim da página vai para o
-    topo da próxima. Decisão 1 do professor (opção A): a linha desce inteira (quem começava na mesma linha
-    de uma empurrada, topo a menos de meio passo da grade, desce o mesmo tanto), e crescer nunca muda a ordem de
-    cálculo. A mesma regra da folha da janela (web/src/folha/modelo.ts)."""
-    _, altura = tamanho_pagina(m)
-    fundo = altura - MARGEM
-    fila = list(origens)
-    todos = posicionados(m)
-    inicio = {id(b): (_caixa(b)["pagina"], _caixa(b)["y"]) for b in todos}
-
-    def descer(s: Bloco, pagina: int, y: float) -> None:
-        _por(m, s, y=y, pagina=pagina)
-        fila.append(s)
-        p0, y0 = inicio[id(s)]
-        for t in todos:
-            tp0, ty0 = inicio[id(t)]
-            if t is s or any(t is o for o in origens) or tp0 != p0 or abs(ty0 - y0) >= GRADE / 2:
-                continue
-            ct = _caixa(t)
-            ty, tp = max(MARGEM, y + (ty0 - y0)), pagina
-            if ty + ct["h"] > fundo:
-                if ct["h"] > fundo - MARGEM:
-                    continue
-                tp, ty = tp + 1, MARGEM
-            if tp > ct["pagina"] or (tp == ct["pagina"] and ty > ct["y"]):
-                descer(t, tp, ty)
-
-    passos = 0
-    while fila and passos < 100_000:
-        passos += 1
-        a = fila.pop(0)
-        ca = _caixa(a)
-        abaixo = [s for s in posicionados(m) if s is not a]
-        abaixo = [s for s in abaixo if _caixa(s)["pagina"] == ca["pagina"]
-                  and ca["y"] <= _caixa(s)["y"] < ca["y"] + ca["h"]
-                  and _caixa(s)["x"] < ca["x"] + ca["w"] and ca["x"] < _caixa(s)["x"] + _caixa(s)["w"]]
-        for s in sorted(abaixo, key=lambda b: (_caixa(b)["y"], _caixa(b)["x"])):
-            cs = _caixa(s)
-            if cs["y"] == ca["y"] and s in origens and a not in origens:
-                continue
-            y = -(-(ca["y"] + ca["h"]) // GRADE) * GRADE
-            pagina = cs["pagina"]
-            if y + cs["h"] > fundo:
-                if cs["y"] == MARGEM and cs["h"] > fundo - MARGEM:
-                    continue
-                pagina += 1
-                y = MARGEM
-            if y != cs["y"] or pagina != cs["pagina"]:
-                descer(s, pagina, y)
-
-
-def posicionar(m: Memorial, b: Bloco, pedido: dict) -> None:
-    """depois_de: logo abaixo do bloco indicado, mesmo x; x e y explícitos; ou o fim da última página."""
+def posicionar(m: Memorial, b: Bloco, pedido: dict) -> Bloco | None:
+    """depois_de: logo abaixo do bloco indicado, mesmo x; x e y explícitos; ou o fim da última página. Devolve o bloco de depois_de. O lugar final, sem trocar a ordem das contas, é de lugar.assentar."""
+    ref = None
     largura, altura = tamanho_pagina(m)
     if pedido.get("depois_de"):
         ref = next((q for q in posicionados(m) if q.atributos.get("id") == pedido["depois_de"]), None)
@@ -129,7 +70,8 @@ def posicionar(m: Memorial, b: Bloco, pedido: dict) -> None:
     elif "x" in pedido and "y" in pedido:
         x, y, pagina = float(pedido["x"]), float(pedido["y"]), int(pedido.get("pagina", 1))
     else:
-        caixas = [_caixa(q) for q in posicionados(m)]
+        fechadas = {q.atributos.get("id") for q in m.blocos if q.tipo == "secao" and q.atributos.get("fechada") == "sim"}
+        caixas = [_caixa(q) for q in m.blocos if q.tipo in NA_FOLHA and "x" in q.atributos and "y" in q.atributos and q.atributos.get("secao") not in fechadas]
         if caixas:
             pagina = max(c["pagina"] for c in caixas)
             fim = max(c["y"] + c["h"] for c in caixas if c["pagina"] == pagina)
@@ -141,6 +83,7 @@ def posicionar(m: Memorial, b: Bloco, pedido: dict) -> None:
     if y + _caixa(b)["h"] > altura - MARGEM:
         pagina, y = pagina + 1, MARGEM
     _por(m, b, pagina=pagina, x=x, y=y)
+    return ref
 
 
 # ---------- lote ----------
@@ -197,9 +140,9 @@ def inserir(m: Memorial, pedidos: list) -> list:
         if p.get("legenda"):
             attrs["legenda"] = p["legenda"]
         b = Bloco(p["tipo"], attrs, conteudo)
-        posicionar(m, b, p)
+        ref = posicionar(m, b, p)
         m.blocos.append(b)
-        empurrar(m, [b])
+        assentar(m, [b], ref)
         ids.append(novo)
     return ids
 
@@ -211,10 +154,12 @@ def para_lixeira(m: Memorial, ids: list) -> list:
     faltam = set(ids) - {b.atributos.get("id") for b in achados}
     if faltam:
         raise Recusa(f"nada foi apagado; não achei os blocos: {', '.join(sorted(faltam))}")
+    ordem = ordem_dos_blocos(m)
     for b in achados:
         m.blocos.remove(b)
         cab = memorial_para_texto(Memorial(1, {}, [b])).split("\n", 1)[1].strip("\n")
         m.blocos.append(Bloco("lixeira", {"id": b.atributos["id"], "data": agora()}, cab))
+    guardar_ordem(m, ordem)
     return [b.atributos["id"] for b in achados]
 
 
@@ -229,7 +174,8 @@ def restaurar_blocos(m: Memorial, ids: list) -> list:
         m.blocos.remove(lixo)
         for b in dentro:
             m.blocos.append(b)
-            empurrar(m, [b])
+            if "x" in b.atributos and "y" in b.atributos:
+                assentar(m, [b])
             voltaram.append(b.atributos.get("id"))
     return voltaram
 

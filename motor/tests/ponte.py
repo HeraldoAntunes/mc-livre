@@ -209,6 +209,8 @@ def normal(no):
         return ("n", no.valor)
     if isinstance(no, tuple):
         return tuple(map(normal, no))
+    if isinstance(no, L.Chamada) and no.nome == "não" and len(no.args) == 1:  # não(x > 5) digitado é a mesma negação
+        return normal(L.Nao(no.args[0]))
     if isinstance(no, L.Chamada):
         return ("f", C.nome_oficial(no.nome), tuple(map(normal, no.args)))
     if isinstance(no, L.Texto):

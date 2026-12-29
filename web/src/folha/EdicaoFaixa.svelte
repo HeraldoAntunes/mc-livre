@@ -9,18 +9,21 @@
   ficam em folha/cabecalho.ts; aqui só a tela.
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
   import { onMount } from "svelte";
   import Icone from "../Icone.svelte";
-  import { LUGARES, CAMPOS_DA_EDICAO, NOME_FAIXA, MAX_LOGO, ALTURA_LOGO_MM, tamanhoDoLogo, htmlDaParte, parteEditada,
+  import { LUGARES, CAMPOS_DA_EDICAO, MAX_LOGO, ALTURA_LOGO_MM, tamanhoDoLogo, htmlDaParte, parteEditada,
     type Lugar, type Partes, type QualFaixa } from "./cabecalho";
   import { validarImagem } from "./imagem";
-  import { atalhoDoEvento, atalhoDoTexto } from "../menus";
+  import { atalhoDoEvento, atalhoDoTexto, comandoDoAtalho } from "../menus";
+  import { CONFIRMAR } from "./confirmar.ts";
 
   interface Props {
     faixa: QualFaixa; partes: Partes; logo: string | null; logoLugar: Lugar; primeira: boolean; lugar: Lugar;
     /** posição na página, em mm (a mesma da faixa desenhada) */
     topo: number; margem: number;
-    terminar: (partes: Partes, logo: string | null, logoLugar: Lugar) => void;
+    /** `segue`: grava o que há até aqui, e a edição continua aberta */
+    terminar: (partes: Partes, logo: string | null, logoLugar: Lugar, segue?: boolean) => void;
     remover: () => void;
   }
   let { faixa, partes, logo, logoLugar, primeira, lugar, topo, margem, terminar, remover }: Props = $props();
@@ -38,11 +41,14 @@
   let erro = $state("");
   let escolhendo = false;
   let acabou = false;
-  const NOME_LUGAR: Record<Lugar, string> = { esquerda: "esquerda", centro: "centro", direita: "direita" };
+  const NOME_LUGAR: Record<Lugar, string> = { esquerda: t('faixa.quadro.esquerda').toLowerCase(),
+    centro: t('faixa.quadro.centro').toLowerCase(), direita: t('faixa.quadro.direita').toLowerCase() };
 
   onMount(() => {
     for (const l of LUGARES) caixas[l]!.innerHTML = partes[l].trim() ? htmlDaParte(partes[l]) : "";
     focarNoFim(ultimo);
+    window.addEventListener(CONFIRMAR, confirmar);
+    return () => window.removeEventListener(CONFIRMAR, confirmar);
   });
 
   function focarNoFim(l: Lugar) {
@@ -62,9 +68,11 @@
   function fim() {
     if (acabou) return;
     acabou = true;
-    const novas = Object.fromEntries(LUGARES.map((l) => [l, parteEditada(partes[l], caixas[l]?.innerHTML ?? "")])) as unknown as Partes;
-    terminar(novas, novoLogo, novoLugar);
+    terminar(escritas(), novoLogo, novoLugar);
   }
+
+  const escritas = () => Object.fromEntries(LUGARES.map((l) => [l, parteEditada(partes[l], caixas[l]?.innerHTML ?? "")])) as unknown as Partes;
+  function confirmar() { if (!acabou) terminar(escritas(), novoLogo, novoLugar, true); }
 
   /** Clique fora: o foco saiu da edição (para a folha, outra região ou outro programa). */
   function saiu(e: FocusEvent) {
@@ -79,10 +87,14 @@
 
   const COMANDO_DA_TECLA: Record<string, string> = { negrito: "bold", italico: "italic", sublinhado: "underline" };
 
-  /** As teclas ficam aqui (a folha não as vê: Delete, Ctrl+Z e os atalhos dela não mexem nas regiões). O Esc passa:
+  /** Os atalhos do arquivo continuam com a folha, que antes confirma o que está escrito aqui. */
+  const DA_FOLHA = new Set(["novo", "abrir", "salvar", "salvar_como", "exportar_pdf", "copiar_imagem", "imprimir", "fechar"]);
+
+  /** As outras teclas ficam aqui (a folha não as vê: Delete, Ctrl+Z e os atalhos dela não mexem nas regiões). O Esc passa:
    *  a folha solta o foco, e a edição termina. Enter termina (uma parte é uma linha). */
   function teclaNaParte(e: KeyboardEvent) {
     if (e.key === "Escape") return;
+    if (DA_FOLHA.has(comandoDoAtalho(atalhoDoEvento(e), true, false) ?? "")) return;
     e.stopPropagation();
     if (e.key === "Enter") { e.preventDefault(); (e.currentTarget as HTMLElement).blur(); fim(); return; }
     const acao = atalhoDoTexto(atalhoDoEvento(e));
@@ -113,9 +125,9 @@
     escolhendo = false;
     try {
       if (!arq) return;
-      if (arq.size > MAX_LOGO) throw new Error("o logo tem de ter até 256 KB");
+      if (arq.size > MAX_LOGO) throw new Error(t('faixa.logo_ter_ate_256_kb'));
       const { url } = validarImagem(new Uint8Array(await arq.arrayBuffer()));
-      if (tamanhoDoLogo(url) > MAX_LOGO) throw new Error("o logo tem de ter até 256 KB");
+      if (tamanhoDoLogo(url) > MAX_LOGO) throw new Error(t('faixa.logo_ter_ate_256_kb'));
       erro = "";
       novoLogo = url;
       novoLugar = ultimo;
@@ -130,60 +142,60 @@
 
   const TAMANHOS: [string, string][] = [["1", "8"], ["2", "10"], ["3", "12"], ["4", "14"], ["5", "18"], ["6", "24"], ["7", "36"]];
   const FONTES = ["Segoe UI", "serif", "sans-serif", "monospace", "Times New Roman", "Arial", "Georgia", "Courier New"];
-  const BOTOES: [string, string, string][] = [["negrito", "Negrito (Ctrl+B)", "bold"], ["italico", "Itálico (Ctrl+I)", "italic"],
-    ["sublinhado", "Sublinhado (Ctrl+U)", "underline"]];
+  const BOTOES: [string, string, string][] = [["negrito", t('faixa.negrito_ctrl'), "bold"], ["italico", t('faixa.italico_ctrl'), "italic"],
+    ["sublinhado", t('faixa.sublinhado_ctrl'), "underline"]];
   const segurar = (e: Event) => { if (!(e.target as HTMLElement).closest("[contenteditable], select, input")) e.preventDefault(); };
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div class="edicao-faixa {faixa}" bind:this={raiz} role="group"
-  aria-label="Editando o {NOME_FAIXA[faixa]}{primeira ? ' da primeira página' : ''}"
+  aria-label={t(`faixa.${primeira ? 'editando_primeira' : 'editando'}.${faixa}`)}
   style="top: {topo}mm; height: {ALTURA_LOGO_MM + 1}mm; left: {margem}mm; right: {margem}mm"
   onfocusout={saiu} onmousedown={segurar} oninput={(e) => e.stopPropagation()}>
   {#each LUGARES as l (l)}
     <div class="parte {l}">
-      {#if faixa === "cabecalho" && novoLogo && novoLugar === l}<img src={novoLogo} alt="logo" style="height: {ALTURA_LOGO_MM}mm; width: {ALTURA_LOGO_MM}mm" />{/if}
+      {#if faixa === "cabecalho" && novoLogo && novoLugar === l}<img src={novoLogo} alt={t('faixa.logo_imagem')} style="height: {ALTURA_LOGO_MM}mm; width: {ALTURA_LOGO_MM}mm" />{/if}
       <div class="caixa" bind:this={caixas[l]} contenteditable="true" role="textbox" tabindex="0" data-vazio={NOME_LUGAR[l]}
-        aria-label="{NOME_FAIXA[faixa]}, {NOME_LUGAR[l]}"
+        aria-label="{t(`faixa.nome.${faixa}`)}, {NOME_LUGAR[l]}"
         onfocus={() => (ultimo = l)} onkeydown={teclaNaParte} onpaste={colar}></div>
     </div>
   {/each}
-  <div class="ferramentas" role="toolbar" aria-label="Formatação do {NOME_FAIXA[faixa]}">
+  <div class="ferramentas" role="toolbar" aria-label={t(`faixa.formatacao.${faixa}`)}>
     {#each BOTOES as [icone, dica, nome] (icone)}
       <button type="button" title={dica} aria-label={dica} onclick={() => comando(nome)}><Icone nome={icone} tamanho={14} /></button>
     {/each}
-    <label class="cor" title="Cor do texto"><Icone nome="cor-texto" tamanho={14} />
-      <input type="color" aria-label="Cor do texto" onchange={(e) => comando("foreColor", (e.target as HTMLInputElement).value)} /></label>
-    <label title="Tamanho (pt)"><Icone nome="tamanho-texto" tamanho={14} />
-      <select aria-label="Tamanho (pt)" onchange={(e) => comando("fontSize", (e.target as HTMLSelectElement).value)}>
+    <label class="cor" title={t('faixa.cor_texto')}><Icone nome="cor-texto" tamanho={14} />
+      <input type="color" aria-label={t('faixa.cor_texto')} onchange={(e) => comando("foreColor", (e.target as HTMLInputElement).value)} /></label>
+    <label title={t('faixa.tamanho_pt')}><Icone nome="tamanho-texto" tamanho={14} />
+      <select aria-label={t('faixa.tamanho_pt')} onchange={(e) => comando("fontSize", (e.target as HTMLSelectElement).value)}>
         {#each TAMANHOS as [v, pt]}<option value={v} selected={v === "3"}>{pt}</option>{/each}
       </select></label>
-    <select title="Fonte" aria-label="Fonte" onchange={(e) => comando("fontName", (e.target as HTMLSelectElement).value)}>
+    <select title={t('faixa.fonte')} aria-label={t('faixa.fonte')} onchange={(e) => comando("fontName", (e.target as HTMLSelectElement).value)}>
       {#each FONTES as f}<option value={f}>{f}</option>{/each}
     </select>
     <span class="campos">
-      <button type="button" title="Inserir campo" aria-label="Inserir campo" aria-expanded={menuCampos}
-        onclick={() => (menuCampos = !menuCampos)}><Icone nome="campo" tamanho={14} /> Inserir campo</button>
+      <button type="button" title={t('faixa.inserir_campo')} aria-label={t('faixa.inserir_campo')} aria-expanded={menuCampos}
+        onclick={() => (menuCampos = !menuCampos)}><Icone nome="campo" tamanho={14} /> {t('faixa.inserir_campo')}</button>
       {#if menuCampos}
         <span class="lista-campos" role="menu">
           {#each CAMPOS_DA_EDICAO as [nome, rotulo, texto] (nome)}
             <button type="button" role="menuitem" title={texto} onclick={() => porCampo(texto)}>{rotulo}</button>
           {/each}
           {#if faixa === "cabecalho"}
-            <button type="button" role="menuitem" title="Imagem PNG, JPG ou SVG até 256 KB, nesta parte do cabeçalho"
-              onclick={escolherLogo}><Icone nome="imagem" tamanho={12} /> {novoLogo ? "Trocar o logo" : "Logo"}</button>
+            <button type="button" role="menuitem" title={t('faixa.imagem_png_jpg_svg_ate')}
+              onclick={escolherLogo}><Icone nome="imagem" tamanho={12} /> {novoLogo ? t('faixa.trocar_logo') : t('faixa.logo')}</button>
             {#if novoLogo}
-              <button type="button" role="menuitem" onclick={() => { novoLugar = ultimo; menuCampos = false; }}>Pôr o logo nesta parte</button>
-              <button type="button" role="menuitem" onclick={() => { novoLogo = null; menuCampos = false; }}>Tirar o logo</button>
+              <button type="button" role="menuitem" onclick={() => { novoLugar = ultimo; menuCampos = false; }}>{t('faixa.logo_nesta_parte')}</button>
+              <button type="button" role="menuitem" onclick={() => { novoLogo = null; menuCampos = false; }}>{t('faixa.tirar_logo')}</button>
             {/if}
           {:else}
-            <button type="button" role="menuitem" disabled title="O logo fica no cabeçalho">Logo</button>
+            <button type="button" role="menuitem" disabled title={t('faixa.logo_fica_cabecalho')}>{t('faixa.logo')}</button>
           {/if}
         </span>
       {/if}
     </span>
-    <button type="button" class="remover" title="Remover o {NOME_FAIXA[faixa]}{primeira ? ' da primeira página' : ''} (Ctrl+Z volta)"
-      onclick={() => { acabou = true; remover(); }}><Icone nome="remover-faixa" tamanho={14} /> Remover {NOME_FAIXA[faixa]}</button>
+    <button type="button" class="remover" title={t(`faixa.${primeira ? 'remover_dica_primeira' : 'remover_dica'}.${faixa}`)}
+      onclick={() => { acabou = true; remover(); }}><Icone nome="remover-faixa" tamanho={14} /> {t(`faixa.remover.${faixa}`)}</button>
     {#if erro}<span class="erro">{erro}</span>{/if}
     <input type="file" accept=".png,.jpg,.jpeg,.svg" bind:this={arquivo} onchange={logoEscolhido} oncancel={semEscolha} hidden />
   </div>

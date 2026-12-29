@@ -6,9 +6,12 @@
 // região (docs/FORMATO.md 3.1; no motor, mc_motor/campos.py). Com a folha trancada (`so_campos: sim` no cabeçalho), só os campos mudam.
 // A trava evita mudança sem querer. Não é segurança de prova: não há senha, e qualquer pessoa destranca.
 // Funções puras; testes em testes/campos.test.mjs.
+import { t } from '../textos.ts';
+import { trocarSinais } from '../naTela.ts';
+import { comoSeDigita } from '../unidade.ts';
 import { textoCru } from './textoCru.ts';
 import { mudarConteudo, type Folha, type Regiao } from './modelo.ts';
-import { converter, examinar, unidadeLatex } from './tabelaDados.ts';
+import { converter, examinar, unidadeLatex, unidadeConhecida } from './tabelaDados.ts';
 
 export interface Opcao { nome: string; valor: string; unidade: string }
 export interface Campo { tipo: 'livre' | 'lista'; opcoes: Opcao[]; escolha: string | null }
@@ -17,8 +20,8 @@ export interface Campo { tipo: 'livre' | 'lista'; opcoes: Opcao[]; escolha: stri
  *  texto da tela: não muda nem com a interface em outra língua (docs/FORMATO.md). */
 export const VAZIO = '\\text{"falta preencher"}\\cdot 1';
 const EM_BRANCO = /^\\text\s*\{\s*(?:''|``|["“”])\s*falta preencher\s*(?:''|["“”])\s*\}\s*(?:\\cdot|\\times|\*)\s*1$/;
-export const AVISO_TRANCADA = 'Esta folha está trancada: só os campos mudam. Para editar o resto, clique em Destrancar.';
-export const NAO_E_SEGURANCA = 'A trava evita mudança sem querer. Não é segurança de prova: não há senha, e qualquer pessoa destranca.';
+export const AVISO_TRANCADA = t('campos.folha_trancada_so_campos_mudam');
+export const NAO_E_SEGURANCA = t('campos.trava_evita_mudanca_sem_querer');
 
 type Opcoes = Record<string, Record<string, any>>;
 const opcoesDe = (f: Folha): Opcoes => ((f.extras as any)?.regioes ?? {}) as Opcoes;
@@ -53,11 +56,14 @@ export function unidadeEmTexto(latex: string): string {
   return /[\\{}]/.test(t) ? '' : t;
 }
 
-/** Há uma divisão em linha solta, fora de chaves e de parênteses? */
-function divideEmLinha(valor: string): boolean {
+/** A conta escrita no campo precisa de parênteses antes da unidade? `6/2` antes de [kg] seria 6/(2 kg), `2+3` seria 2 + 3 kg, e `2·3` antes de [°C], 2 vezes 3 °C,
+ *  que passa por kelvin. Um número só, uma fração ou o que já está entre parênteses, não. */
+function pedeParenteses(valor: string, unidade: string): boolean {
   let t = valor, antes;
   do { antes = t; t = t.replace(/\{[^{}]*\}|\([^()]*\)/g, ''); } while (t !== antes);
-  return /\/|\\div(?![a-zA-Z])/.test(t);
+  t = t.replace(/\\left\s*\\right|\\[:;,!]|\s+/g, '').replace(/^[-\u2212]/, '');
+  if (/[-+/±\u2212]|\\(?:div|pm|mp)(?![a-zA-Z])/.test(t.replace(/(\d[eE])[-+]/g, '$1'))) return true;
+  return /°\s*[CF]|\\degree/.test(unidade) && !/^(?:[\d.,]+(?:[eE]\d+)?|\\[a-zA-Z]+|\p{L})?\^?$/u.test(t);
 }
 
 /** O que foi escrito no campo vira a definição. O que o campo mostra é o que o cálculo usa: se o texto não serve, o valor fica por preencher (a conta sai
@@ -66,11 +72,10 @@ export function porNoCampo(p: Partes, valor: string): { conteudo: string; motivo
   const recusar = (motivo: string) => ({ conteudo: juntar(p, ''), motivo });
   if (p.unidade && /\\[lr]brack(?![a-zA-Z])|[[\]]/.test(valor)) {
     const u = unidadeEmTexto(p.unidade);
-    return recusar(u ? `escreva só o número; a unidade aqui é ${u}` : 'escreva só o número; a unidade já está na fórmula');
+    return recusar(u ? t('campos.escreva_so_numero_unidade_aqui', { u }) : t('campos.escreva_so_numero_unidade_formula'));
   }
-  // colado, `6/2` antes de [kg] seria 6/(2 kg): a divisão em linha vai entre parênteses. Digitada, ela já é uma fração
-  const conteudo = juntar(p, p.unidade && divideEmLinha(valor) ? `\\left(${valor.trim()}\\right)` : valor), q = partes(conteudo);
-  if (!q || q.nome !== p.nome || (p.unidade && q.unidade !== p.unidade)) return recusar('escreva só o valor, sem := e sem →');
+  const conteudo = juntar(p, p.unidade && pedeParenteses(valor, p.unidade) ? `\\left(${valor.trim()}\\right)` : valor), q = partes(conteudo);
+  if (!q || q.nome !== p.nome || (p.unidade && q.unidade !== p.unidade)) return recusar(t('campos.escreva_so_valor_sem_sem'));
   return { conteudo, motivo: null };
 }
 
@@ -132,27 +137,35 @@ export function marcarCampo(f: Folha, id: string, campo: Pick<Campo, 'tipo' | 'o
 }
 
 /** O que impede a lista (null: serve). Os valores voltam no jeito do MC, com vírgula decimal. */
-export function conferirLista(ops: Opcao[]): { opcoes: Opcao[]; erro: string | null } {
+export function conferirLista(ops: Opcao[], unidades: ReadonlySet<string> = new Set()): { opcoes: Opcao[]; erro: string | null } {
   const saida: Opcao[] = [], nomes = new Set<string>();
   const parar = (erro: string) => ({ opcoes: saida, erro });
   for (const [k, o] of ops.entries()) {
-    const nome = o.nome.replace(/\s+/g, ' ').trim(), texto = o.valor.trim(), unidade = o.unidade.trim().replace(/^\[|\]$/g, '').trim();
+    const nome = o.nome.replace(/\s+/g, ' ').trim(), digitado = o.valor.trim(), texto = trocarSinais(digitado), unidade = comoSeDigita(o.unidade.trim().replace(/^\[|\]$/g, '').trim());
     if (!nome && !texto && !unidade) continue;
-    if (!nome) return parar(`Opção ${k + 1}: falta o nome.`);
-    if (/[|=]/.test(nome)) return parar(`Opção ${k + 1}: o nome não pode ter | nem =.`);
-    if (nomes.has(nome)) return parar(`Opção ${k + 1}: "${nome}" já está na lista.`);
-    if (/[|[\]]/.test(unidade)) return parar(`Opção ${k + 1}: escreva só a unidade, como kg/m^3.`);
+    if (!nome) return parar(t('campos.opcao_falta_nome', { k: k + 1 }));
+    if (/[|=]/.test(nome)) return parar(t('campos.nao_opcao_nome_pode_ter', { k: k + 1 }));
+    if (nomes.has(nome)) return parar(t('campos.opcao_lista', { k: k + 1, nome }));
+    if (/[|[\]]/.test(unidade)) return parar(t('campos.opcao_escreva_so_unidade_como', { k: k + 1 }));
+    if (unidade && unidade !== '%' && unidades.size && !unidadeConhecida(unidade, unidades)) return parar(t('campos.opcao_unidade_desconhecida', { k: k + 1, unidade }));
     const e = examinar(texto);
-    if (!e.numero) return parar(`Opção ${k + 1}: ${texto ? e.motivo : 'falta o valor'}.`);
+    if (!e.numero) return parar(texto ? t('campos.opcao_2', { k: k + 1, motivo: e.motivo! }) : t('campos.opcao_falta_valor', { k: k + 1 }));
     // aqui o número é digitado, com vírgula ou com ponto, sem milhar: 1.234 teria duas leituras
-    if (e.dubio) return parar(`Opção ${k + 1}: ${texto} tem duas leituras. Escreva ${converter(texto, ',').numero} ou ${converter(texto, '.').numero}${texto.includes(',') ? '0' : ''}.`);
-    if (/\..*,.*,|,.*\./.test(texto) || (texto.match(/,/g)?.length ?? 0) > 1) return parar(`Opção ${k + 1}: ${texto} não está na escrita brasileira. Escreva ${converter(texto, '.').numero ?? 'com uma vírgula só, para a parte decimal'}.`);
+    // As duas saídas têm de servir: a de milhar sem separador (1234) e a decimal com mais uma casa (1,2340), que não deixa dúvida
+    if (e.dubio) {
+      const milhar = converter(texto, texto.includes(',') ? '.' : ','), decimal = converter(texto, texto.includes(',') ? ',' : '.');
+      return parar(t('campos.opcao_duas_leituras', { k: k + 1, texto: digitado, numero: { numero: milhar.numero! }, numero2: { numero: decimal.numero!.replace(/(?=e|$)/, '0') } }));
+    }
+    if (/\..*,.*,|,.*\./.test(texto) || (texto.match(/,/g)?.length ?? 0) > 1) {
+      const numero = converter(texto, '.').numero;
+      return parar(numero ? t('campos.opcao_escrita', { k: k + 1, texto: digitado, numero: { numero } }) : t('campos.opcao_escrita_sem_sugestao', { k: k + 1, texto: digitado }));
+    }
     const c = converter(texto, e.prova);
-    if (!c.numero) return parar(`Opção ${k + 1}: ${c.motivo}.`);
+    if (!c.numero) return parar(t('campos.opcao_2', { k: k + 1, motivo: c.motivo }));
     nomes.add(nome);
     saida.push({ nome, valor: c.numero, unidade });
   }
-  return saida.length >= 2 ? { opcoes: saida, erro: null } : parar('A lista pede ao menos duas opções.');
+  return saida.length >= 2 ? { opcoes: saida, erro: null } : parar(t('campos.lista_pede_menos_duas_opcoes'));
 }
 
 // ---------- a trava ----------

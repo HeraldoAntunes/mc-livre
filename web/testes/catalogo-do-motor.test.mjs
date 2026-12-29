@@ -51,5 +51,5 @@ test('catálogo vazio ou sem unidade é falha, e não "toda unidade vale"', asyn
 test('o catálogo da tela é reativo, e o quadro da tabela só lê com ele pronto', () => {
   const folha = fs.readFileSync(new URL('../src/folha/Folha.svelte', import.meta.url), 'utf8'), quadro = fs.readFileSync(new URL('../src/folha/QuadroDados.svelte', import.meta.url), 'utf8');
   assert.match(folha, /let catalogo: ItemCatalogo\[\] = \$state/); // sem isto, o quadro aberto não via o catálogo chegar
-  assert.match(quadro, /if \(estadoDasUnidades !== "pronto" \|\| !texto\.trim\(\)\) return \{ l: null/);
+  assert.match(quadro, /if \(estadoDasUnidades !== "pronto" \|\| !recorte\.texto\.trim\(\)\) return \{ l: null/);
 });

@@ -22,5 +22,5 @@ test('abrir um modelo pergunta antes de trocar e começa sem arquivo, para o Sal
   const folha = fs.readFileSync(new URL('../src/folha/Folha.svelte', import.meta.url), 'utf8');
   const f = folha.slice(folha.indexOf('async function abrirModelo('), folha.indexOf('function lembrar('));
   assert.ok(f.indexOf('deTexto(') < f.indexOf('podeTrocar()') && f.indexOf('podeTrocar()') < f.indexOf('trocarDocumento('));
-  assert.match(f, /alca: null, nome: "sem nome"/);
+  assert.match(f, /alca: null, nome: SEM_NOME/);
 });

@@ -7,12 +7,19 @@ da Ajuda.
 
 ## A folha: escrever, selecionar e mover
 
-- **Clique num lugar vazio** e aparece o ponto de inserção (um canto verde que pisca). **Comece a digitar** e a
+- **Clique num lugar vazio** e aparece o ponto de inserção (um traço verde que pisca, bem onde o número vai aparecer). **Comece a digitar** e a
   fórmula nasce ali. **Enter** fecha a fórmula e leva o ponto para a linha de baixo: uma fórmula por linha.
 - **Clique duplo** num lugar vazio já abre uma fórmula. Texto (`Ctrl+T`), imagem (`Ctrl+I`) e gráfico (`Ctrl+G`)
   também entram no ponto de inserção.
 - **Clique numa fórmula** seleciona; arraste para mover. Arrastar num lugar vazio desenha um retângulo que seleciona
   tudo o que tocar. Para editar: clique duplo, `Enter` ou `F2`. `Esc` sai da edição; outro `Esc` limpa a seleção.
+- **Para continuar na mesma fórmula**, aperte `Esc` para sair da edição e deixe a fórmula selecionada.
+  O próximo caractere entra no fim dela. Um espaço sozinho não reabre a edição. Dentro de uma fração,
+  raiz, índice ou expoente, o primeiro `Esc` sai da estrutura. Se houver uma lista de sugestões, fecha a lista.
+- **Ao cancelar a matriz** com `Esc` ou **Cancelar**, você volta à fórmula. Por exemplo, digite `a:=1`,
+  abra a matriz com `Ctrl+M`, cancele e digite `2`. A definição fica `a:=12` e `a+1=` mostra 13.
+  O `Tab` avança entre as casas da matriz e pode levar à próxima fórmula. Quando o foco chegar a um botão,
+  dê um clique duplo na fórmula ou use `F2` com a fórmula selecionada para voltar a editar.
 - **Quando uma região cresce** (um texto que ganha linhas, uma tabela que abre), o que está embaixo dela desce, e
   **a linha desce inteira**: as regiões que começam na mesma linha da que foi empurrada (topo a menos de meio passo
   da grade) descem o mesmo tanto, mesmo fora da largura da que cresceu, e passam de página juntas. Assim, crescer
@@ -81,6 +88,10 @@ estilo ou entrar na aula não muda nada no arquivo `.mcl` nem entra no Desfazer.
 Troque o estilo em **Exibir → Estilo da interface**; o programa lembra a escolha. O estilo não depende do nível
 (básico ou completo) nem das barras compactas: as quatro combinações valem.
 
+O idioma da tela se escolhe em **Exibir → Idioma**: português ou inglês. Espanhol, chinês e russo são experimentais: foram traduzidos com IA, sem revisão de falante nativo. A folha é a mesma: o arquivo não muda, e uma folha feita em
+inglês abre em português com as mesmas contas. Em inglês, o número leva ponto e a vírgula separa os argumentos. Ao trocar, a tela se
+carrega de novo com a folha aberta, e o Desfazer recomeça dali.
+
 ## Níveis e barras compactas
 
 - **Exibir → Nível básico ou completo**: marcado (✓), é o básico, e os menus e a paleta ficam só com o que se usa no
@@ -108,7 +119,8 @@ nela a faixa da região escolhida. A régua acompanha o zoom. Clique de novo par
   flutuando, ou ser fechada. Os botões apagados ainda não
   funcionam ("em breve").
 - **Autocompletar:** já na primeira letra, aparece a lista do que combina (variáveis da folha, funções, constantes e
-  unidades, e também as funções `f(x)` que você definiu acima, de qualquer nome), com uma ficha ao lado. `Tab` ou `Enter` insere; `Esc`, espaço ou um operador fecham sem inserir.
+  unidades, e também as funções `f(x)` que você definiu acima, de qualquer nome), com uma ficha ao lado. `Tab` ou um clique insere o item marcado.
+  Para escolher outro, ande com as setas para cima e para baixo, e aí o `Enter` também insere. Sem isso, o `Enter` termina a fórmula, com a letra que você digitou. `Esc`, espaço, um operador ou a seta para o lado fecham a lista.
 - **Quadro de constantes** (botão Constantes, ou Fórmula → Constantes): 57 constantes por área, com o valor, a
   unidade e a fonte (SI, CODATA 2022, IAU 2015). Valores de costume, como a massa específica da água, levam a
   etiqueta "convenção".
@@ -145,7 +157,7 @@ Enquanto você escreve uma fórmula, estas teclas fazem mais do que escrever o s
 | `oo` | `∞` (o `±` vem do menu; `5+-3` é 5 + (−3)) |
 
 **Para sair do expoente, da fração ou da raiz, use a seta `→` do teclado.** O que você digita depois de `^` e de `/` continua lá dentro até você sair: para x² + 1, escreva x^2, aperte a seta e continue com +1. Sem a seta,
-o +1 entra no expoente, e a tela mostra isso. Com um termo só, o `=` sai sozinho: `2^3=` dá 8, e `1/2=` dá 0,5. Com conta dentro, o programa não adivinha: ele recusa e lembra a seta.
+o +1 entra no expoente, e a tela mostra isso. Com um termo só, o `=` sai sozinho: `2^3=` dá 8, e `1/2=` dá 0,5. Com conta dentro, ou com outro fator colado no número, como em `1/2x=`, o programa não adivinha: ele recusa e lembra a seta.
 
 `v.max` e `v_max` são o mesmo nome: pode definir de um jeito e usar do outro. Dentro da fórmula valem as teclas do
 editor; fora dela, as do menu. Por isso `Ctrl+G` é letra grega na fórmula e Gráfico na folha, e `Ctrl+=` é `≡` na
@@ -159,13 +171,13 @@ O MC Livre usa vírgula decimal e `;` para separar os argumentos de uma função
 |---|---|
 | `1,5` | um e meio |
 | `1.234,56` e `1.234.567` | 1234,56 e 1234567: o ponto separa o milhar |
-| `12 500` e `1 234 567,89` | 12500 e 1234567,89: o espaço também separa o milhar |
+| `12 500` | recusado, digitado na fórmula: o espaço não separa milhar. Escreva `12500`. Colado de um texto, ou numa folha já gravada, vale 12500 |
 | `2 3` e `12 50` | recusa e mostra as duas leituras: `23` ou `2*3` |
 | `2.5`, `0.001` e `3.1416` | 2,5, 0,001 e 3,1416: o ponto só pode ser decimal |
 | `1.000` | recusa e mostra as duas leituras: `1000` (mil) ou `1,000` (um) |
 | `1,234.56` | recusa e sugere `1234,56` |
 
-Os resultados saem sempre com vírgula e sem ponto de milhar.
+Por padrão, os resultados em português usam vírgula decimal e ponto de milhar a partir de 1000, como em `1.234,5`. Em **Exibir → Números**, você pode mudar o sinal decimal e ligar ou desligar o separador de milhar.
 
 **Regra do arredondamento: meio para longe do zero.** Quando o número está exatamente no meio, ele vai para o lado
 que se afasta do zero:
@@ -271,6 +283,12 @@ Assim, `m·c·(T2 - T1)` sai certo com as temperaturas em °C. Já `m·c·T`, co
 
 A lista completa, com exemplo de cada função, e a das unidades estão em Ajuda → Funções e unidades.
 
+- **Sair da fração, do expoente e do índice** é com a seta para a direita, uma para cada parte: `x^2`, seta, `+1` dá x² + 1. Depois da seta vem um sinal, e não outro número. Em `m/M_1`, são duas: uma sai do índice, outra do denominador. Em `[N*m^2/C^2]`, dê a seta depois de cada expoente. Para dividir uma
+  fração outra vez, digite `12/3`, aperte a seta e continue com `/2=`. O resultado é 2, como em `(12/3)/2`. Para calcular metade de três quartos, digite `3/4`, aperte a seta e continue com `/2=`. O resultado de `(3/4)/2` é 0,375. O `]` de um índice já volta à linha em `u[1]+u[2]`.
+- **Unidade depois da fração.** Para obter 10 m/s, digite `36/3,6`, aperte a seta e escreva `[m/s]`. Também vale `(36/3,6) [m/s]`. Se a unidade ficar junto do 3,6 no denominador, o resultado será 10 s/m. O MC avisa quando você digita a unidade ali e o numerador é adimensional. Na raiz, saia com a seta ou escreva `sqrt(9) [m]` para obter 3 m.
+  O aviso considera o numerador que aparece na tela. Se um fator ficou à esquerda da fração, ele está fora do numerador. Ponha parênteses em volta do produto antes de dividir para incluir os dois fatores. Na definição de uma função, o parâmetro ainda não tem dimensão conhecida. Confira a posição da unidade antes de chamar a função.
+- **Matriz.** Ao abrir o quadro com `Ctrl+M`, a lista de sugestões se fecha. Pressione `Esc` uma vez para cancelar o quadro e retomar a fórmula.
+- **O `^` no teclado brasileiro** é também o acento. Depois de um número ou de uma letra sozinha, `x^a` é potência; dentro de uma palavra, como `distância` e `câmara`, é o acento. Para elevar um nome com mais letras, aperte `^` duas vezes, ou `^` e espaço: `vol^^a`. Com algarismo não precisa: `vol^2`.
 - Potência `x^2`, raiz `sqrt(x)` (ou `raiz(x)`) e raiz de qualquer índice `root(x; n)`; `ln`, `log` (base 10),
   `log(x; b)` (base b) e `exp`.
   Para um logaritmo real, use argumento positivo e base positiva diferente de 1.
@@ -355,8 +373,8 @@ Contas numéricas, com unidades:
 
 - **O número mostrado está certo em todos os algarismos que aparecem.** O MC cerca o valor verdadeiro entre dois números e só dá o selo
   quando os dois, escritos com as casas da tela, são o mesmo número que você vê. Se você mudar as casas decimais, ele confere de novo.
-- **Nada escondido no meio do intervalo escapa.** A conta cobre o trecho inteiro, e não só alguns pontos. Um pulso estreito, uma quina ou
-  uma divisão por zero impedem o selo.
+- **A conferência cobre todo o intervalo.** Um pulso estreito ou uma divisão por zero pode impedir a prova.
+  Uma quina nem sempre impede o selo. A integral de |x| de −1 a 2, por exemplo, dá 2,5 e recebe o selo.
 - **Na resposta em letras** (`derivada(x^3·sen(x); x) →`), a igualdade é demonstrada por álgebra e conferida com números. Ela vale onde
   os dois lados existem.
 
@@ -371,9 +389,11 @@ você deu aos nomes entram como estão; o selo confere a conta feita com eles.
 - Que a fórmula é a do seu problema. O MC confere a conta, e não a escolha da equação, dos dados ou das unidades.
 - Que a conta sem selo está errada. "Não conferido" quer dizer que o MC não tem como provar.
 
-Ficam sem selo, com o número e o aviso: contas com `se`, módulo, `max` e `min`; limite infinito, ou um limite em que a função não existe, como
-`ln(x)` em 0; temperatura em °C ou °F; nome que vem de uma conta sem selo; a derivada ou a integral dentro de outra conta; oscilações muito rápidas; números acima de 10⁹
-no meio da conta; e o que passar do tempo da conferência.
+Confira o selo em cada resultado. De 0 a 1, a integral de `ln(x)` recebe o selo. No mesmo intervalo, a integral de x·ln(x) dá −0,25 com o aviso de que o valor não foi conferido.
+
+O aviso também pode aparecer em contas com `se`, módulo, `max` ou `min`, limites infinitos, temperaturas em °C ou °F,
+nomes definidos sem selo e contas que incluem uma derivada ou integral. Oscilações rápidas, valores intermediários acima de 10⁹
+ou o fim do prazo de conferência também podem impedir a prova.
 
 A responsabilidade técnica continua com quem assina o memorial.
 
@@ -389,6 +409,8 @@ resultado simbólico com os valores da folha, use o `→` (veja "Resultado simb�
   do número.
 - Para escolher a unidade da resposta, escreva-a depois do `=`: `V_s = [mV]`. Sem isso, a resposta sai na unidade do
   SI (V, Ω, W, N, Pa...).
+- A unidade `[ano]` vale exatamente 365 dias, 8760 horas ou 31 536 000 segundos. Use `1600 [mm/ano] = [mm/d]` para
+  calcular a média diária de chuva. Para um período de 366 dias, indique `366 [d]`. Sem colchetes, `ano` é uma variável.
 - Prefixos de p (pico) a T (tera), com µ (micro; também se escreve u): `pF`, `nF`, `µF`, `mA`, `kΩ`, `MHz`, `GW`, `TW`.
 - Somar ou comparar grandezas que não combinam (volt com ampère) dá um aviso só naquela fórmula.
 - **Expoente e unidade:** `5 [m^2]` são 5 metros quadrados, e `(5 [m])^2` é o quadrado de 5 metros, 25 m². `5 [m]^2` deixa dúvida e é recusado. O mesmo vale depois de `%` e de `°`.
@@ -538,8 +560,9 @@ malha: 41
 
 Uma seção junta várias regiões sob um título, e pode ser recolhida para a folha ficar mais curta.
 
-- **Criar:** selecione as regiões (clique, `Ctrl+clique` ou um retângulo) e use Inserir → Seção. A seção pega também
-  o que está na mesma altura delas. Sem nada selecionado, Inserir → Seção cria uma seção vazia no ponto de inserção.
+- **Criar:** selecione as regiões com um clique, `Ctrl+clique` ou um retângulo. Na Profissional, use **Inserir → Criar seção**.
+  Na Clássica, use **Inserir → Seção (das regiões selecionadas)**. A seção inclui também as regiões na mesma altura.
+  Sem seleção, o comando cria uma seção vazia no ponto de inserção.
 - **Título:** clique duplo na linha da seção e escreva; `Enter` termina.
 - **Recolher e abrir:** clique na seta. Fechada, a seção vira uma linha só, e o que vem abaixo sobe; aberta de novo,
   o de baixo desce.
@@ -622,6 +645,8 @@ de IA, que recebe o número de marcas que não aparecem. A cópia como imagem n�
   de `y`. A tela mostra 50 linhas; o resto fica em "mostrar tudo", e a escolha fica salva no memorial. No PDF e na
   impressão, a tabela que passa do fim da página continua no topo da página seguinte, com o título das colunas de
   novo.
+- `max`, `min`, `hypot`, `mdc` e `mmc` com uma faixa e outro valor também dão um resultado para cada valor: com `x := -1..3`, `max(0; x) =` mostra 0, 0, 1, 2 e 3.
+  Só com a faixa, `max(x)` é o maior de todos. Com um vetor, é sempre um número só: `max(0; [3 | 7 | 5]) =` dá 7.
 - Com unidade, o passo é obrigatório: `t := 0 [s]; 0,1 [s]..1 [s]`.
 - Σ e Π aceitam faixa e vetor: `sum(i; 1..10; i^2) = 385`, e `sum(v)` soma os elementos.
 - Até 100 000 valores.
@@ -629,7 +654,8 @@ de IA, que recebe o número de marcas que não aparecem. A cópia como imagem n�
 ## Tabela do Excel ou arquivo CSV
 
 - Copie as células na planilha, clique num lugar vazio da folha e aperte `Ctrl+V`. O quadro Tabela de dados abre com a leitura.
-  Para um arquivo, use Inserir → Tabela de dados e o botão Abrir arquivo CSV. Nada sai do computador.
+  Para um arquivo, use Inserir → Tabela de dados e o botão Abrir arquivo CSV ou Excel. No .xlsx, escolha a planilha e, se quiser,
+  a faixa de células, como B3:D20. Nada sai do computador.
 - Cada coluna vira um vetor, com o nome e a unidade tirados do título: `Tempo (s)` dá o vetor Tempo em segundos. Mude os dois ali
   mesmo, ou escolha Uma matriz só. Desmarque a coluna que não vai usar.
 - **O programa não adivinha número.** Se `1.234` puder ser 1234 ou 1,234, e nada na tabela disser qual, ele pergunta. Se outra célula
@@ -641,6 +667,9 @@ de IA, que recebe o número de marcas que não aparecem. A cópia como imagem n�
 - **Ajustar uma curva:** com duas colunas ou mais, escolha reta, parábola ou exponencial no próprio quadro, e quem é x e quem é y. Entram na folha os coeficientes,
   o R², a função ajustada e o gráfico com os pontos. São fórmulas comuns: dá para mudar e para usar a função em outra conta. Se os pontos não bastam ou o
   modelo não serve, o quadro diz por quê.
+- **Arquivo `.xlsx`:** entra uma planilha por vez, só as células. A fórmula entra com o último resultado que o arquivo guardou, e macro nunca é executada. Data e hora ficam de fora.
+  A porcentagem entra pelo valor guardado: 5% é 0,05. Linha ou coluna escondida entra. O quadro avisa em cada caso.
+- O arquivo pode ter até 5 MB, e a planilha, até 50 colunas e 100.000 linhas. Planilha com senha, `.xls`, `.xlsb` e `.ods` não abrem: salve como `.xlsx`.
 - O Excel copia o que a célula mostra. Se ela mostra 2,3 e guarda 2,3456, aumente as casas decimais na planilha antes de copiar.
 
 ## Mais ou menos e infinito
@@ -738,11 +767,23 @@ Exemplo: `media([1 | 2 | 3 | 4]) = 2,5` e `desvio([1 | 2 | 3 | 4]) = 1,29…`.
 - `r := isolar([x + y = S | x - y = D]; [x | y])` guarda os valores num vetor: `r_[1] =` é o `x`, e `r_[2] =` é o `y`, cada um na sua unidade.
 - Com quatro letras ou mais, a resposta deixa de caber na folha: use `resolverlin`, que dá os números.
 
+## Como os números aparecem
+
+- Nos resultados, o separador de milhar entra a partir de 1000: `1.234,5`. Vale na folha, na tabela, no gráfico, no PDF e na imagem. O que você digita fica como você digitou.
+- O sinal segue o idioma: `1.234,5` em português, `1,234.5` em inglês e chinês, e `1 234,5` em espanhol e russo. Em **Exibir → Números**, você escolhe vírgula ou ponto decimal, e liga ou desliga o milhar.
+- Com ponto decimal, os argumentos de uma função se separam com vírgula: `round(2.675, 2)`.
+- Ao copiar um resultado, o número vai sem o milhar. Ao digitar, `1.000` sozinho continua recusado, porque pode ser mil ou um: escreva `1000` ou `1,000`.
+- Com ponto decimal, a vírgula separa valores. Por isso `max(1,000, 2)` e `[999,999, 2]`, com a vírgula colada em três algarismos, são recusados: escreva `1000` para mil, ou `1, 000`, com espaço, para dois valores.
+- Uma fórmula copiada no MC Livre e colada nele leva o número certo, mesmo que você troque o idioma no meio. Um texto copiado de outro programa não diz em que notação foi escrito: `1,234` vale 1,234 na tela em
+  português, e na tela em inglês o programa pergunta. Confira antes de colar.
+- As mensagens que ensinam o que escrever, e o texto feito por `texto(x; casas)`, saem sem o milhar.
+- O arquivo é o mesmo em qualquer escolha, e a conta também.
+
 ## Texto como valor
 
 - Entre aspas (tecla `"`): `t := "aço 1020"`.
 - Funções: `juntar(a; b)`, `comprimento(t)`, `maiusculas(t)`, `minusculas(t)`, `trocar(t; de; para)`,
-  `texto(x; casas)` (número para texto, com a unidade: `texto(2,5 [m]; 2)` dá "2,50 m") e `numero(t)` (texto para
+  `texto(x; casas)` (número para texto, com a unidade: `texto(2,5 [m]; 2)` dá "2,50 m", com o decimal do idioma da tela) e `numero(t)` (texto para
   número: `numero("4,7 [kΩ]")` dá 4,7 kΩ).
 - No `se`, compare textos com `==` (ou `≡`) e `<>`: `se(t == "aço 1020"; 1; 0)`.
 
@@ -755,7 +796,7 @@ Em Arquivo → Configurar página:
   um campo da folha, que começa vazio e você preenche; o programa nunca adivinha quem é.
 - O texto aceita negrito, itálico, sublinhado, cor e tamanho, como o texto da folha.
 - Um logo pequeno (PNG, JPG ou SVG), à esquerda, no centro ou à direita.
-- "Diferente na primeira página": a capa pode ter outro cabeçalho e rodapé, ou nenhum.
+- "Primeira página diferente": a capa pode ter outro cabeçalho e rodapé, ou nenhum.
 - De fábrica: título à esquerda e data à direita no cabeçalho, "página X de Y" no centro do rodapé.
 - Aparecem na tela (numa faixa cinza clara na margem), no PDF, na impressão e na imagem da página inteira, e ficam
   salvos no arquivo. A cópia de regiões selecionadas sai sem eles.
@@ -766,7 +807,7 @@ Também dá para editar na própria página:
   formatação (negrito, itálico, sublinhado, cor, tamanho e fonte) e o botão "Inserir campo" (título, data, "página X
   de Y", autor, arquivo e, no cabeçalho, o logo). `Esc`, `Enter` ou um clique fora terminam; um `Ctrl+Z` desfaz a
   edição inteira.
-- Com "Diferente na primeira página", a edição vale para a página onde você clicou: na primeira, muda a da capa; nas
+- Com "Primeira página diferente", a edição vale para a página onde você clicou: na primeira, muda a da capa; nas
   outras, a das outras.
 - "Remover cabeçalho" e "Remover rodapé" (na edição ou no botão direito) tiram cada um sozinho; o `Ctrl+Z` traz de
   volta.
@@ -775,43 +816,98 @@ Também dá para editar na própria página:
   rodapé"). A dica é só da tela: não sai no PDF nem na impressão.
 - Arquivo → Configurar página mostra sempre o mesmo que a página.
 
-## Limites conhecidos da versão 1.0
+## Limites conhecidos da versão 1.1
 
-Aqui está o que o MC Livre 1.0 ainda não faz, ou faz com aviso. Quase tudo tem uma saída simples, ao lado. Derivadas, integrais, limites e métodos numéricos continuam em aperfeiçoamento: em conta difícil, o programa pode demorar, avisar que não conferiu ou recusar. Quando ele avisar, confira por outro caminho.
+Aqui está o que o MC Livre 1.1 ainda não faz, ou faz com aviso. Quase tudo tem uma saída simples, ao lado. Derivadas, integrais, limites e métodos numéricos continuam em aperfeiçoamento: em conta difícil, o programa pode demorar, avisar que não conferiu ou recusar. Quando ele avisar, confira por outro caminho.
+
+### Unidades na digitação
+
+Em `f(x):=x/2 [m]`, se a unidade ficou embaixo da fração, `f(6)` dá 3 1/m sem aviso. A dimensão do argumento ainda é desconhecida na definição da função. Para obter 3 m, escreva `f(x):=(x/2) [m]`.
+
+Ao digitar uma unidade entre colchetes, Tab sai pela direita. Fora dos colchetes, confira a sugestão antes de usar Tab. O mesmo começo pode indicar uma variável, função, constante ou unidade. Para pedir uma unidade sem ambiguidade, use colchetes. O símbolo conserva maiúsculas e minúsculas. Para newton vezes metro, use o sinal de multiplicação entre N e m. Para escolher outra opção da lista, use a seta e confirme com Enter ou clique na opção. Em uma tabela, confira a unidade de cada coluna antes de inserir os dados. Se o título trouxer só a taxa, preencha a unidade sugerida. Com `Q [m³/ano]`, a unidade já fica indicada.
+
+Em uma conta com °F, o aviso de conversão para kelvin pode mencionar °C por engano. Por exemplo, ao multiplicar 77 °F por 2, o MC converte 77 °F em 298,15 K e dá 596,3 K. O nome da escala no aviso está errado.
+
+Tab preserva as maiúsculas e minúsculas dos símbolos. Entradas como 5 kpa, 5 kw, 3 Kg e 3 KN podem ser recusadas. Use a seta para escolher kPa, kW, kg ou kN na lista e confirme com Enter.
+
+Em uma folha nova, espere o cursor aparecer antes de aceitar uma sugestão com Tab. Se a digitação terminar antes de a fórmula receber o foco, uma entrada sem colchetes pode virar texto. Para evitar isso, digite a unidade entre colchetes. Em um índice, use o colchete de fechamento antes de pedir o resultado. Depois de desfazer ou refazer, confira onde está o cursor antes de digitar o sinal de igualdade.
+
+Os símbolos `hPa`, `ppm` e `mca` não são reconhecidos nesta versão. Para pressão, use pascal. Um hectopascal equivale a 100 Pa. Um metro de coluna de água convencional equivale a 9.806,65 Pa. Para uma razão em partes por milhão, indique a grandeza e use a fração correspondente.
+
+Ao preencher uma função com vários argumentos, feche cada unidade com o colchete antes de passar ao próximo argumento. Para sair de uma fração, use a seta para a direita. Tab pode selecionar um grupo e a próxima tecla pode substituí-lo. Ao digitar a notação científica e uma unidade, use os colchetes para evitar que a linha vire texto.
+
+Se a folha contém mLodo ou Patm, digitar 3*mL ou 3*Pa e apertar Tab pode inserir a unidade em vez da variável. Ao digitar 3 min, Tab pode escolher a função min. Para usar um nome da folha, continue digitando ou escolha a variável na lista. Para minutos, digite 3 [min].
+
+### Contas que podem ultrapassar o prazo
+
+A expressão `tg(0,7)^21,72/(tg(0,7)^21,72 + 1,84)` pode ultrapassar o prazo. A versão 1.0.0 respondia 0,01289889767. Se bastarem os algarismos exibidos, calcule primeiro a potência, que vale aproximadamente 0,02404411428, e use esse número no numerador e no denominador.
+
+A soma `sen(31,5°) + sen(151,5°) + sen(271,5°)` também pode atingir o prazo. Ela vale zero, pois os três ângulos estão separados por 120°. Use a parte imaginária da soma dos fasores, `Im(polar(1;31,5°)+polar(1;151,5°)+polar(1;271,5°))`.
+
+### Temperatura e diferença de temperatura
+
+Uma temperatura de 20 °C fica 293,15 °C acima do zero absoluto. Se pedir a temperatura em Δ°C, o MC conserva essa leitura e avisa. Para conhecer a diferença em relação a 0 °C, subtraia primeiro a temperatura de referência. Em Fahrenheit, use a referência em °F e peça a diferença em Δ°F.
+
+### Contas com uma integral dentro de outra
+
+Uma integral de uma função definida por outra integral pode esgotar o prazo. Quando isso ocorrer, substitua a chamada à função pela expressão correspondente antes de integrar. A subtração de um número de cada elemento de um vetor também requer escrever a operação por elemento.
+
+### Resto da divisão com divisor muito grande
+
+**O número pode sair errado sem aviso.** Em `mod(a; b)`, se `a` é irracional e `b` é muito maior que `|a|`, a perda de algarismos já pode afetar uma comparação com um divisor de 13 algarismos. Em `mod(-sen(1); 10^30) - 10^30 =`, sai `-0,8414707184`. O correto é `-0,8414709848`. Como `-b < a < 0` neste exemplo, o resto é `b + a`. Calcule diretamente `-sen(1) =`. Com o racional `-7/3` no lugar de `-sen(1)`, a conta com `mod` deu o valor correto.
+
+### Parte imaginária que deveria ser zero
+
+Para o fasor 38,3 ∠ 16°, digite `z := polar(38,3; 16°)`. Nessa situação, a conta `z^2/exp(2*j*arg(z)) =` dá `1466,89 + 2,465190329e-32j`. Os ângulos se cancelam e o resultado é real. Neste caso, use `Re(z^2/exp(2*j*arg(z))) =` para obter `1466,89`. Só descarte a parte imaginária se souber que ela deve ser zero.
+
+### Conferência de matrizes complexas 3×3
+
+Em dois sistemas, `x := resolverlin(A; b)` deu a solução correta. Ao conferir com `A*x =`, o programa recusou uma conta e mostrou uma sobra imaginária da ordem de `10^-115` na outra. O produto `A*A^-1 =` também pode ser recusado. Consulte `x =` para ver a solução. Para conferir o sistema, verifique as partes real e imaginária em outro cálculo independente.
+
+### Integral com muitas oscilações
+
+O programa recusa `integral(sen(377*x)^2; x; 0; 1,57) =` por falta de convergência. Divida o intervalo em `x = 1` e some os resultados de 0 a 1 e de 1 a 1,57. A soma dá `0,7846253331`. Se precisar de apenas um período do seno ao quadrado, use o intervalo de 0 a `π/377`. A integral nesse intervalo dá `0,004166568506`.
+
+### Ordem em folhas antigas
+
+Em folhas antigas, duas regiões fora da grade com os topos a exatos 2,5 mm de distância podiam ser tratadas como se estivessem na mesma linha em algumas alturas. Na versão 1.1 elas ficam em linhas distintas, como prevê o formato. Se uma variável foi redefinida perto de uma conta, confira o valor ao reabrir.
+
+### Cancelar com o motor suspenso no Windows
+
+Se todos os processos do motor forem suspensos à força no Windows, o botão Cancelar pode não encerrar a espera. No teste de suspensão, a folha preservou as linhas digitadas, voltou a calcular sozinha em cerca de 123 segundos e mostrou os resultados corretos. A equipe não observou o aviso de prazo nessa prova. Aguarde a recuperação antes de repetir as contas.
 
 ### Integrais
 
 | O que acontece | Exemplo | O que fazer |
 |---|---|---|
 | A integral tripla passa do tempo com `=` | `integral(integral(integral(x*y*z; x; 0; 1); y; 0; 1); z; 0; 1) =` | Use a seta: com `→`, sai 1/8 em cerca de 1 segundo |
-| A derivada segunda com `=` não responde quando há módulo, máximo ou `se` | `derivada(derivada(abs(x)^3; x; x); x; 1) =` | Escreva o ramo que vale no ponto: `derivada(derivada(x^3; x; x); x; 1) =` dá 6 |
-| A derivada de `max` ou `min` com ângulo em graus ou raiz nos coeficientes pode passar do tempo | `derivada(max(cos(40°)*x^3 - sin(40°)*x; 0); x; 2) =` | Escreva o ramo que vale no ponto: `derivada(cos(40°)*x^3 - sin(40°)*x; x; 2) =` |
-| A derivada segunda de exponencial dentro de exponencial, longe da origem, pode sair 0 com o selo "não conferido" | `derivada(derivada(exp(exp(x)); x; x); x; 50) =`; o certo tem perto de 10^21 algarismos | Não use o número com esse selo |
+| A derivada segunda com `=` é recusada quando há módulo ou `se` | `derivada(derivada(abs(x)^3; x; x); x; 1) =` | Escreva o ramo que vale no ponto: `derivada(derivada(x^3; x; x); x; 1) =` dá 6 |
+| A derivada segunda de exponencial dentro de exponencial, longe da origem, é recusada com `=` | `derivada(derivada(exp(exp(x)); x; x); x; 50) =`; o certo tem perto de 10^21 algarismos | Use a seta sem o ponto: `derivada(derivada(exp(exp(x)); x; x); x) →` dá a derivada em letras |
 | A derivada de uma integral com `floor`, `mod`, `round` e parecidas é recusada, mesmo fora do salto | `derivada(integral(mod(t; 1); t; 0; x); x; 2,3)` | O valor é o da própria função no ponto: `mod(2,3; 1)` |
-| `0^0` dentro da integral vale 1 na derivada dela | `derivada(integral(0^((t - 1)^2); t; 0; x); x; 1)` dá 1 | Tire do integrando a potência de base zero |
 | A derivada de uma integral que tem outra integral dentro passa do tempo com `=` | `V(x) := 15 - integral(3; s; 0; x)`, `M(x) := integral(V(s); s; 0; x)` e `derivada(M(x); x; 2) =` | O valor é o da função de dentro no ponto: `V(2) =` dá 9 |
-| Com a seta, uma onda pequena somada a outra muito maior, as duas com módulo, pode perder a parte pequena, abaixo de um milionésimo | `integral(1000*abs(sen(x)) + 0,0001*abs(sen(2*x)); x; 0; 2*π) →` dá 4000,0002; o certo é 4000,0004 | Use o `=`, que dá o valor certo |
 | Uma onda quadrada num período inteiro, com `=`, é recusada: o certo é 0 | `integral(sign(sen(x)); x; 0; 2*π) =` | Use a seta com `sign`: sai 0 |
-| A derivada na borda do arco cosseno ao quadrado sai 0, com o selo "não conferido" | `derivada(acos(x)^2; x; 1) =`; o certo, pela esquerda, é -2 | Peça num ponto de dentro: em `1 - 10^(-12)` sai -2 |
-| Algumas integrais duplas passam do tempo com `=`: com raiz quadrada, com módulo ou até o infinito | `integral(integral(sqrt(x)*y; x; 0; 1); y; 0; 1) =` | Use a seta: sai 1/3 |
-| O seno retificado, por muitos ciclos ou em frequência alta, pode passar do tempo com `=` | `integral(abs(sin(5*x)); x; 0; 10) =` | Use a seta: sai cos(50)/5 + 31/5. Ou integre meio ciclo e multiplique |
+| Algumas integrais duplas são recusadas com `=`: com módulo ou até o infinito. Com raiz quadrada, podem levar perto de 20 segundos | `integral(integral(abs(x - y); x; 0; 1); y; 0; 1) =` | Use a seta: sai 1/3 |
+| A integral dupla de uma função da folha com unidade no coeficiente leva perto de 25 segundos e, num computador ocupado, pode passar do tempo | com `q(x; y) := 5 [kN/m^4]*x*y`, `integral(integral(q(x; y); y; 0 [m]; 2 [m]); x; 0 [m]; 3 [m]) =` | Escreva a expressão direto na integral, no lugar de `q(x; y)`: sai em 1 a 2 segundos |
+| Uma conta maior com integral ou derivada dentro sai com "não conferido" quando tem potência não inteira por fora ou ângulo em graus, mesmo com o valor certo | `integral(x; x; 0; 2)^0,5 =` dá 1,414213562, e `integral(x; x; 0; 2)*3 [°] =` dá 0,1047197551, os dois com o aviso | Guarde a integral num nome e confira a linha dela, que sai conferida; a raiz quadrada escrita como `sqrt(...)` também sai |
+| Somatório e produtório de elementos de um vetor não vão na seta | com `v := [1 \| 2 \| 3]`, `sum(k; 1; 3; v_[k]) →` é recusado | Use o `=`: `sum(k; 1; 3; v_[k]) =` dá 6 |
+| A integral do módulo de um número complexo é recusada com `=` | `integral(abs(1+i*x)^2; x; 0; 3) =` | Use a seta: sai 12. Ou escreva o módulo sem o i: `integral(1+x^2; x; 0; 3) =` |
+| O seno retificado, por muitos ciclos ou em frequência alta, é recusado com `=` | `integral(abs(sin(377*x)); x; 0; 1) =` | Use a seta: sai 241/377 - cos(377)/377. Ou integre meio ciclo e multiplique |
 | A seta não resolve o módulo de um seno vezes outra função | `integral(abs(sin(x))*exp(-x); x; 0; 10) →` | Use `=` |
 | Até o infinito, a função que oscila sem parar não se confirma com `=` | `integral(sin(x)/x; x; 0; ∞) =` | Use a seta: sai π/2 |
 | A função cresce depressa demais numa ponta | `integral(x^(-0,9); x; 0; 1) =` | Guarde a primitiva e subtraia: `F(x) := x^0,1/0,1` e `F(1)-F(0) =` dá 10 |
-| Raiz que zera na ponta de cima de um trecho muito comprido | `integral(1/sqrt(10^10-x); x; 0; 10^10) =` | Use a seta: sai 200000 |
 
 ### Comparar e arredondar
 
 | O que acontece | Exemplo | O que fazer |
 |---|---|---|
 | O resultado coincide com um número exato em todos os algarismos conferidos, mas não há prova. A resposta sai como igual, com aviso | `integral(floor(x); x; 0; 5) == 10 =` dá 1 e avisa | Nada: o aviso só diz que falta a prova |
-| Dois valores quase iguais, sem prova de que são iguais ou diferentes: a linha recusa | "Não foi possível confirmar o valor com precisão" | Arredonde antes de comparar: `round(x; 10) == round(y; 10)` |
+| Dois valores quase iguais, sem prova de que são iguais ou diferentes: a linha recusa | `integral(sqrt(1 - x^2); x; -1; 1) == π/2 =` responde "Não foi possível confirmar o valor com precisão" | Arredonde antes de comparar: `round(x; 10) == round(y; 10)` |
 
 ### Somas
 
 | O que acontece | Exemplo | O que fazer |
 |---|---|---|
-| Com a taxa mensal tirada da anual, a soma das parcelas a valor presente menos o valor financiado é recusada a partir de 12 parcelas | `i := (1 + 12%)^(1/12) - 1` e `sum(k; 1; 12; PMT/(1 + i)^k) - 1000` | Peça só a soma, que dá 1000, ou o saldo final: `1000*(1 + i)^12 - PMT*((1 + i)^12 - 1)/i` dá 0 |
+| Com a taxa mensal tirada da anual, a soma das parcelas a valor presente menos o valor financiado não responde a partir de 11 parcelas: passa do tempo ou é recusada | `i := (1 + 12%)^(1/12) - 1` e `sum(k; 1; 12; PMT/(1 + i)^k) - 1000` | Peça só a soma, que dá 1000, ou o saldo final: `1000*(1 + i)^12 - PMT*((1 + i)^12 - 1)/i` dá 0 |
 | `0^0` não tem valor, nem no primeiro termo de uma série de potências | com `x := 0`, `sum(k; 0; 3; x^k)` | Escreva o primeiro termo à parte: `1 + sum(k; 1; 3; x^k)` |
 
 ### Números muito grandes
@@ -819,31 +915,52 @@ Aqui está o que o MC Livre 1.0 ainda não faz, ou faz com aviso. Quase tudo tem
 | O que acontece | Exemplo | O que fazer |
 |---|---|---|
 | Inteiro com dezenas de milhões de algarismos passa do tempo | `3^(10^8) =` | Trabalhe com o logaritmo: `10^8*log(3) =` dá 47712125,47: o número tem 47712126 algarismos |
+| No gráfico, o ponto acima de 1,8·10³⁰⁸ fica de fora, com aviso. Na fórmula, o número sai certo | `curva: exp(1000*x)` de 0 a 1 | Mude a unidade ou a faixa, ou desenhe o logaritmo: `1000*x` |
 
 ### Temperatura e rotação
 
 | O que acontece | Exemplo | O que fazer |
 |---|---|---|
 | Somar ou multiplicar temperaturas passa a conta para kelvin, e o resultado não volta sozinho para °C | `Tm := (T1 + T2)/2` e `Tm = [°C]` | Peça `Tm - 0 [°C] = [Δ°C]`: com 80 °C e 20 °C, dá 50 |
+| A faixa em °C ou °F é recusada | `T := 10 [°C]; 20 [°C]..50 [°C]` | Faça a faixa em kelvin: `T := (283,15; 293,15..323,15) [K]`. Ou uma faixa sem unidade, `x := 10; 20..50`, com `(x + 273,15) [K]` na conta |
+| A seta não faz conta com uma temperatura em °C ou °F escrita na própria linha | `20 [°C] + 5 [K] →` | Use `=`, que dá 25 °C. Ou guarde a temperatura num nome: `T := 20 [°C]` e `T + 5 [K] →`, que sai em kelvin |
+| Uma temperatura escrita em kelvin não sai em °C: o programa não sabe se 300 K é temperatura ou diferença, e pede K ou Δ°C | `T := 300 [K]` e `T = [°C]` | Peça `T - 0 [°C] = [Δ°C]`: dá 26,85, que é a temperatura em °C |
+| O programa não sabe se uma conta é velocidade angular ou frequência. Pedida em Hz, `2*π*f` ou uma raiz sem número na frente sai com o número de rad/s, e com um aviso | `f := 60 [Hz]`, `ω := 2*π*f` e `ω = [Hz]` dá 377, com o aviso | Peça `ω = [rad/s]`. Para a frequência, divida por 2π: `ω/(2*π) = [Hz]` dá 60 |
 | Não há a unidade rpm, porque `2·π·n` contaria duas vezes o 2π | `n := 1750 [rpm]` | Escreva `ω := (1750*2*π/60) [rad/s]` ou `f := (1750/60) [Hz]` |
 
 ### Escrita
 
 | O que acontece | Exemplo | O que fazer |
 |---|---|---|
+| Integral, derivada, soma com limite e fatorial não aceitam uma faixa no limite, no ponto ou no argumento, com `=` | com `x := 1..3`, `integral(t; t; 0; x) =` e `x! =` | Use a seta: `integral(t; t; 0; x) →` dá 1/2, 2 e 9/2, com o aviso de que o `=` não conferiu. A soma e o produto com a faixa no limite não vão na seta: ponha dentro de um `se`, como `se(x > 0; sum(k; 1; x; k); 0) =`, que vale também para as outras três. O gráfico também faz |
+| `resolver` não aceita uma faixa na equação | com `x := 1..3`, `resolver(t^2 = x; t; 1) =` | Ponha dentro de um `se`: `se(x > 0; resolver(t^2 = x; t; 1); 0) =`, ou faça o gráfico |
+| O gráfico só desenha onde a conta inteira é real. O `=` aceita números complexos no meio | `ln(-1)*0 =` dá 0, e a curva de `ln(x)*0` não aparece com x negativo | Para a curva, escreva a conta sem o logaritmo onde ele não é real |
 | Um ponto só, seguido de três algarismos, é recusado, porque pode ser milhar ou decimal | `1.000` | Escreva `1000` (mil) ou `1,000` (um) |
+| Uma linha que começa com `não` e um espaço vira texto | `não a^2 > 5 =` | Ponha os parênteses: `não(a^2 > 5) =` |
+| Numa seção, depois de arrastar uma região para longe dentro dela, fechar, pôr outra ao lado e abrir, a ordem que se vê pode não ser a do cálculo | A região de fora aparece entre duas da seção e se calcula depois delas | Mova a região para baixo da seção, ou para dentro dela, e confira o resultado |
+| Dois números com um espaço entre eles, digitados na fórmula, são recusados: o espaço não separa milhar e não multiplica | `5/1 000=` e `2 3=` | Escreva `5/1000=`, ou ponha o sinal: `2*3=` |
+| O número com outro fator colado, no expoente ou embaixo da fração, tem duas leituras: com o `=` digitado direto, a linha recusa e lembra a seta | `x^2y=` | Para x²·y, aperte a seta `→` do teclado depois do 2. Para o expoente inteiro, escreva `x^(2y)=` |
+| Uma tecla que não chegou à fórmula numa versão anterior não pode ser recuperada ao abrir o arquivo | Ao cancelar uma matriz entre os dígitos de `a:=12`, podia ficar `a:=1` | Compare a definição com o dado original, corrija e confira as contas que usam esse nome |
+| A tecla `Tab` pode tirar o foco do editor quando não há outro campo na fórmula | Ao sair da última casa, o foco pode passar para um botão | Para sair de um expoente e continuar na fórmula, use a seta para a direita |
+| O aviso de conta presa não fica guardado no arquivo: depois de salvar, fechar e abrir de novo, a linha aparece sem ele. A conta continua sendo a que está desenhada na linha, com o mesmo resultado | com `k := 4`, `(k^2+9)/5=` digitado direto é k elevado a 2+9, tudo dividido por 5, e dá 838860,8 | Ao ver o aviso, conserte antes de salvar: aperte a seta `→` do teclado depois do 2. Numa folha aberta, confira pelo desenho o que está no expoente, embaixo da fração e dentro da raiz |
 | O expoente depois da unidade é recusado, porque tem duas leituras | `5 [m]^2` | Escreva `5 [m^2]` ou `(5 [m])^2` |
-| Na faixa com passo dentro de uma função, faltam os parênteses: sem eles, o primeiro número é outro argumento | `soma(0; 0,5..2)` dá 2 | Escreva `soma((0; 0,5..2))`, que dá 5 |
 | `root(x; 3)` com letra não sai na resposta com a seta | `derivada(root(x; 3); x) →` | Escreva `x^(1/3)`, ou dê o ponto: `derivada(root(x; 3); x; 8) →` |
-| Na tabela colada, a vírgula no fim da linha faz todas as vírgulas valerem como separador | Colar `1,5,` e `2,5,` dá duas colunas, uma com 1 e 2 e outra com 5 e 5 | Tire a vírgula do fim: com `1,5` e `2,5`, o quadro pergunta se a vírgula é do número |
+| O texto colado de um PDF com 10 e um ou dois algarismos colados é recusado, com as duas leituras, porque o PDF costuma perder o expoente | Colar `200·109`: pode ser 200 vezes 10⁹ ou 200 vezes 109 | Escreva uma das duas formas que a mensagem mostra. Com o asterisco, `200*109` é a conta comum; a exceção é o número decimal de 1 a 10, como `2,5*102`, que também é recusado |
+| O negativo da planilha, entre parênteses, só é reconhecido sozinho ou antes de mais e de menos. Com vezes, divisão, potência ou unidade depois, vale como positivo | Colar `(120,00)/2` dá 60 | Escreva o sinal: `-120,00/2` |
+| Depois de um sinal de conta, o número entre parênteses é o da matemática, e não o negativo da planilha | Colar `50 - (120,00)` dá -70, e `20 + (120,00)` dá 140 | Escreva o sinal dentro: `20 + (-120,00)` |
+| A seta não resolve `max` nem `min` entre um nome com unidade e um número com outra escrita da unidade: devolve a própria expressão | com `F := 10 [N]`, `max(F; 2 [kN]) →` | Use `=`: `max(F; 2 [kN]) =` |
 | Colunas separadas por vírgula, sem título e com `%` ou unidade no fim da linha, entram como uma coluna só, com aviso | `795,50%` e `743,42%` viram 795,50 e 743,42, em %; podiam ser 795 e 50% | Ponha o título com a unidade e tire o `%` das células: `Lote,Umidade (%)` e `795,50` dão duas colunas |
 | No campo do aluno sem unidade na fórmula, o aluno escreve a dele. Depois de salvar e reabrir, essa unidade faz parte da fórmula, e no campo só o número muda | O aluno escreveu `250 [g]`, salvou e queria `250 [kg]` | Escreva o valor na unidade que está lá: com `[g]`, 250 kg são 250000. Ou destranque a folha, selecione a definição, use Inserir → Campo do aluno → Deixar de ser campo e escreva a definição de novo |
-| No campo do aluno com unidade na fórmula, a soma sem parênteses é recusada, porque a unidade fica só com o último número | `3+2`, num campo em kg | Escreva `(3+2)` ou `5` |
-| Com o quadro da fórmula de um texto aberto, o Ctrl+S salva a folha sem o que está no quadro | Mudar `a+3=` para `a+10=` no quadro e apertar Ctrl+S: o arquivo fica com `a+3=` | Aperte Enter, que fecha o quadro, e depois Ctrl+S |
-| `45°30` na tela é lido como 45° vezes 30 | `sen(45°30)` | Some os minutos: `sen(45° + (30/60)°)` |
-| Autovalores que diferem menos de uma parte em 10¹⁶ podem sair fora de ordem | a matriz com 1 e 1 + 10⁻²⁰ na diagonal | Os valores estão certos; só a ordem pode trocar |
+| Autovalores que diferem menos de uma parte em 10¹⁶ podem sair fora de ordem | a matriz com 1 + 10⁻²⁰, 1 e 1 − 10⁻²⁰ na diagonal | Os valores estão certos; só a ordem pode trocar |
 | Os autovalores de uma matriz 5×5 ou maior com determinante zero são recusados com `=` | `A := [2;-1;0;0;-1\|-1;2;-1;0;0\|0;-1;2;-1;0\|0;0;-1;2;-1\|-1;0;0;-1;2]` e `autovalores(A) =` | Use a seta: `autovalores(A) →` dá os cinco. O zero sai como um número perto de 10⁻⁴⁰ |
 | Função sem parênteses com número colado é recusada, e a mensagem mostra as duas leituras | `cos 2x` | Escreva `cos(2x)` ou `cos(2)·x` |
+
+### Idioma da tela
+
+| O que acontece | Exemplo | O que fazer |
+|---|---|---|
+| Em inglês e chinês, com ponto decimal, o MC recusa uma vírgula ambígua numa matriz | `[1,200.50]` pode indicar um número ou dois | Para um número, escreva 1200.50 sem separador de milhar. Para dois, deixe um espaço depois da vírgula, como em [1, 200.50] |
+| Os atalhos do menu Iniciar ficam em português na 1.1, também com a tela em inglês | `Desinstalar o MC Livre` | O programa é o mesmo; o idioma da tela se escolhe em Exibir → Idioma |
 
 ### Tempo
 
@@ -852,4 +969,4 @@ O processo que calcula usa no máximo 1 GB de memória. Se uma conta pede mais, 
 
 ### Agente de IA
 
-O uso do MC Livre por um agente de IA é experimental na 1.0. Confira na folha o que o agente escrever.
+O uso do MC Livre por um agente de IA é experimental na 1.1. Confira na folha o que o agente escrever.

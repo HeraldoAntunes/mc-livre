@@ -4,8 +4,11 @@
 //
 // o que as teclas da fórmula fazem, em regras puras (a tabela mora em menus.ts, ATALHOS_FORMULA; quem
 // aplica no editor é MathField.svelte). Testes: testes/teclas-formula.test.mjs.
+import { colagemNaFormula } from './colagem.ts';
 import { atalhoDoEvento, atalhoDaFormula, type AtalhoFormula } from './menus.ts';
 import nomes from './nomes.json' with { type: 'json' };
+import FUNCOES from '../../idiomas/funcoes.json' with { type: 'json' };
+import { t } from './textos.ts';
 
 // ---- palavras que viram símbolo ----
 // O editor traz mais de duzentas trocas próprias e as aplica até no meio da palavra: `autovalores` virava `autoval∨es`, `inversa` virava `∈versa`.
@@ -17,7 +20,7 @@ const FUNCOES_DO_EDITOR = ['sin', 'cos', 'tan', 'cot', 'sec', 'csc', 'sinh', 'co
 // `!=` fica como se escreve: em `5!=` é o fatorial e o pedido do resultado; o ≠ vem do menu ou de `<>`. `+-` também: `5+-3` é 5 + (−3), e o ± vem do menu
 const SIMBOLOS: Record<string, string> = {
   '<=': '\\le', '>=': '\\ge', '<>': '\\ne', '->': '\\to', '%': '\\%', '$': '\\$', '∞': '\\infty', '≠': '\\ne', '≥': '\\ge', '≤': '\\le',
-  '÷': '\\div', '×': '\\times', '¬': '\\neg', 'Ω': '\\Omega', 'µ': '\\mu',
+  '÷': '\\frac{#@}{#?}', '×': '\\times', '¬': '\\neg', 'Ω': '\\Omega', 'µ': '\\mu',
 };
 const PALAVRAS: Record<string, string> = {
   ...Object.fromEntries([...LETRAS_GREGAS, ...FUNCOES_DO_EDITOR].map((p) => [p, `\\${p}`])), sqrt: '\\sqrt{#?}', oo: '\\infty',
@@ -27,7 +30,8 @@ const SEM_LETRA_ANTES = 'nothing+digit+function+frac+surd+binop+relop+operator+p
 export const TROCAS: Record<string, string | { after: string; value: string }> = {
   ...SIMBOLOS, ...Object.fromEntries(Object.entries(PALAVRAS).map(([p, value]) => [p, { after: SEM_LETRA_ANTES, value }])),
 };
-const CONHECIDOS = [...nomes.funcoes, ...nomes.constantes, ...nomes.palavras];
+// com os nomes do idioma da tela: `number` não é ν seguido de mber
+const CONHECIDOS = [...nomes.funcoes, ...nomes.constantes, ...nomes.palavras, ...(t.idioma === 'pt-BR' ? [] : Object.values(FUNCOES.funcoes as Record<string, any>).map((f) => f[t.idioma] as string))];
 
 /** A palavra continuou depois de virar símbolo: as letras voltam? Sim quando ela ainda pode ser um nome do programa (`pi` + `s` de `piso`), e nas gregas
  *  curtas seguidas de minúscula (`mu` + `r` de `muro`). `DeltaT` continua ΔT. Devolve as letras, ou '' (fica o símbolo). */
@@ -39,9 +43,9 @@ export function letrasDeVolta(palavra: string, naUnidade = false): string {
   if (Object.hasOwn(PALAVRAS, palavra)) return '';
   for (let k = 1; k < palavra.length - 1; k++) if (Object.hasOwn(PALAVRAS, palavra.slice(k))) return palavra; // cossec não é cos sec
   const antes = palavra.slice(0, -1), letra = palavra.slice(-1);
-  if (!Object.hasOwn(PALAVRAS, antes) || !/[A-Za-z]/.test(letra)) return '';
+  if (!Object.hasOwn(PALAVRAS, antes) || !/\p{L}/u.test(letra)) return '';
   if (FUNCOES_DO_EDITOR.includes(antes) || CONHECIDOS.some((n) => n.startsWith(palavra))) return palavra; // `expoente` não é exp de oente
-  return LETRAS_GREGAS.includes(antes) && antes.length <= 3 && /[a-z]/.test(letra) ? palavra : '';
+  return LETRAS_GREGAS.includes(antes) && antes.length <= 3 && /\p{Ll}/u.test(letra) ? palavra : '';
 }
 
 /** `cos theta`: o editor não aplica a tabela dele depois do espaço (`\:`). `antes` é o que está escrito, ainda sem a última letra. */
@@ -93,13 +97,20 @@ export const PONTO_DIGITADO = '\\mathord{,}';
  *  no que o motor recusa: 1.000, com as duas leituras, e as misturas como 1,234.56. */
 export function semPontoDigitado(latex: string): string {
   const colado = latex.includes('\\text') ? latex : latex.replace(/(?<![\w.])(\d+(?:\.\d+)+)/g, (t) => t.replaceAll('.', PONTO_DIGITADO)); // 2.5 colado de outro lugar
-  return colado.replace(/\d+(?:(?:\\mathord)?\{,\}\d*)+/g, (t) => {
+  return colado.replace(/\d+(?:(?:\\mathord)?\{,\}\d*)+/g, (t, onde: number) => {
     if (!t.includes(PONTO_DIGITADO)) return t;
     const claro = t.replaceAll(PONTO_DIGITADO, '.').replaceAll('{,}', ',');
     if (/^[1-9]\d{0,2}(?:\.\d{3})+,\d*$/.test(claro) || /^[1-9]\d{0,2}(?:\.\d{3}){2,}$/.test(claro)) return claro.replaceAll('.', '').replace(',', '{,}');
+    if (/^\d+\.10$/.test(claro) && /^\s*\^/.test(colado.slice(onde + t.length))) return t; // 2.10^3 pode ser 2·10³: o motor mostra as duas leituras
     if (/^[1-9]\d{0,2}\.\d{3}$/.test(claro) || claro.replace(/\d/g, '').length > 1) return t;
     return t.replaceAll(PONTO_DIGITADO, '{,}');
   });
+}
+
+/** 4 [N.m]: entre colchetes de unidade, depois de uma letra, o ponto é o vezes. O colchete de unidade vem depois de um número, de um nome ou de um parêntese; o de vetor, `[v.max; 3]`, não. */
+export function dentroDaUnidade({ fora, dentro }: { fora: string; dentro: string }): boolean {
+  const u = dentro.replace(/\\(?:mathrm|cdot|:|Omega|mu)(?![A-Za-z])/g, (x) => (x === '\\Omega' ? 'Ω' : ' '));
+  return haTermo(fora) && /^[\sA-Za-zµμΩ°{}^\d/-]*[A-Za-zµμΩ][}\s]*(?:\^\{?-?\d\}?)?$/.test(u);
 }
 
 export type AcaoDoPonto = 'subscrito' | 'virgula' | 'faixa' | null;
@@ -130,7 +141,7 @@ export function atalhoDoEventoNaFormula(e: Parameters<typeof atalhoDoEvento>[0])
 export type NoIndice = 'letra' | 'sair' | 'sair-e-seguir' | 'nada';
 export function teclaNoIndice(e: { key: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }): NoIndice {
   if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return 'nada';
-  if (/^[A-Za-z0-9]$/.test(e.key)) return 'letra';
+  if (/^[\p{L}\d]$/u.test(e.key)) return 'letra';
   return e.key === ' ' ? 'sair' : 'sair-e-seguir';
 }
 
@@ -146,6 +157,33 @@ export function passosAteDepoisDoDx(depois: string): number {
 // antes de a fórmula abrir (digitação rápida no ponto de inserção): antes, estas entravam cruas e `R.1:4.7`
 // virava `.R.1:=47`.
 
+/** Colchete da unidade de um valor ou do resultado pedido. Vetores, índices e células têm a própria navegação. */
+export function fimDaUnidade(campo: any): number | null {
+  try {
+    const m = campo?._mathfield?.model;
+    if (!m?.selectionIsCollapsed || campo.mode === 'text') return null;
+    const atual = m.at(m.position);
+    // No fim do denominador o Tab nativo selecionaria a fração inteira. A próxima tecla a apagaria.
+    if (atual?.type === 'leftright' && /^(?:\[|\\lbrack)$/.test(atual.leftDelim) &&
+        atual.parent?.type === 'genfrac' && atual.parentBranch === 'below' && !atual.rightSibling &&
+        !campo.value.includes('\\placeholder')) return m.offsetOf(atual.parent);
+    for (let a = atual?.parent; a?.parent; a = a.parent) {
+      if (a.type === 'array') return null;
+      if (a.type !== 'leftright' || a.leftDelim === '(') continue;
+      if (!/^(?:\[|\\lbrack)$/.test(a.leftDelim) || a.parentBranch === 'subscript') return null;
+      const corpo = a.branch('body');
+      if (!corpo?.length || corpo.some((x: any) => /^(?:[;,|∣]|\\mid)$/.test(x.value ?? ''))) return null;
+      const antes = campo.getValue(0, m.offsetOf(corpo[0]) - 1, 'latex');
+      const inicio = antes.replace(/(?:\s|\\[:;,! ])+$/, '');
+      const destino = /(?<![=<>!])=$/.test(inicio) && !DEFINE_NO_FIM.test(inicio);
+      if (!haTermo(antes) && !destino) return null;
+      const fim = m.offsetOf(a);
+      return fim > m.position ? fim : null;
+    }
+  } catch { /* se o modelo ainda não montou, deixa a tecla com o editor */ }
+  return null;
+}
+
 /** O que a regra precisa do editor: os comandos do MathLive e o LaTeX antes e depois do cursor. */
 export interface CampoDeTeclas {
   executeCommand(comando: unknown): unknown;
@@ -154,21 +192,99 @@ export interface CampoDeTeclas {
   /** O cursor está numa célula de matriz? (as teclas de linha e coluna só valem lá) */
   naMatriz?(): boolean;
   /** Quantos grupos (expoente, denominador, raiz) separam o cursor do parêntese ou do colchete aberto que o contém, com o tipo dele; null se não há nenhum. */
-  abertoEmVolta?(): { delimitador: '(' | '[' | null; grupos: number; raiz?: number } | null; // `raiz`: os passos para sair da raiz mais próxima
+  abertoEmVolta?(): { delimitador: '(' | '[' | null; grupos: number; raiz?: number; indice?: boolean } | null; // `raiz`: os passos para sair da raiz mais próxima; `indice`: o colchete é o do índice, u[1], e o cursor está no fim dele
   /** Quantos grupos (expoente, denominador, raiz) o `=`, o `<`, o `>` e o `;` têm de deixar para trás até a linha da conta, ou até o parêntese que a contém; 0 num subscrito, onde `i=1` vale. */
   gruposAntesDoIgual?(semOMenos?: boolean): number;
+  /** O cursor já passou por uma barra da mesma unidade? O caminho até o denominador dela (lugarDaSegundaBarra); null fora disso. */
+  segundaBarra?(): LugarDaBarra | null;
+  /** Seleciona só a fração imediatamente antes do cursor, se não há seleção. */
+  selecionarFracaoAntes?(): void;
+  /** Entre colchetes: o que vem antes deles, e o que já há dentro até o cursor. */
+  noColchete?(): { fora: string; dentro: string } | null;
+  /** O cursor está no fim de um expoente, de um índice, de um denominador ou de uma raiz, sem parêntese aberto ali dentro, e fora de colchetes? O espaço sai dali. */
+  espacoSai?(): SaidaDoEspaco | null;
+  /** Guarda o lugar do cursor, e volta a ele. */
+  lugar?(): unknown;
+  irPara?(lugar: unknown): void;
+  /** Um ), ] ou | vai fechar: o que ficou preso num expoente ou embaixo de uma fração se anota agora (contaPresa.ts). */
+  vaiFechar?(tecla: string): void;
+  sairDaUnidade?(): boolean;
+  /** O cursor vai para longe com Tab, Home ou End: o que ficou preso se anota antes. */
+  vaiSair?(): void;
+  /** Os espaços entre o cursor e o termo antes dele; 0 se antes há um sinal ou nada. `deNome`: só se o termo é uma letra. */
+  espacosAntes?(deNome: boolean): number;
+  /** O que há antes do cursor, para o acento circunflexo. */
+  nomeAntes?(): AntesDoAcento;
+  /** O cursor está no quadradinho vazio de um expoente ou de um índice? Em qual. */
+  noVazio?(): 'superscript' | 'subscript' | null;
+  /** Abre o expoente ou o índice do que está antes do cursor, com o quadradinho à vista, como o botão da paleta. */
+  abrirLugar?(ramo: 'superscript' | 'subscript'): void;
+  /** Tira o expoente ou o índice que ficou vazio. */
+  apagarLugar?(): void;
   /** O cursor está num texto (\text)? O pedaço `antes()` do MathLive fecha a chave, então a regra pergunta ao editor. */
   noTexto?(): boolean;
+  /** A raiz em que o cursor está já engoliu o ( de sqrt(? `marcar`: engoliu agora. */
+  raizComParentese?(marcar: boolean): boolean;
+  /** O que se colou, na forma neutra: 1 000 de fora continua sendo mil (espacoDigitado.ts). */
+  colou?(neutro: string): void;
 }
+/** Para chegar ao fim do denominador: quantos expoentes sair e, com o cursor já depois da fração, se é preciso entrar nela. */
+export interface LugarDaBarra { sair: number; entrar: boolean }
 export interface EstadoDasTeclas {
+  /** A tecla de antes foi o & da integral: && é o "e" de outra linguagem, e não duas integrais. */
+  eComercial?: boolean;
+  /** A tecla espaço levou o cursor para fora, e isso ainda espera a tecla seguinte (resolverSaida). Um item por espaço digitado. */
+  saida?: PassoDaSaida[] | null;
   indice: boolean; // índice aberto pelo `.` ou pelo `_`
+  /** O espaço que fechou o índice não foi escrito: em x_1 5, ele aparece se vier um algarismo. */
+  fechouIndice?: boolean;
+  /** c^a veio do acento, com uma letra só antes: se a próxima tecla for outra letra, era câmara, e o acento volta. */
+  volta?: { letra: string; espacos: number; indice?: boolean } | null;
+  /** A tecla de antes foi o ( que a raiz engoliu. */
+  engoliu?: boolean;
   raizes?: number; // quantas raízes a palavra `sqrt(` abriu e nenhum `)` fechou ainda
+}
+/** O cursor mudou de lugar sem ser pela tecla (clique, colagem, paleta, Desfazer do menu): o que a tecla anterior deixou pendente não vale no lugar novo. */
+export function esquecerPendencias(estado: EstadoDasTeclas): void {
+  estado.eComercial = estado.fechouIndice = estado.engoliu = false;
+  estado.saida = estado.volta = null;
 }
 export type TeclaDoEvento = { key: string; ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean; altKey?: boolean };
 /** 'tratada': a regra fez tudo (a tecla não segue); 'seguir': o editor faz o de sempre; 'lista': pedir a lista;
  *  'matriz': abrir o quadro de linhas e colunas (quem abre é o MathField). */
 export type FimDaTecla = { tipo: 'tratada' } | { tipo: 'seguir' } | { tipo: 'lista'; modo: 'funcoes' | 'tudo' }
   | { tipo: 'matriz' };
+
+// ---- a segunda barra da unidade ----
+
+/** O que a regra lê de cada átomo do MathLive. */
+export interface AtomoDoEditor {
+  type?: string; value?: string; parent?: AtomoDoEditor | null; parentBranch?: unknown; leftDelim?: string; leftSibling?: AtomoDoEditor | null;
+  branch?(nome: any): readonly AtomoDoEditor[] | undefined;
+}
+const escritos = (a: AtomoDoEditor, ramo: string) => (a.branch?.(ramo) ?? []).filter((x) => x.type !== 'first' && x.type !== 'space');
+
+/** Na unidade, J/kg/K é J/(kg·K), da esquerda para a direita, como o motor lê: a segunda barra continua o denominador, e não abre fração dentro dele.
+ *  Vale só entre colchetes. Matriz (com `;`, com `|` ou de números) e índice, v[i], seguem como sempre. `atomo`: o que está antes do cursor. */
+export function lugarDaSegundaBarra(atomo: AtomoDoEditor | null | undefined): LugarDaBarra | null {
+  let a = atomo, sair = 0;
+  if (!a || a.type === 'first') return null; // grupo vazio, ou o começo dele
+  for (; a.parent && a.parentBranch === 'superscript'; a = a.parent) sair++; // m/s^2/K
+  const entrar = !sair && a.type === 'genfrac' && a.parentBranch !== 'below'; // saiu da fração com a seta
+  const fracao: AtomoDoEditor | null | undefined = entrar ? a : a.parent;
+  if (fracao?.type !== 'genfrac' || !entrar && a.parentBranch !== 'below') return null;
+  const embaixo = escritos(fracao, 'below'), ultimo = entrar ? embaixo.at(-1) : a;
+  if (!embaixo.length || embaixo.some((x) => x.type === 'placeholder') || ultimo?.type === 'mbin' || /^\d$/.test(embaixo[0].value ?? '')) return null;
+  let colchete = fracao.parent;
+  while (colchete && (colchete.type !== 'leftright' || colchete.leftDelim === '(')) {
+    if (colchete.type === 'array') return null;
+    colchete = colchete.parent;
+  }
+  if (!colchete || !/^(?:\[|\\lbrack)$/.test(colchete.leftDelim ?? '') || colchete.parentBranch === 'subscript') return null;
+  if (escritos(colchete, 'body').some((x) => /^(?:[;,|∣]|\\mid)$/.test(x.value ?? ''))) return null;
+  const antes = colchete.leftSibling; // logo depois de ( ou de ; o motor lê uma matriz
+  return antes?.value === ';' || antes?.type === 'first' && colchete.parent?.type === 'leftright' ? null : { sair, entrar };
+}
 
 // ----, etapa 5: matriz, índice com colchete, →, aspas e faixa ----
 
@@ -237,21 +353,133 @@ export function setaNoFim(latexInteiro: string): 'nada' | 'trocar' | 'pôr' {
   return !DEFINE_NO_FIM.test(t) && /=\s*$/.test(t) ? 'trocar' : 'pôr';
 }
 
+// ---- a tecla espaço ----
+
+/** A tecla espaço sai do expoente, da fração, da raiz e do índice? DESLIGADA na 1.1: o espaço é só um espaço, e quem sai é a seta. Ligada, ela sai um nível por vez, e em 1 / d^2 + 1 o + ficava no
+ *  denominador: 0,2 em vez de 1,25, sem aviso. Nada mais depende dela: só MathField.svelte a consulta, e as regras abaixo só valem num campo que diga `espacoSai`. */
+export const ESPACO_SAI = false;
+
+export type SaidaDoEspaco = 'fracao' | 'outro' | 'indice';
+/** `lugar`: onde o cursor estava, para o editor voltar; null se o espaço não saiu de nada. `numero`: ali o último sinal era um algarismo. */
+export interface PassoDaSaida { tipo: SaidaDoEspaco | null; lugar: unknown; indice: boolean; numero: boolean }
+/** As teclas que confirmam a saída: o sinal, o que fecha um grupo e o que começa outro fator. Qualquer outra desfaz a saída e age lá dentro, como se o espaço não existisse: F / d ^ 2 eleva só o d. */
+const CONFIRMA_A_SAIDA = /^[\p{L}+\-−*·⋅×/÷±=≠≡<>≤≥→:;)\]}|(&?√∞∠"]$/u;
+const SO_MODIFICA = ['Shift', 'Control', 'Meta', 'Alt', 'AltGraph', 'CapsLock', 'Dead'];
+
+/** A tecla que vem depois do espaço que saiu. Devolve true se ela já foi toda tratada aqui. */
+function resolverSaida(campo: CampoDeTeclas, e: TeclaDoEvento, estado: EstadoDasTeclas): boolean {
+  const passos = estado.saida, comAtalho = Boolean(e.ctrlKey || e.metaKey || e.altKey);
+  if (!passos?.length || SO_MODIFICA.includes(e.key) || e.key === ' ' && !comAtalho) return false;
+  const voltar = (p: PassoDaSaida) => {
+    if (campo.irPara) campo.irPara(p.lugar); else campo.executeCommand('moveToPreviousChar');
+    estado.indice = p.indice;
+  };
+  const doMenu = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z';
+  if (doMenu || e.key === 'Backspace' && !comAtalho) { // apaga o último espaço, e o cursor volta para onde estava antes dele
+    const p = passos.pop()!;
+    campo.executeCommand('deleteBackward');
+    if (p.tipo) voltar(p);
+    return true;
+  }
+  estado.saida = null;
+  const primeiro = passos[0], casa = /^[\d.,]$/.test(e.key);
+  if (comAtalho || e.key.length > 1 && e.key !== 'Delete') return false; // seta, Enter, Tab, Esc: o cursor fica onde está
+  if (e.key === '[' && primeiro.tipo === 'outro' && primeiro.numero) return false; // 10^3 [Pa]: a unidade é da potência
+  if (CONFIRMA_A_SAIDA.test(e.key)) return false;
+  for (let k = passos.length - 1; k >= 0; k--) {
+    campo.executeCommand('deleteBackward');
+    if (k === 0 && primeiro.tipo === 'indice' && !casa) return false; // v_1 ^2 e v_1 [2]: o nome é v_1, e a tecla vale para ele
+    if (passos[k].tipo) voltar(passos[k]);
+  }
+  // o algarismo leva o espaço junto, e a linha é recusada (espacoDigitado.ts); em 100 [km]/2 [h], a unidade também continua com o espaço dela
+  if (casa || e.key === '[') for (let k = 0; k < passos.length; k++) campo.executeCommand(['insert', '\\:']);
+  return false;
+}
+
 export function teclaNaFormula(campo: CampoDeTeclas, e: TeclaDoEvento, estado: EstadoDasTeclas): FimDaTecla {
+  if (e.key === 'Tab' && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && campo.sairDaUnidade?.()) return { tipo: 'tratada' };
+  if (resolverSaida(campo, e, estado)) return { tipo: 'tratada' };
+  if (e.key.length === 1) {
+    const segundo = e.key === '&' && estado.eComercial && !campo.noTexto?.();
+    estado.eComercial = false;
+    if (segundo) {
+      campo.executeCommand('undo');
+      campo.executeCommand(['insert', '\\&\\&']); // o motor recusa, e a mensagem mostra a conta com a palavra e
+      return { tipo: 'tratada' };
+    }
+  } else if (e.key !== 'Shift') estado.eComercial = false;
+  if (estado.volta && !['Shift', 'CapsLock', 'AltGraph', 'Dead'].includes(e.key)) {
+    const { letra, espacos, indice } = estado.volta;
+    estado.volta = null;
+    if (/^\p{L}\p{M}*$/u.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !campo.noTexto?.()) {
+      campo.executeCommand('deleteBackward');
+      campo.apagarLugar?.();
+      for (let k = 0; k < espacos; k++) campo.executeCommand(['insert', '\\:']);
+      if (indice) {
+        if (campo.nomeAntes?.() !== 'indice') campo.executeCommand('moveToSubscript');
+        campo.executeCommand(['insert', letra]);
+        estado.indice = true;
+      } else letraComAcento(campo, letra);
+    }
+  }
+  if (e.key.length === 1 ? !['(', ' '].includes(e.key) : e.key !== 'Shift') estado.engoliu = false;
+  if (estado.fechouIndice && e.key !== 'Shift') {
+    estado.fechouIndice = false;
+    if (/^\d$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && /\d\}?$/.test(campo.antes())) campo.executeCommand(['insert', '\\:']);
+  }
+  const semModo = !e.ctrlKey && !e.metaKey && !e.altKey, vazio = semModo ? campo.noVazio?.() ?? null : null;
+  if (vazio) {
+    // ^^2 é um expoente só: o ^ com o cursor num expoente ainda vazio não abre outro (no ABNT2, quem aperta duas vezes recebe dois)
+    if (e.key === (vazio === 'superscript' ? '^' : '_') || e.key === ' ') return { tipo: 'tratada' }; // e o espaço de quem escreve ^ espaço 2
+    if (['Backspace', 'Delete', '^', '_'].includes(e.key)) {
+      campo.apagarLugar?.();
+      estado.indice = false;
+      if (e.key.length > 1) return { tipo: 'tratada' };
+    }
+  }
   if (estado.indice) {
     const t = teclaNoIndice(e);
     if (t === 'letra') { campo.executeCommand(['insert', e.key]); return { tipo: 'tratada' }; }
     if (t !== 'nada' || ['Escape', 'Enter', 'Tab'].includes(e.key) || e.key.startsWith('Arrow')) estado.indice = false;
+    const lugar = t === 'sair' ? campo.lugar?.() ?? null : null;
     if (t === 'sair' || t === 'sair-e-seguir') campo.executeCommand('moveAfterParent');
-    if (t === 'sair') return { tipo: 'tratada' };
+    if (t === 'sair' && !campo.espacoSai) { estado.fechouIndice = true; return { tipo: 'tratada' }; }
+    if (t === 'sair') { estado.saida = [{ tipo: 'indice', lugar, indice: true, numero: /\d\}*$/.test(campo.antes()) }]; return { tipo: 'seguir' }; }
+  }
+  // o espaço sai do expoente, do índice, da raiz e do denominador, um nível por vez, como a seta para a direita: x^2 +1 é x² + 1. O espaço também se escreve, e assim `x^2 e y>1` continua com o e lógico
+  if (semModo && e.key === ' ' && !campo.noTexto?.()) {
+    const de = campo.espacoSai?.() ?? null;
+    if (de || estado.saida?.length) {
+      (estado.saida ??= []).push({ tipo: de, lugar: de ? campo.lugar?.() ?? null : null, indice: false, numero: /\d\}*$/.test(campo.antes()) });
+      if (de) campo.executeCommand('moveAfterParent');
+      return { tipo: 'seguir' };
+    }
+  }
+  // 1 / 2, x ^ 2, 3 ! e v _ 1: a barra, o expoente, o fatorial e o índice são do que está antes do espaço. Sem isto, 1 / 2 ficava com um 1 solto e uma fração sem o número de cima
+  if (semModo && !vazio && ['/', '^', '_', '!', '%', '°', 'º'].includes(e.key) && !campo.noTexto?.()) {
+    for (let k = campo.espacosAntes?.(e.key === '_') ?? 0; k > 0; k--) campo.executeCommand('deleteBackward');
+  }
+  // ² e ³ têm tecla no ABNT2 (AltGr). O editor abria o expoente e ficava dentro dele: em v²/2, a barra ia parar lá
+  if (EXPOENTES[e.key] && !campo.noTexto?.()) {
+    campo.executeCommand('moveToSuperscript');
+    campo.executeCommand(['insert', EXPOENTES[e.key]]);
+    campo.executeCommand('moveAfterParent');
+    return { tipo: 'tratada' };
   }
   const solta = !e.ctrlKey && !e.metaKey && !e.altKey;
+  if (solta && e.key === '^' && campo.abrirLugar && !campo.noTexto?.()) {
+    campo.abrirLugar('superscript');
+    return { tipo: 'tratada' };
+  }
   // `sqrt(`: o parêntese é o da função, e o que ele fecha é a raiz: em `sqrt(2)+1`, o 1 fica fora
-  if (solta && e.key === '(' && /\\sqrt(?:\[[^\]]*\])?\{(?:\\placeholder\{\}\}?)?$/.test(campo.antes())) {
+  if (solta && e.key === '(' && /\\sqrt(?:\[[^\]]*\])?\{(?:\\placeholder\{\}\}?)?$/.test(campo.antes()) && !(campo.raizComParentese?.(false) ?? estado.engoliu)) {
+    campo.raizComParentese?.(true);
+    estado.engoliu = true; // o próximo ( já é da conta: sqrt((1+3)*4)
     estado.raizes = (estado.raizes ?? 0) + 1;
     return { tipo: 'tratada' };
   }
   if (solta && (e.key === ')' || e.key === ']' || e.key === '|')) {
+    campo.vaiFechar?.(e.key);
     const volta = campo.abertoEmVolta?.();
     if (e.key === ')' && volta?.raiz && estado.raizes && (volta.delimitador === null || volta.raiz <= volta.grupos)) {
       estado.raizes--;
@@ -262,6 +490,12 @@ export function teclaNaFormula(campo: CampoDeTeclas, e: TeclaDoEvento, estado: E
       const fecha = volta.delimitador === '(' && e.key === ')' || volta.delimitador === '[' && e.key === ']';
       // em `(a/b)` e `[m/s^2]`, fechar também sai do denominador e do expoente
       if (fecha) for (let k = 0; k < volta.grupos; k++) campo.executeCommand('moveAfterParent');
+      // u[1]+u[2]: o ] do índice sai do colchete e do subscrito, e a conta continua na linha. Em v[w[1]], cada ] fecha um
+      if (fecha && volta.indice) {
+        campo.executeCommand('moveAfterParent');
+        campo.executeCommand('moveAfterParent');
+        return { tipo: 'tratada' };
+      }
       // entre colchetes, a barra separa as linhas da matriz: `[1; 2 | 3; 4]`
       if (e.key === '|' && volta.delimitador === '[') {
         for (let k = 0; k < volta.grupos; k++) campo.executeCommand('moveAfterParent');
@@ -269,6 +503,17 @@ export function teclaNaFormula(campo: CampoDeTeclas, e: TeclaDoEvento, estado: E
         return { tipo: 'tratada' };
       }
     }
+  }
+  if (solta && e.key === '/' && !campo.noTexto?.()) {
+    const lugar = campo.segundaBarra?.();
+    if (lugar) {
+      for (let k = 0; k < lugar.sair; k++) campo.executeCommand('moveAfterParent');
+      if (lugar.entrar) campo.executeCommand('moveToPreviousChar');
+      campo.executeCommand(['insert', '\\cdot ']);
+      return { tipo: 'tratada' };
+    }
+    // O MathLive usa a seleção como numerador, mas não pega uma fração por conta própria.
+    campo.selecionarFracaoAntes?.();
   }
   // `x > 2 e y < 1`: depois de uma comparação completa, a palavra entre espaços é o conectivo, e não o número de Euler
   if (solta && e.key === ' ') {
@@ -280,7 +525,7 @@ export function teclaNaFormula(campo: CampoDeTeclas, e: TeclaDoEvento, estado: E
     }
   }
   // `2^3=`, `a/b=`, `se(x^2<4; ...`: não há conta com `=`, `<`, `>` ou `;` no expoente, no denominador nem na raiz, e a tecla sai deles. O segundo sinal de `<=`, `==` e `->` fica com o primeiro
-  if (solta && ['=', '<', '>', ';'].includes(e.key) && !campo.noTexto?.() && !/(?:[<>=!-]|(?<!\\):|\\(?:lt|gt|le|ge|ne))\s*$/.test(campo.antes())) {
+  if (solta && ['=', '<', '>', ';'].includes(e.key) && !campo.noTexto?.() && !/(?:[<>=-]|(?<!\\):|\\(?:lt|gt|le|ge|ne))\s*$/.test(campo.antes())) {
     const grupos = campo.gruposAntesDoIgual?.() ?? 0;
     for (let k = 0; k < grupos; k++) campo.executeCommand('moveAfterParent');
     if (grupos) estado.raizes = 0;
@@ -305,18 +550,22 @@ export function teclaNaFormula(campo: CampoDeTeclas, e: TeclaDoEvento, estado: E
   const at = atalhoDoEventoNaFormula(e);
   if (!at) return { tipo: 'seguir' };
   const a = at.acao;
-  if (a.tipo === 'inserir') campo.executeCommand(['insert', a.latex, { selectionMode: 'placeholder' }]);
+  if (a.tipo === 'inserir') {
+    campo.executeCommand(['insert', a.latex, { selectionMode: 'placeholder' }]);
+    estado.eComercial = e.key === '&';
+  }
   else if (a.tipo === 'grega') {
     const nova = trocaGrega(campo.antes());
     if (nova !== null) { campo.executeCommand('deleteBackward'); campo.executeCommand(['insert', nova]); }
   } else if (a.tipo === 'ponto' || a.tipo === 'indice') {
+    if (a.tipo === 'ponto' && dentroDaUnidade(campo.noColchete?.() ?? { fora: '', dentro: '' })) { campo.executeCommand(['insert', '\\cdot ']); return { tipo: 'tratada' }; }
     const o = acaoDoPonto(campo.antes());
     if (o === null) return { tipo: 'seguir' };
     if (o === 'faixa' && a.tipo === 'ponto') {
       campo.executeCommand('deleteBackward');
       campo.executeCommand(['insert', '\\ldots ']);
     } else if ((o === 'virgula' || o === 'faixa') && a.tipo === 'ponto') campo.executeCommand(['insert', PONTO_DIGITADO]);
-    else { campo.executeCommand('moveToSubscript'); estado.indice = true; }
+    else { if (campo.abrirLugar) campo.abrirLugar('subscript'); else campo.executeCommand('moveToSubscript'); estado.indice = true; }
   } else if (a.tipo === 'lista') return { tipo: 'lista', modo: a.modo };
   else if (a.tipo === 'matriz') return { tipo: 'matriz' };
   else if (a.tipo === 'celula') {
@@ -350,8 +599,10 @@ export function teclaNaFormula(campo: CampoDeTeclas, e: TeclaDoEvento, estado: E
   return { tipo: 'tratada' };
 }
 
+const EXPOENTES: Record<string, string> = { '¹': '1', '²': '2', '³': '3' };
+
 /** Um caractere ou uma operação do editor. A colagem é um bloco, inclusive quando contém quebras. */
-export type OperacaoFormula = string | { comando: string } | { colar: string };
+export type OperacaoFormula = string | { comando: string; naMatriz?: string } | { colar: string };
 export type EntradaFormula = string | OperacaoFormula[];
 
 // Uma instância pertence a uma entrada em edição de uma única região. Não é
@@ -359,10 +610,27 @@ export type EntradaFormula = string | OperacaoFormula[];
 export class FilaFormula {
   readonly passos: OperacaoFormula[];
   private resolver!: () => void;
-  readonly concluida = new Promise<void>(ok => { this.resolver = ok; });
+  concluida = new Promise<void>(ok => { this.resolver = ok; });
+  /** O editor já recebeu alguma tecla desta fila, e ela continua aberta porque o foco ainda não chegou. */
+  entregou = false;
+  /** O mesmo, no campo de letras: a entrega seguinte continua de onde o cursor ficou. */
+  entregouNoTexto = false;
+  /** Quem ficou com o foco quando a linha anterior acabou: a que nasce das teclas dela não o toma. */
+  static focoDeOutro: unknown = null;
+  readonly focoDeOutro = FilaFormula.focoDeOutro;
 
   constructor(inicio: EntradaFormula = '') { this.passos = [...inicio]; }
-  concluir() { this.resolver(); }
+  /** Enquanto o foco não chega, Enter e Esc precisam decidir o destino antes do próximo evento. */
+  entregarFim?: () => void;
+  concluir() { this.entregarFim = undefined; this.resolver(); }
+  /** Tira o que está guardado, para entregar ao editor. O que se digitar depois continua a entrar nesta mesma fila, na ordem. */
+  tirar(): OperacaoFormula[] {
+    this.entregou = true;
+    const passos = this.passos.splice(0);
+    this.resolver();
+    this.concluida = new Promise<void>(ok => { this.resolver = ok; });
+    return passos;
+  }
 }
 
 const navegacao: Record<string, [string, string]> = {
@@ -376,6 +644,15 @@ const navegacao: Record<string, [string, string]> = {
 
 /** A captura ocorre apenas durante a transição de foco. Depois disso vale o próprio MathLive. */
 export function operacaoNaEntrada(e: TeclaDoEvento, temEdicao = false): OperacaoFormula | null {
+  // O cursor pode entrar numa célula por uma seta que ainda está na fila.
+  // Guardar o atalho da tabela e decidir no editor, depois da seta.
+  if (e.shiftKey || e.altKey) {
+    const acao = atalhoDoEventoNaFormula(e)?.acao;
+    if (acao?.tipo === 'celula') {
+      const fora = e.key === 'Delete' ? 'deleteForward' : e.key === 'Backspace' ? 'deleteBackward' : '';
+      return { comando: fora, naMatriz: acao.comando };
+    }
+  }
   if (e.altKey) return null;
   const ctrl = e.ctrlKey || e.metaKey;
   if (e.key === 'Backspace') return { comando: ctrl ? 'deletePreviousWord' : 'deleteBackward' };
@@ -390,22 +667,81 @@ export function operacaoNaEntrada(e: TeclaDoEvento, temEdicao = false): Operacao
     return null;
   }
   if (Object.hasOwn(navegacao, e.key)) return { comando: navegacao[e.key][e.shiftKey ? 1 : 0] };
+  if (e.key === 'Tab') return { comando: e.shiftKey ? 'moveToPreviousGroup' : 'moveToNextGroup' }; // o que o editor faz com ela
   if (e.key === 'Enter') return '\n';
   if (e.key === 'Escape') return '\u001b';
   return [...e.key].length === 1 ? e.key : null;
 }
 
-export function digitarNaFormula(campo: CampoDeTeclas, entrada: EntradaFormula, estado: EstadoDasTeclas): FimDaTecla | undefined {
+/** `separador`: o que as teclas `,` e `;` escrevem onde a vírgula separa argumentos (naTela.ts); `neutro`: o texto colado, do idioma para a forma do arquivo. */
+/** Antes do cursor (na forma neutra) há o que elevar: um número, um nome, um parêntese, um colchete ou uma unidade? */
+export function haTermo(antes: string): boolean {
+  const a = antes.replace(/(?:\s|\\[:;,! ])+$/, '');
+  if (/\\operatorname\{(?:\\mathrm\{)?(?:e|ou|xor|and|or|n[ãa]o|not)\}+$/.test(a)) return false; // x > 2 e ângulo > 3
+  if (!a || /\{[,;.:]\}$|\\mathord\{,\}$|\\placeholder\{[^{}]*\}$/.test(a)) return false;
+  const comando = /\\([A-Za-z]+)$/.exec(a);
+  return comando ? LETRAS_GREGAS.includes(comando[1]) || /^(?:infty|rbrack|rbrace|rparen|rvert|rangle|degree|prime|hbar|ell|imaginaryI|exponentialE|[A-Z][a-z]+)$/.test(comando[1])
+    : /[\p{L}\p{N}}\])!°%'"²³¹]$|\\right[|.]$/u.test(a);
+}
+/** A letra sem o circunflexo: â é a. null, se não é letra com esse acento. */
+export const semCircunflexo = (texto: string): string | null => /^(\p{L})\u0302$/u.exec(texto.normalize('NFD'))?.[1] ?? null;
+
+/** O que há antes do cursor, para o circunflexo: 'palavra' (duas letras ou mais, como o dist de distância), 'letra' (uma só) ou 'termo' (número, x_1, R2, parêntese, unidade) ou 'indice' (dentro de um índice só com letras: em V_max^a eleva o nome, e em F_distância é o acento). */
+export type AntesDoAcento = 'palavra' | 'letra' | 'termo' | 'indice';
+export function classeDoNome(antes: string): AntesDoAcento {
+  const m = /(\\|[_.])?([\p{L}\p{N}]+)$/u.exec(antes.normalize('NFC').replace(/(?:\s|\\[:;,! ])+$/, ''));
+  if (!m || m[1]) return 'termo';
+  const nome = m[2].replace(/^\p{N}+/u, ''); // em 2c, o 2 multiplica
+  return !nome || /\p{N}$/u.test(nome) ? 'termo' : nome.length === 1 ? 'letra' : 'palavra';
+}
+/** O acento circunflexo do teclado brasileiro espera a letra seguinte, e 2^a chegava como 2â: outro nome, sem aviso. Com um número, uma letra sozinha, um parêntese, um colchete ou uma unidade antes do
+ *  cursor (`antes`, na forma neutra), ele é o expoente, e a letra vai dentro; depois de duas letras, é o acento da palavra: distância. Devolve a letra sem o acento; null: é a letra acentuada mesmo.
+ *  Os outros acentos não mudam. */
+export function letraDoExpoente(texto: string, antes: string, classe: AntesDoAcento = classeDoNome(antes)): string | null {
+  const letra = semCircunflexo(texto);
+  return letra && classe !== 'palavra' && haTermo(antes) ? letra : null;
+}
+
+const COM_ACENTO = /^(?![\x00-\x7fµΩμ])\p{L}\p{M}*$/u;
+/** á, ç, ó: a letra como ela é. O editor procura a tecla que a escreve em outro país, e o ó, que lá é Alt+O, virava ∅: código virava c∅digo. Depois de sec, a letra acentuada diz que era palavra: secância. */
+function letraComAcento(campo: CampoDeTeclas, letra: string) {
+  const comando = /\\([A-Za-z]+)$/.exec(campo.antes())?.[1], letras = comando ? letrasDeVolta(comando + letra) : '';
+  if (letras) { campo.executeCommand('deleteBackward'); for (const c of comando!) campo.executeCommand(['insert', c]); }
+  campo.executeCommand(['typedText', letra]);
+}
+
+export interface EscritaDoIdioma { separador: string; neutro(texto: string): string }
+const VAI_LONGE = /^moveTo(?:Next|Previous)Group$|^moveToMathfield/; // Tab, Home e End
+export function digitarNaFormula(campo: CampoDeTeclas, entrada: EntradaFormula, estado: EstadoDasTeclas, escrita?: EscritaDoIdioma): FimDaTecla | undefined {
   let ultima: FimDaTecla | undefined;
   for (const passo of entrada) {
+    const antes = typeof passo === 'string' && semCircunflexo(passo) && !campo.noTexto?.() ? campo.antes() : null, classe = antes === null ? 'termo' : campo.nomeAntes?.() ?? classeDoNome(antes);
+    const elevada = antes === null ? null : letraDoExpoente(passo as string, antes, classe);
+    if (elevada) {
+      const espacos = classe === 'letra' ? campo.espacosAntes?.(true) ?? 0 : 0;
+      ultima = digitarNaFormula(campo, ['^', elevada], estado, escrita);
+      if (classe === 'letra' || classe === 'indice') estado.volta = { letra: passo as string, espacos, indice: classe === 'indice' };
+      continue;
+    }
     if (typeof passo === 'string') {
-      const fim = ultima = teclaNaFormula(campo, { key: passo }, estado);
+      const separa = !!escrita && (passo === ',' || passo === ';') && !campo.noTexto?.();
+      const fim = ultima = teclaNaFormula(campo, { key: separa ? ';' : passo }, estado);
+      if (separa && fim.tipo === 'seguir') { campo.executeCommand(['typedText', passo === ';' ? ';' : escrita!.separador, { simulateKeystroke: true }]); continue; } // o `;` continua à vista: max(1,5;2) tem duas leituras
       // como a tecla de verdade: a `/` monta a fração e o `^` sobe, também em quem digita antes de o editor abrir
-      if (fim.tipo === 'seguir') campo.executeCommand(['typedText', passo, { simulateKeystroke: true }]);
+      if (fim.tipo === 'seguir') { if (COM_ACENTO.test(passo)) letraComAcento(campo, passo); else campo.executeCommand(['typedText', passo, { simulateKeystroke: true }]); }
     } else {
       estado.indice = false;
-      if ('comando' in passo) campo.executeCommand(passo.comando);
-      else campo.executeCommand(['insert', passo.colar, { insertionMode: 'replaceSelection', selectionMode: 'after' }]);
+      if ('comando' in passo) {
+        const comando = passo.naMatriz && campo.naMatriz?.() ? passo.naMatriz : passo.comando;
+        if (comando === 'moveToNextGroup' && campo.sairDaUnidade?.()) continue;
+        if (VAI_LONGE.test(comando) || passo.naMatriz && comando === passo.naMatriz) campo.vaiSair?.();
+        if (comando) campo.executeCommand(comando);
+      }
+      else {
+        const colado = colagemNaFormula(escrita ? escrita.neutro(passo.colar) : passo.colar, !campo.antes().trim() && !campo.depois().trim(), /^$|(?:=|\\coloneq)$/.test(campo.antes().trim()));
+        campo.colou?.(colado);
+        campo.executeCommand(['insert', colado, { insertionMode: 'replaceSelection', selectionMode: 'after', format: 'latex' }]);
+      }
     }
   }
   return ultima;

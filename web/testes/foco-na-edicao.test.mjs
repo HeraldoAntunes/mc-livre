@@ -5,10 +5,12 @@
 import { comPrazo, PRAZO_FECHAR_MS } from '../src/folha/documento.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { stripTypeScriptTypes } from 'node:module';
 import { papelDaTecla, semAltGr } from '../src/teclado.ts';
 import { FilaFormula, operacaoNaEntrada, digitarNaFormula, partirFila, MATRIZ_NA_FILA, PEDIR_MATRIZ } from '../src/teclasFormula.ts';
+// as funções da Folha.svelte rodam aqui sem a tela: não há campo aberto a confirmar (confirmar.ts)
+globalThis.confirmarEdicao = () => {}; globalThis.textoDaCopia = (d) => d?.getData('text/plain') ?? ''; globalThis.presosDaCopia = () => []; globalThis.presosDe = () => []; globalThis.noCampoDeLetras = () => ({});
 
 // N03. Exercitar o código de captura da folha e a entrega ao editor, sem janela.
 // O relógio só avança quando o teste libera um quadro, inclusive durante o foco.
@@ -28,21 +30,24 @@ function cenario(inicial='1') {
     const presa=(_,r)=>r.id==='trancada', hist={cortar(){}}, soltarFoco=()=>{};
     const trancada=false, campoDaRegiao=()=>null; // sem campos do aluno (campos.test.mjs)
     const mostrarConstantes=false, noPapel=false, aula=null, painelIa=false, informacao=null,
-      quadroAberto=()=>false, pergunta=null, ac=null, menuFaixa=null, focoPreso=()=>false,
+      quadroAberto=()=>false, pergunta=null, ac=null, menuFaixa=null,
       editando=()=>false, atalhoDoEvento=e=>e.ctrlKey?'Ctrl+'+e.key:e.key, comandoDoAtalho=t=>t==='Ctrl+m'?'matriz':null;
     const document={body:{tagName:'BODY'},activeElement:null};
-    const saida={a:inicial,b:'8'}, avisos=[], entregas=[], esperas=[], comandos=[];
+    const saida={a:inicial,b:'8'}, avisos=[], entregas=[], esperas=[], comandos=[], terminadas=[];
     const tick=()=>Promise.resolve(), setTimeout=fn=>esperas.push(fn);
     ${folha.match(/^  function semFila\(.*$/m)[0]}
+    ${trecho(folha,'focoPreso')}
     ${trecho(folha,'entrar')}
     ${trecho(folha,'entradaDaFormula')}
     ${trecho(folha,'aguardarEntrada')}
     ${trecho(folha,'colarNaEntrada')}
     ${trecho(folha,'teclaAntes')}
     function preparar(id, liberarApos) {
-      const regiao={id}, inserirAoAbrir=null;
+      const regiao={id}, inserirAoAbrir=null, campoCru=null, caixa={contains:()=>false}, desmontada=false;
+      let esperandoFoco=null;
       const editor={tagName:'MATH-FIELD',closest:()=>({dataset:{id}}),
-        dispatchEvent:()=>avisos.push(id),blur:()=>{document.activeElement=null}};
+        dispatchEvent:()=>avisos.push(id),blur:()=>{document.activeElement=null},
+        focus:()=>{if (--liberarApos<0) document.activeElement=editor}};
       let cursor=saida[id].length,ancora=cursor;
       function executarNoEditor(cmd) {
         const [acao,tecla]=typeof cmd==='string'?[cmd]:cmd;
@@ -65,12 +70,13 @@ function cenario(inicial='1') {
       const campo={
         getMathField:()=>editor,
         abrirMatriz:()=>comandos.push('matriz'),
-        focus:()=>{if (--liberarApos<0) document.activeElement=editor},
+        focus:()=>editor.focus(), terminarSemFoco:()=>terminadas.push(id),
         digitar:txt=>digitarNaFormula({
           antes:()=>saida[id].slice(0,cursor), depois:()=>saida[id].slice(cursor),
           executeCommand:executarNoEditor
         },txt,{indice:false})
       };
+      function saiu(k) { if (editId===k) editId=null; }
       function consumiu(k,resto) { semFila(k); entregas.push([k,resto]); }
       ${trecho(regiao,'focarEditor').replaceAll(/\bteclaInicial\b/g, '(filas[id] ?? null)').replaceAll(/\beditando\b/g,'(editId === id)')}
       entrar(id);
@@ -89,7 +95,7 @@ function cenario(inicial='1') {
         preventDefault(){bloqueada=true},stopPropagation(){}});
       return bloqueada;
     }
-    return {preparar,entrar,tecla,aguardarEntrada,colar,saida,avisos,entregas,comandos,filas:()=>filas,
+    return {preparar,entrar,tecla,aguardarEntrada,colar,saida,avisos,entregas,comandos,terminadas,filas:()=>filas,esperas:()=>esperas.length,foco:(a)=>{document.activeElement=a},
       quadro:async()=>{await tick();esperas.shift()?.();await tick()}};
   `;
   return new Function('digitarNaFormula','partirFila','MATRIZ_NA_FILA','PEDIR_MATRIZ','FilaFormula','operacaoNaEntrada','papelDaTecla','semAltGr','comPrazo','PRAZO_FECHAR_MS','inicial',
@@ -212,6 +218,32 @@ test('N03. Texto, gráfico e seção protegida não interceptam teclas para uma 
   }
 });
 
+test('foco ainda na linha anterior: a próxima tecla vai para a fila da linha nova',async()=>{
+  const t=cenario();
+  const anterior={tagName:'MATH-FIELD',closest:()=>({dataset:{id:'a'}}),blur:()=>t.foco(null)};
+  t.foco(anterior);
+  const aberta=t.preparar('b',0);
+  assert.ok(t.tecla('6'));
+  await aberta;
+  assert.deepEqual(t.saida,{a:'1',b:'86'});
+});
+
+for(const [tecla, fim] of [['Enter','\n'],['Escape','\u001b']]) test(tecla+' antes do foco: a próxima tecla já encontra a transição da linha concluída',async()=>{
+  const t=cenario(), aberta=t.preparar('a',120);
+  await t.quadro(); // editor montado, mas ainda recusando foco
+  t.tecla('7');
+  assert.ok(t.tecla(tecla));
+  // Se a entrega ficar para o próximo temporizador, o clique em b
+  // descarta o restante e uma tecla depois do Esc não reabre a.
+  assert.deepEqual(t.entregas,[['a',[fim]]]);
+  assert.deepEqual(t.filas(),{});
+  const b=t.preparar('b',0);
+  t.tecla('6');
+  await t.quadro(); await Promise.all([aberta,b]);
+  assert.deepEqual(t.saida,{a:'17',b:'86'});
+  assert.deepEqual(t.entregas,[['a',[fim]],['b',null]]);
+});
+
 test('N03. Não desviar pesquisa, outro campo, composição nem atalhos',async()=>{
   const t=cenario(), aberta=t.preparar('a',1);
   for(const opts of [{target:{tagName:'INPUT'}},{target:{tagName:'TEXTAREA'}},
@@ -224,4 +256,61 @@ test('N03. Não desviar pesquisa, outro campo, composição nem atalhos',async()
   await t.quadro(); await aberta;
   assert.deepEqual(t.entregas,[['a',['\u001b']]]);
   assert.deepEqual(t.saida,{a:'12',b:'8'});
+});
+
+for (const n of [45,120]) test(`O foco demora ${n} tentativas: o que se digitou já entra, e o que se digita depois continua na fila, na ordem`,async()=>{
+  const t=cenario(), aberta=t.preparar('a',n);
+  for (const digito of '234567') { t.tecla(digito); await t.quadro(); }
+  for(let i=0;i<30;i++) await t.quadro();
+  assert.equal(t.saida.a,'1234567','sem esperar pelo foco');
+  assert.deepEqual(Object.keys(t.filas()),['a'],'a fila continua aberta: é ela que guarda a tecla seguinte');
+  assert.ok(t.tecla('8')); assert.ok(t.tecla('z',{ctrlKey:true}),'o Ctrl+Z é desta linha, e não da folha'); assert.ok(t.tecla('9'));
+  for(let i=0;i<n;i++) await t.quadro();
+  await aberta;
+  assert.deepEqual(t.comandos.slice(-3),['typedText','undo','typedText']);
+  assert.ok(t.saida.a.startsWith('12345678')); assert.ok(t.saida.a.endsWith('9'));
+  assert.deepEqual(t.filas(),{}); assert.equal(t.tecla('0'),false,'com o foco no editor, a tecla já é dele');
+});
+
+test('O foco que nunca chega: a espera acaba com a edição, e nada se perde',async()=>{
+  const t=cenario(), aberta=t.preparar('a',1e9);
+  for(let i=0;i<40;i++) await t.quadro();
+  t.tecla('2'); t.entrar('b');
+  await t.quadro(); await t.quadro(); await aberta;
+  assert.equal(t.saida.a,'12'); assert.equal(t.filas().a,undefined); assert.deepEqual(t.terminadas,['a']);
+  assert.equal(t.esperas(),0,'ninguém fica tentando');
+});
+
+test('A pessoa escolheu outro lugar enquanto o foco não vinha: ele fica lá, e a linha com o que se digitou',async()=>{
+  const t=cenario(), aberta=t.preparar('a',1e9), busca={tagName:'INPUT'};
+  await t.quadro(); t.tecla('2'); t.foco(busca);
+  await t.quadro(); await t.quadro(); await aberta;
+  assert.equal(t.saida.a,'12'); assert.deepEqual(t.filas(),{}); assert.equal(t.esperas(),0); assert.equal(t.tecla('3',{target:busca}),false);
+});
+
+test('uma seta anterior pode levar o cursor para dentro da matriz antes do atalho', () => {
+  for (const [key, shiftKey, altKey, esperado] of [
+    ['Backspace', true, false, 'removeColumn'], ['Delete', true, false, 'removeRow'],
+    ['Enter', false, true, 'addRowAfter'], ['Enter', true, true, 'addColumnAfter'],
+  ]) {
+    const feitos = [];
+    const passos = [operacaoNaEntrada({key:'ArrowLeft'}), operacaoNaEntrada({key,shiftKey,altKey})];
+    assert.ok(passos[1], esperado);
+    digitarNaFormula({naMatriz:()=>feitos.length===1, executeCommand:c=>feitos.push(c)}, passos, {indice:false});
+    assert.deepEqual(feitos, ['moveToPreviousChar', esperado]);
+  }
+});
+
+test('Shift com Delete e Backspace fora de matriz mantém a edição comum', () => {
+  const feitos = [];
+  digitarNaFormula({naMatriz:()=>false, executeCommand:c=>feitos.push(c)},
+    ['Delete','Backspace'].map(key=>operacaoNaEntrada({key,shiftKey:true})), {indice:false});
+  assert.deepEqual(feitos, ['deleteForward','deleteBackward']);
+});
+
+test('Tab, à espera do foco, é a do editor',async()=>{
+  const t=cenario(), aberta=t.preparar('a',3);
+  assert.ok(t.tecla('Tab')); assert.ok(t.tecla('Tab',{shiftKey:true}));
+  for(let i=0;i<5;i++) await t.quadro();
+  await aberta; assert.deepEqual(t.comandos,['moveToNextGroup','moveToPreviousGroup']);
 });

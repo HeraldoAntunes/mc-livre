@@ -11,7 +11,7 @@ import { lerNoGrafico } from '../src/folha/leituraGrafico.ts';
 import { numeroCurto } from '../src/folha/explicaGrafico.ts';
 
 const lidos = (svg) => [...svg.matchAll(/<(?:text|title|tspan|desc)[^>]*>([^<]*)/g)].map((m) => m[1]);
-const semPonto = (t) => assert.doesNotMatch(t, /\d\.\d/, t);
+const semPonto = (t) => assert.doesNotMatch(t.replace(/(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.])/g, (n) => n.replaceAll('.', '')), /\d\.\d/, t); // 1.235 é o milhar
 const ESCALAS = [1e-9, 0.00037, 0.013, 0.25, 1, 7.3, 1234.5, 98765.4, 3.3e7, 2.5e12];
 
 test('gráfico 2D em dez escalas', () => {

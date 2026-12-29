@@ -10,6 +10,7 @@ from __future__ import annotations
 import mpmath
 import sympy as sp
 
+from .mensagens import diz
 from . import calculo as C
 from . import identidade
 
@@ -128,7 +129,7 @@ def inversa(A):
     try:
         R = mpmath.inverse(B)
     except ZeroDivisionError:
-        raise C.ErroDeCalculo("a matriz está perto demais de não ter inversa para calcular com segurança") from None
+        raise C.ErroDeCalculo(diz("escala.matriz_perto_demais_ter_inversa", "a matriz está perto demais de não ter inversa para calcular com segurança")) from None
     return mpmath.matrix([[R[i, j] / colunas[i] / linhas[j] for j in range(A.rows)] for i in range(A.cols)])
 
 
@@ -179,7 +180,7 @@ def _numericas(cs, algarismos: int) -> list:
             except mpmath.libmp.NoConvergence:
                 rs = None
         if rs is None:
-            raise C.ErroDeCalculo("raizes: o cálculo numérico não convergiu")
+            raise C.ErroDeCalculo(diz("escala.raizes_calculo_numerico_convergiu", "raizes: o cálculo numérico não convergiu"))
         d = [c * (n - k) for k, c in enumerate(u[:-1])]
         saida = []
         for r in rs:  # Newton: a raiz pequena, ao lado de uma grande, chega à precisão relativa dela

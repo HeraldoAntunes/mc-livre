@@ -18,10 +18,12 @@ O leitor de texto linear (linear.py) depende deste módulo; por isso ele só é 
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import combinations
 
 import sympy as sp
+from .mensagens import diz
+from .dominio import potencia
 
 # ---------------------------------------------------------------------------------------------------------------
 # Dimensões
@@ -35,7 +37,7 @@ _BASES = ["kg", "m", "s", "A", "K", "cd", "mol"]
 def _d(*expoentes, **por_nome) -> tuple:
     """Uma dimensão: os 7 expoentes por posição, ou pelo nome da grandeza de base; o que faltar é zero."""
     if len(expoentes) > NUM_DIMS:
-        raise ValueError("uma dimensão tem 7 posições")
+        raise ValueError(diz("unidades.dimensao_7_posicoes", "uma dimensão tem 7 posições"))
     lista = list(expoentes) + [0] * (NUM_DIMS - len(expoentes))
     for nome, valor in por_nome.items():
         lista[_POSICAO[nome]] = valor
@@ -73,25 +75,37 @@ class ErroDeUnidade(Exception):
     """Unidade que o motor não conhece, ou conta com unidades que não combinam. Vira aviso na região."""
 
 
-AVISO_KELVIN = "temperatura em °C convertida para kelvin"
+AVISO_KELVIN = diz("unidades.temperatura_convertida_kelvin", "temperatura em °C convertida para kelvin")
+AVISO_COMPARADA = diz("unidades.kelvin_comparado", "valor em K comparado com uma temperatura em °C ou °F. Se ele é uma diferença de temperatura, escreva o outro lado em [Δ°C]")
+AVISO_K_VARIACAO = diz("unidades.kelvin_como_variacao", "o valor em K entrou como variação de temperatura. Para a diferença entre duas temperaturas, escreva as duas em °C ou as duas em K")
+VARIACAO, KELVIN = "variação", "kelvin"
+VARIAVEL = "variável"  # a incógnita do resolver e a variável da integral: quem dá o valor é o programa, e não há o que avisar
+# o mesmo para as unidades que o SI mede igual e que não se trocam: ciclos e radianos por segundo; potência ativa, reativa e aparente
+HERTZ, ANGULAR, ATIVA, REATIVA, APARENTE = "Hz", "rad/s", "W", "var", "VA"
+CICLO_E_RADIANO = diz("unidades.ciclo_e_radiano", "Hz conta ciclos e rad/s conta radianos, e um ciclo tem 2π radianos: escreva a conta, ω := 2*π*f ou f := ω/(2*π)")
+AVISO_POTENCIAS = diz("unidades.potencias_somadas", "W, var e VA foram somados direto. A potência aparente é S = sqrt(P^2 + Q^2), com P em W e Q em var")
+K_GRANDE = 200  # daqui para cima, um valor em K somado a uma temperatura em °C parece outra temperatura, e não uma variação
 _MENOS = "−"  # o sinal de menos da tipografia, como aparece na mensagem
 
 
 def _rotulo(dims) -> str:
-    return nome_por_dimensao(dims) or "sem unidade"
+    return nome_por_dimensao(dims) or diz("unidades.sem_unidade", "sem unidade")
 
 
 @dataclass(frozen=True)
 class Grandeza:
     """Valor em SI com as dimensões. `absoluta` marca a temperatura escrita em °C ou °F (o valor está em kelvin) e
     `escala` lembra em qual delas foi escrita, para o resultado voltar a ela. `perda` conta os bits que as somas e as
-    subtrações já gastaram de um valor aproximado; não faz parte do valor."""
+    subtrações já gastaram de um valor aproximado; não faz parte do valor. `papel`: na temperatura em K, VARIACAO
+    quando ela é com certeza uma diferença (T1 - T2 em °C, [Δ°C]), KELVIN quando foi escrita em K, None quando não se sabe. Na frequência e na potência,
+    é a unidade em que o valor foi escrito, e uma multiplicação qualquer a apaga: 2*π*f já não é Hz."""
     valor: object
     dims: tuple = SEM
     absoluta: bool = False
     escala: str | None = None
     avisos: frozenset = frozenset()
     perda: int = field(default=0, compare=False, repr=False)
+    papel: str | None = field(default=None, compare=False, repr=False)
 
     def __post_init__(self):
         if not isinstance(self.avisos, frozenset):
@@ -107,7 +121,7 @@ class Grandeza:
         return self.avisos | outra.avisos | frozenset(novos)
 
     def __neg__(self) -> "Grandeza":
-        return Grandeza(-self.valor, self.dims, self.absoluta, self.escala, self.avisos)
+        return Grandeza(-self.valor, self.dims, self.absoluta, self.escala, self.avisos, papel=self.papel)
 
     def __add__(self, outra: "Grandeza") -> "Grandeza":
         return self._somar(outra, subtrair=False)
@@ -118,41 +132,59 @@ class Grandeza:
     def _somar(self, outra: "Grandeza", subtrair: bool) -> "Grandeza":
         if self.dims != outra.dims:
             sinal = _MENOS if subtrair else "+"
-            raise ErroDeUnidade(f"unidades que não combinam: {_rotulo(self.dims)} {sinal} {_rotulo(outra.dims)}")
+            raise ErroDeUnidade(diz("unidades.nao_unidades_combinam", f"unidades que não combinam: {_rotulo(self.dims)} {sinal} {_rotulo(outra.dims)}", dims=_rotulo(self.dims), sinal=sinal, dims2=_rotulo(outra.dims)))
         valor = self.valor - outra.valor if subtrair else self.valor + outra.valor
         a, b = self.absoluta, outra.absoluta
+        if self.dims != _TEMPERATURA:
+            diferentes = None not in (self.papel, outra.papel) and self.papel != outra.papel
+            if diferentes and self.dims == _POR_SEGUNDO:
+                raise ErroDeUnidade(CICLO_E_RADIANO)
+            return Grandeza(valor, self.dims, False, None, self._avisos_com(outra, *((AVISO_POTENCIAS,) if diferentes else ())),
+                            papel=self.papel if self.papel == outra.papel else None)
         # tabela das temperaturas (regra T1): absoluta ± diferença continua absoluta; o resto é diferença em K
         if subtrair:
             if a and not b:
-                return Grandeza(valor, self.dims, True, self.escala, self._avisos_com(outra))
+                return Grandeza(valor, self.dims, True, self.escala, self._avisos_com(outra, *outra._parece_temperatura()))
             aviso = (AVISO_KELVIN,) if (b and not a) else ()
+            papel = VARIACAO if a and b or self.papel == outra.papel == VARIACAO else self.papel if outra.papel == VARIACAO and not b else None
         else:
             if a != b:
                 escala = self.escala if a else outra.escala
-                return Grandeza(valor, self.dims, True, escala, self._avisos_com(outra))
+                return Grandeza(valor, self.dims, True, escala, self._avisos_com(outra, *(outra if a else self)._parece_temperatura()))
             aviso = (AVISO_KELVIN,) if (a and b) else ()
-        return Grandeza(valor, self.dims, False, None, self._avisos_com(outra, *aviso))
+            papel = None if a else self.papel if outra.papel == VARIACAO else outra.papel if self.papel == VARIACAO else None
+        return Grandeza(valor, self.dims, False, None, self._avisos_com(outra, *aviso), papel=papel)
+
+    def _parece_temperatura(self) -> tuple:
+        """O aviso de 80 [°C] - 293,15 [K]: o K entra como variação, e este tem tamanho de temperatura."""
+        if self.papel in (VARIACAO, VARIAVEL) or not getattr(self.valor, "is_number", False) or not self.valor.is_real:
+            return ()
+        return (AVISO_K_VARIACAO,) if abs(sp.N(self.valor, 15)) >= K_GRANDE else ()
+
+    def _vezes_numero(self, outra: "Grandeza") -> str | None:
+        """Uma variação vezes (ou sobre) um número sem unidade continua variação."""
+        return VARIACAO if outra.sem_dimensao and self.papel == VARIACAO else None
 
     def __mul__(self, outra: "Grandeza") -> "Grandeza":
         aviso = (AVISO_KELVIN,) if (self.absoluta or outra.absoluta) else ()
         return Grandeza(self.valor * outra.valor, _soma(self.dims, outra.dims), False, None,
-                        self._avisos_com(outra, *aviso))
+                        self._avisos_com(outra, *aviso), papel=self._vezes_numero(outra) or outra._vezes_numero(self))
 
     def __truediv__(self, outra: "Grandeza") -> "Grandeza":
         aviso = (AVISO_KELVIN,) if (self.absoluta or outra.absoluta) else ()
         return Grandeza(self.valor / outra.valor, _diferenca(self.dims, outra.dims), False, None,
-                        self._avisos_com(outra, *aviso))
+                        self._avisos_com(outra, *aviso), papel=self._vezes_numero(outra))
 
     def __pow__(self, expoente: "Grandeza") -> "Grandeza":
         if not expoente.sem_dimensao:
-            raise ErroDeUnidade("o expoente não pode ter unidade")
+            raise ErroDeUnidade(diz("unidades.nao_expoente_pode_ter_unidade", "o expoente não pode ter unidade. Use a seta → para sair do expoente antes de digitar a unidade"))
         aviso = (AVISO_KELVIN,) if self.absoluta else ()
         avisos = self._avisos_com(expoente, *aviso)
         if self.sem_dimensao:
-            return Grandeza(self.valor ** expoente.valor, SEM, False, None, avisos)
+            return Grandeza(potencia(self.valor, expoente.valor), SEM, False, None, avisos)
         if not getattr(expoente.valor, "is_Rational", False):
-            raise ErroDeUnidade("grandeza com unidade só pode ser elevada a um número fixo")
-        return Grandeza(self.valor ** expoente.valor, _vezes(self.dims, expoente.valor), False, None, avisos)
+            raise ErroDeUnidade(diz("unidades.grandeza_unidade_so_pode_elevada", "grandeza com unidade só pode ser elevada a um número fixo"))
+        return Grandeza(potencia(self.valor, expoente.valor), _vezes(self.dims, expoente.valor), False, None, avisos)
 
 
 def pura(valor) -> Grandeza:
@@ -200,6 +232,8 @@ _POLEGADA = _r("0.0254")
 _LIBRA = _r("0.45359237")
 _GRAVIDADE_PADRAO = _r("9.80665")
 _LIBRA_FORCA = _LIBRA * _GRAVIDADE_PADRAO
+_SEGUNDOS_POR_DIA = sp.Integer(86400)
+DIAS_POR_ANO = 365  # Duração fixa para taxas anuais. O ano-luz usa o ano juliano.
 
 # nome -> (fator para o SI, dimensão, aceita prefixo). A ordem é a da lista do agente e do autocompletar.
 UNIDADES = {
@@ -236,7 +270,8 @@ UNIDADES = {
     "var": (sp.Integer(1), _POTENCIA, True),
     "min": (sp.Integer(60), _d(tempo=1), False),
     "h": (sp.Integer(3600), _d(tempo=1), False),
-    "d": (sp.Integer(86400), _d(tempo=1), False),
+    "d": (_SEGUNDOS_POR_DIA, _d(tempo=1), False),
+    "ano": (DIAS_POR_ANO * _SEGUNDOS_POR_DIA, _d(tempo=1), False),
     "ha": (sp.Integer(10000), _d(comprimento=2), False),
     "L": (sp.Rational(1, 1000), _VOLUME, True),
     "l": (sp.Rational(1, 1000), _VOLUME, True),
@@ -436,15 +471,15 @@ CONSTANTES_UNIDADE_QUADRO = {
 }
 
 CONSTANTES_AREAS = {
-    "Física universal": ["c_0", "h_P", "ħ", "G_N"],
-    "Eletromagnetismo": ["q_e", "ε_0", "μ_0", "Z_0", "Φ_0", "R_K", "K_J", "G_q"],
-    "Atômicas e nucleares": ["m_e", "m_p", "m_n", "m_u", "m_μ", "m_d", "m_α", "a_0", "r_e", "λ_C", "α_f", "R_inf",
+    diz("constantes.area.fisica_universal", "Física universal"): ["c_0", "h_P", "ħ", "G_N"],
+    diz("constantes.area.eletromagnetismo", "Eletromagnetismo"): ["q_e", "ε_0", "μ_0", "Z_0", "Φ_0", "R_K", "K_J", "G_q"],
+    diz("constantes.area.atomicas_nucleares", "Atômicas e nucleares"): ["m_e", "m_p", "m_n", "m_u", "m_μ", "m_d", "m_α", "a_0", "r_e", "λ_C", "α_f", "R_inf",
                              "E_h", "μ_B", "μ_N", "q_me", "E_eV"],
-    "Físico-químicas": ["N_A", "k_B", "R_u", "F_a", "V_m0", "n_L"],
-    "Radiação térmica": ["σ_SB", "b_W", "c_r1", "c_r2"],
-    "Terra e engenharia": ["g_n", "p_atm", "T_0"],
-    "Astronomia": ["d_UA", "d_al", "d_pc", "R_Terra", "M_Terra", "R_Sol", "M_Sol"],
-    "Água e ar (convenções)": ["ρ_agua", "c_agua", "ρ_ar", "c_ar", "R_ar"],
+    diz("constantes.area.fisico_quimicas", "Físico-químicas"): ["N_A", "k_B", "R_u", "F_a", "V_m0", "n_L"],
+    diz("constantes.area.radiacao_termica", "Radiação térmica"): ["σ_SB", "b_W", "c_r1", "c_r2"],
+    diz("constantes.area.terra_engenharia", "Terra e engenharia"): ["g_n", "p_atm", "T_0"],
+    diz("constantes.area.astronomia", "Astronomia"): ["d_UA", "d_al", "d_pc", "R_Terra", "M_Terra", "R_Sol", "M_Sol"],
+    diz("constantes.area.agua_ar_convencoes", "Água e ar (convenções)"): ["ρ_agua", "c_agua", "ρ_ar", "c_ar", "R_ar"],
 }
 
 
@@ -477,7 +512,7 @@ def resolver(nome: str):
     if prefixo in PREFIXOS and resto in UNIDADES and UNIDADES[resto][2]:
         fator, dims, _ = UNIDADES[resto]
         return PREFIXOS[prefixo] * fator, dims
-    raise ErroDeUnidade(f"unidade desconhecida: {nome}")
+    raise ErroDeUnidade(diz("unidades.unidade_desconhecida", f"unidade desconhecida: {nome}", nome=nome))
 
 
 def constante(nome: str) -> Grandeza | None:
@@ -510,7 +545,7 @@ def _expoente_da_unidade(no) -> sp.Rational:
         return _expoente_da_unidade(no.expr)
     if isinstance(no, Operacao) and no.op == "/":
         return _expoente_da_unidade(no.esq) / _expoente_da_unidade(no.dir)
-    raise ErroDeUnidade("o expoente de uma unidade é um número")
+    raise ErroDeUnidade(diz("unidades.expoente_unidade_numero", "o expoente de uma unidade é um número. Se a barra ou o ponto entrou no expoente, apague, saia dele com a seta → do teclado e digite de novo: em [m^2/s], a seta vem depois do 2"))
 
 
 def tem_celsius(no) -> bool:
@@ -530,7 +565,7 @@ def avaliar_unidade(no, dentro=False):
         if nome == "°C" and dentro:
             return sp.Integer(1), _TEMPERATURA
         if nome in TEMPERATURAS:
-            raise ErroDeUnidade(f"{no.nome} só pode aparecer sozinho; numa unidade composta use K ou Δ{no.nome}")
+            raise ErroDeUnidade(diz("unidades.so_pode_aparecer_sozinho_numa", f"{no.nome} só pode aparecer sozinho; numa unidade composta use K ou Δ{no.nome}", nome=no.nome))
         return resolver(no.nome)
     if isinstance(no, Numero) and no.valor == 1:
         return sp.Integer(1), SEM
@@ -540,7 +575,7 @@ def avaliar_unidade(no, dentro=False):
         if not dentro:
             fator, dims = avaliar_unidade(no, True)
             if dims == _TEMPERATURA and tem_celsius(no):  # °C^1 e %*°C: seria temperatura ou variação?
-                raise ErroDeUnidade("°C só pode aparecer sozinho; para uma variação de temperatura use K ou Δ°C")
+                raise ErroDeUnidade(diz("unidades.so_pode_aparecer_sozinho_variacao", "°C só pode aparecer sozinho; para uma variação de temperatura use K ou Δ°C"))
             return fator, dims
         if no.op in ("*", "/"):
             fa, da = avaliar_unidade(no.esq, True)
@@ -552,7 +587,7 @@ def avaliar_unidade(no, dentro=False):
             fator, dims = avaliar_unidade(no.esq, True)
             k = _expoente_da_unidade(no.dir)
             return fator**k, _vezes(dims, k)
-    raise ErroDeUnidade("unidade escrita de um jeito que não entendi")
+    raise ErroDeUnidade(diz("unidades.unidade_escrita_jeito_entendi", "unidade escrita de um jeito que não entendi"))
 
 
 def grandeza_da_unidade(no) -> Grandeza:
@@ -561,16 +596,50 @@ def grandeza_da_unidade(no) -> Grandeza:
     if escala is not None:
         return Grandeza(sp.Integer(1), _TEMPERATURA, True, escala)
     fator, dims = avaliar_unidade(no)
-    return Grandeza(fator, dims)
+    return Grandeza(fator, dims, papel=_papel(no, dims))
+
+
+def _papel(no, dims) -> str | None:
+    """O que a unidade escrita diz além da dimensão (ver Grandeza)."""
+    if dims not in (_TEMPERATURA, _POR_SEGUNDO, _POTENCIA):
+        return None
+    nomes, pilha = [], [no]
+    while pilha:
+        n = pilha.pop()
+        if hasattr(n, "nome"):
+            nomes.append(normalizar(n.nome))
+        pilha += [x for x in (getattr(n, "esq", None), getattr(n, "dir", None), getattr(n, "arg", None)) if x is not None]
+    if dims == _TEMPERATURA:
+        return VARIACAO if any(n.startswith("Δ") for n in nomes) else KELVIN
+    if dims == _POR_SEGUNDO:
+        return ANGULAR if any(n.endswith("rad") or n == "°" for n in nomes) else HERTZ if any(n.endswith("Hz") for n in nomes) else None
+    if len(nomes) != 1:
+        return None  # J/s, V*A
+    return REATIVA if nomes[0].endswith("var") else APARENTE if nomes[0].endswith("VA") else ATIVA
+
+
+def comparaveis(a: Grandeza, b: Grandeza) -> frozenset:
+    """Antes de comparar (ou de escolher o maior): 60 °C de diferença contra 50 [°C] compararia 60 K com 323,15 K. A diferença certa é recusada; a que
+    pode ser diferença ou temperatura (P/(h*A), P*V/(n*R)) é comparada em kelvin, como sempre, com aviso. Devolve os avisos."""
+    if a.dims == b.dims == _POR_SEGUNDO and {a.papel, b.papel} == {HERTZ, ANGULAR}:
+        raise ErroDeUnidade(CICLO_E_RADIANO)
+    if a.absoluta == b.absoluta or a.dims != b.dims:
+        return frozenset()
+    abs_, outra = (a, b) if a.absoluta else (b, a)
+    if outra.papel == VARIACAO:
+        escala = abs_.escala or "°C"
+        raise ErroDeUnidade(diz("unidades.diferenca_e_temperatura", f"diferença de temperatura e temperatura em {escala} não se comparam: escreva o limite em [Δ{escala}] ou [K], como em T1 - T2 > 50 [Δ{escala}]", escala=escala))
+    return frozenset() if outra.papel in (KELVIN, VARIAVEL) else frozenset((AVISO_COMPARADA,))
 
 
 def medida(valor: Grandeza, no_unidade) -> Grandeza:
     """O número escrito com a unidade: `20 [°C]`, `4,7 [kΩ]`."""
     escala = _escala_do_no(no_unidade)
     if escala is None:
-        return valor * grandeza_da_unidade(no_unidade)
+        unidade = grandeza_da_unidade(no_unidade)
+        return replace(valor * unidade, papel=unidade.papel)
     if not valor.sem_dimensao:
-        raise ErroDeUnidade("temperatura: o número vem sem unidade antes de °C ou °F")
+        raise ErroDeUnidade(diz("unidades.temperatura_numero_vem_sem_unidade", "temperatura: o número vem sem unidade antes de °C ou °F"))
     fator, deslocamento = TEMPERATURAS[escala]
     return Grandeza(fator * valor.valor + deslocamento, _TEMPERATURA, True, escala, valor.avisos)
 
@@ -590,16 +659,18 @@ def valor_na_unidade(q: Grandeza, unidade: str | None):
     pedida = normalizar(unidade)
     if pedida in TEMPERATURAS:
         if q.dims != _TEMPERATURA:
-            raise ErroDeUnidade(f"a unidade pedida ({pedida}) não combina com o resultado ({_rotulo(q.dims)})")
+            raise ErroDeUnidade(diz("unidades.nao_unidade_pedida_combina_resultado", f"a unidade pedida ({pedida}) não combina com o resultado ({_rotulo(q.dims)})", pedida=pedida, dims=_rotulo(q.dims)))
         if not q.absoluta:
-            if q.avisos:  # (T1 + T2)/2 e T·1,1 passam para kelvin, e daí não se sabe se o que saiu é temperatura ou diferença
-                raise ErroDeUnidade(f"esta conta passou para kelvin. Se o resultado é uma temperatura, subtraia 0 [{pedida}] e peça em [Δ{pedida}]: T - 0 [{pedida}] = [Δ{pedida}]. Se é uma diferença, peça em [Δ{pedida}]")
-            raise ErroDeUnidade(f"diferença de temperatura: peça em K ou Δ{pedida}")
+            # (T1 + T2)/2, T·1,1 e T := 300 [K]: em kelvin não se sabe se o que saiu é temperatura ou diferença, e a mensagem dá as duas saídas
+            raise ErroDeUnidade(diz("unidades.conta_passou_kelvin_resultado_temperatura", f"esta conta passou para kelvin. Se o resultado é uma temperatura, subtraia 0 [{pedida}] e peça em [Δ{pedida}]: T - 0 [{pedida}] = [Δ{pedida}]. Se é uma diferença, peça em [Δ{pedida}]", pedida=pedida))
         return _na_escala(q, pedida), pedida
     from .linear import ler_unidade
-    fator, dims = avaliar_unidade(ler_unidade(pedida))
+    no = ler_unidade(pedida)
+    fator, dims = avaliar_unidade(no)
     if dims != q.dims:
-        raise ErroDeUnidade(f"a unidade pedida ({pedida}) não combina com o resultado ({_rotulo(q.dims)})")
+        raise ErroDeUnidade(diz("unidades.nao_unidade_pedida_combina_resultado", f"a unidade pedida ({pedida}) não combina com o resultado ({_rotulo(q.dims)})", pedida=pedida, dims=_rotulo(q.dims)))
+    if dims == _POR_SEGUNDO and {q.papel, _papel(no, dims)} == {HERTZ, ANGULAR}:
+        raise ErroDeUnidade(CICLO_E_RADIANO)
     return q.valor / fator, pedida
 
 

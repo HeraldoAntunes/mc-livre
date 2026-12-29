@@ -7,6 +7,8 @@
   símbolo na fórmula que estava aberta. Desenho nosso.
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
+  import { doMotor } from "../mensagens.ts";
   import MathField from "../MathField.svelte";
   import { onMount } from "svelte";
   import { textoDaIncerteza, numeroBr, type Constante } from "../folha";
@@ -27,36 +29,41 @@
     else fechar();
   }
 
-  // a ordem das áreas (as do motor, mc_motor/unidades.py CONSTANTES_AREAS); área nova do motor entra no fim
-  const ORDEM = ["Matemáticas", "Física universal", "Eletromagnetismo", "Atômicas e nucleares", "Físico-químicas",
-    "Radiação térmica", "Terra e engenharia", "Astronomia", "Água e ar (convenções)"];
-  const AREAS = $derived([...ORDEM, ...new Set(constantes.map((c) => c.area ?? "Matemáticas").filter((a) => !ORDEM.includes(a)))]);
+  // a ordem das áreas (as do motor, mc_motor/unidades.py CONSTANTES_AREAS); área nova do motor entra no fim. À esquerda, o nome
+  // que o motor manda, que não se traduz: é por ele que se agrupa
+  const NOME_DA_AREA = new Map([['Matemáticas', t('constante.matematicas')], ['Física universal', t('constante.fisica_universal')],
+    ['Eletromagnetismo', t('constante.eletromagnetismo')], ['Atômicas e nucleares', t('constante.atomicas_nucleares')],
+    ['Físico-químicas', t('constante.fisico_quimicas')], ['Radiação térmica', t('constante.radiacao_termica')],
+    ['Terra e engenharia', t('constante.terra_engenharia')], ['Astronomia', t('constante.astronomia')], ['Água e ar (convenções)', t('constante.agua_ar_convencoes')]]);
+  const ORDEM = [...NOME_DA_AREA.keys()];
+  const areaDe = (c: Constante) => c.area ?? ORDEM[0];
+  const AREAS = $derived([...ORDEM, ...new Set(constantes.map(areaDe).filter((a) => !ORDEM.includes(a)))]);
   const filtradas = $derived(constantes.filter((c) => !busca.trim() ||
-    `${c.nome} ${c.descricao}`.toLowerCase().includes(busca.trim().toLowerCase())));
+    `${c.nome} ${doMotor(c.descricao)}`.toLowerCase().includes(busca.trim().toLowerCase())));
 </script>
 
-<dialog class="fundo" bind:this={dialogo} aria-label="Constantes"
+<dialog class="fundo" bind:this={dialogo} aria-label={t('constante.constantes')}
   oncancel={(e) => { e.preventDefault(); encerrar(); }}
   onpointerdown={(e) => { if (e.target === dialogo) { e.preventDefault(); encerrar(); } }}>
   <div class="quadro">
     <header>
-      <b>Constantes</b>
-      <input bind:this={pesquisa} placeholder="procurar (nome ou descrição)" bind:value={busca} aria-label="Procurar constante" />
-      <span class="nota">Clique para pôr na fórmula. Fontes: SI (exata), CODATA 2022, IAU 2015; "medida" traz a incerteza (a conta usa o valor central); "convenção" é valor de costume, não constante da natureza.</span>
-      <button class="fechar" onclick={() => encerrar()} aria-label="Fechar">×</button>
+      <b>{t('constante.constantes')}</b>
+      <input bind:this={pesquisa} placeholder={t('constante.procurar_nome_descricao')} bind:value={busca} aria-label={t('constante.procurar_constante')} />
+      <span class="nota">{t('constante.clique_formula_fontes_si_exata')}</span>
+      <button class="fechar" onclick={() => encerrar()} aria-label={t('constante.fechar')}>×</button>
     </header>
     {#each AREAS as area}
-      {@const nela = filtradas.filter((c) => (c.area ?? "Matemáticas") === area)}
+      {@const nela = filtradas.filter((c) => areaDe(c) === area)}
       {#if nela.length}
         <section>
-          <h3>{area}</h3>
+          <h3>{NOME_DA_AREA.get(area) ?? area}</h3>
           <div class="grade">
             {#each nela as c (c.nome)}
-              <button class="cartao" title={`${c.descricao} (${c.nome})${c.incerteza ? `; incerteza padrão ${numeroBr(c.incerteza)} (SI)` : ""}`} onclick={() => encerrar(c.latex)}>
+              <button class="cartao" title={c.incerteza ? t('constante.incerteza_padrao', { descricao: doMotor(c.descricao), nome: c.nome, incerteza: numeroBr(c.incerteza) }) : `${doMotor(c.descricao)} (${c.nome})`} onclick={() => encerrar(c.latex)}>
                 <span class="simbolo"><MathField latex={c.latex} /></span>
-                <span class="nome">{c.descricao}</span>
+                <span class="nome">{doMotor(c.descricao)}</span>
                 {#if c.valor_latex}<span class="valor"><MathField latex={c.valor_latex} /></span>{/if}
-                {#if c.fonte}<span class="fonte" class:exata={c.fonte === "exata"} class:convencao={c.fonte === "convenção"}>{c.fonte}{c.natureza === "medida" ? ", medida" : ""}</span>{/if}
+                {#if c.fonte}<span class="fonte" class:exata={c.fonte === "exata"} class:convencao={c.fonte === "convenção"}>{c.natureza === "medida" ? t('constante.fonte.medida', { fonte: doMotor(c.fonte) }) : doMotor(c.fonte)}</span>{/if}
                 {#if textoDaIncerteza(c)}<span class="incerteza">{textoDaIncerteza(c)}</span>{/if}
               </button>
             {/each}

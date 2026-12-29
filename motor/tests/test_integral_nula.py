@@ -71,3 +71,12 @@ def test_dentro_de_outra_conta_nada_muda():
     r = C.calcular_formulas([('a', 'integral(integral(x*y;y;-1;1);x;0;1) ='), ('b', 'k := integral(cos(x);x;0;pi)'),
                              ('c', 'k+2 ='), ('d', 'integral(cos(x);x;0;1) =')])
     assert r[0].valor == '0' and r[2].valor == '2' and r[3].valor.startswith('0,84147')
+
+
+@pytest.mark.parametrize("n", (40, 80, 150))
+def test_o_seno_num_trecho_minusculo_nao_e_zero(n):
+    """De 0 a pi·10^-n a área é 1 − cos(pi·10^-n), quase pi²·10^(-2n)/2: 4,93·10^-160 com n = 80. O gabarito que diz 0 está errado."""
+    r = C.calcular_formulas([("a", f"integral(sin(x); x; 0; pi*10^(-{n})) =")])[0]
+    with mpmath.workdps(400):
+        certo = 2 * mpmath.sin(mpmath.pi * mpmath.mpf(10) ** -n / 2) ** 2
+        assert r.valor is not None and abs(mpmath.mpf(r.valor.replace(",", ".")) - certo) < certo * mpmath.mpf("1e-9"), (r.valor, r.erro)

@@ -11,7 +11,9 @@ from mc_motor import calculo as C, catalogo, estatistica as E, textos as T, unid
 def nomes() -> dict:
     funcoes = {*catalogo.FUNCOES, *C.FUNCOES_PRONTAS, *C.APELIDOS, *E.APELIDOS, *T.APELIDOS, *C.FUNCOES_ESPECIAIS, *C.SO_SIMBOLICAS}
     return {"funcoes": sorted(n for n in funcoes if n.isidentifier() and len(n) > 1), "constantes": sorted(U.CONSTANTES_FISICAS),
-            "palavras": ["ou", "xor", "não", "and", "or", "not"]}
+            "palavras": ["ou", "xor", "não", "and", "or", "not"],
+            "unidades": sorted(U.UNIDADES), "prefixos": sorted(U.PREFIXOS),
+            "com_prefixo": sorted(n for n, (_, _, aceita) in U.UNIDADES.items() if aceita)}
 
 
 if __name__ == "__main__":

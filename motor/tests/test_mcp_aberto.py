@@ -34,6 +34,7 @@ class JanelaDeMentira:
         self.editando = False
         self.pausado = False
         self.pedidos: list[dict] = []
+        self.chegadas: list[float] = []  # quando cada pedido chegou, em ms
         self.parar = threading.Event()
         self.pid = os.getpid()
         (dados / "abertos.json").write_text(json.dumps([{"pid": self.pid, "codigo": self.codigo,
@@ -50,6 +51,7 @@ class JanelaDeMentira:
                 except (OSError, ValueError):
                     continue
                 p.unlink()
+                self.chegadas.append(time.time() * 1000)
                 self.pedidos.append(ped)
                 resp = self._atender(ped)
                 (base / "respostas").mkdir(parents=True, exist_ok=True)
@@ -141,7 +143,7 @@ def test_nivel_4_le_e_grava_no_aberto_numa_entrada_do_desfazer(ambiente):
         assert not erro and "lixeira" not in jan.texto
         log = (pasta / ".mc-livre" / "agente.log").read_text(encoding="utf-8")
         assert "editar_blocos\tviga.mcl\tb1" in log and "Momento" not in log
-        assert all(p["codigo"] == jan.codigo and p["ate"] > time.time() * 1000 for p in jan.pedidos)
+        assert all(p["codigo"] == jan.codigo and p["ate"] > chegou for p, chegou in zip(jan.pedidos, jan.chegadas, strict=True))
     finally:
         ag.fechar()
         jan.fechar()

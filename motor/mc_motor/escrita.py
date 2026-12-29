@@ -13,6 +13,7 @@ import re
 
 from dataclasses import dataclass
 
+from .mensagens import diz
 from . import linear as L
 
 
@@ -52,7 +53,7 @@ def unidade_linear(no) -> str:
         if isinstance(no.dir, L.Operacao) and no.dir.op in "*/":
             dir_ = f"({dir_})"
         return f"{unidade_linear(no.esq)}{no.op}{dir_}"
-    raise TypeError(f"unidade desconhecida: {no!r}")
+    raise TypeError(diz("escrita.unidade_desconhecida", f"unidade desconhecida: {no!r}", no=repr(no)))
 _LATEX_COMPARACAO = {"<": "<", ">": ">", "<=": "\\le ", ">=": "\\ge ", "==": "\\equiv ", "<>": "\\ne "}
 
 
@@ -129,7 +130,7 @@ def expr_linear(no) -> str:
                 e = f"({e})"  # 2^(30°): sem os parênteses, 10^2° teria duas leituras
             return f"{_base(no.esq, expr_linear, _grupo)}^{e}"
         return f"{expr_linear(no.esq)} {no.op} {expr_linear(no.dir)}"
-    raise TypeError(f"nó desconhecido: {no!r}")
+    raise TypeError(diz("escrita.desconhecido", f"nó desconhecido: {no!r}", no=repr(no)))
 
 
 def _argumento_linear(no) -> str:
@@ -163,7 +164,7 @@ def linear(formula) -> str:
         return f"{expr_linear(formula.expr)} ="
     if isinstance(formula, L.Simbolica):
         return f"{expr_linear(formula.expr)} ->"
-    raise TypeError(f"fórmula desconhecida: {formula!r}")
+    raise TypeError(diz("escrita.formula_desconhecida", f"fórmula desconhecida: {formula!r}", formula=repr(formula)))
 
 
 # ---------- LaTeX ----------
@@ -233,7 +234,7 @@ def unidade_latex(no) -> str:
         return f"\\frac{{{unidade_latex(no.esq)}}}{{{unidade_latex(no.dir)}}}"
     if isinstance(no, L.Operacao) and no.op == "*":
         return f"{unidade_latex(no.esq)}\\cdot {unidade_latex(no.dir)}"
-    raise TypeError(f"unidade desconhecida: {no!r}")
+    raise TypeError(diz("escrita.unidade_desconhecida", f"unidade desconhecida: {no!r}", no=repr(no)))
 
 
 def _numero_latex(texto: str) -> str:
@@ -325,7 +326,7 @@ def expr_latex(no) -> str:
             dir_ = expr_latex(no.dir)
             return f"{expr_latex(no.esq)}{cmd}{' ' if dir_[:1].isalpha() else ''}{dir_}"
         return f"{expr_latex(no.esq)}{no.op}{expr_latex(no.dir)}"
-    raise TypeError(f"nó desconhecido: {no!r}")
+    raise TypeError(diz("escrita.desconhecido", f"nó desconhecido: {no!r}", no=repr(no)))
 
 
 def _corpo_somatorio(no) -> str:
@@ -390,4 +391,4 @@ def latex(formula) -> str:
         return f"{expr_latex(formula.expr)}="
     if isinstance(formula, L.Simbolica):  # o → (Ctrl+.)
         return f"{expr_latex(formula.expr)}\\to "
-    raise TypeError(f"fórmula desconhecida: {formula!r}")
+    raise TypeError(diz("escrita.formula_desconhecida", f"fórmula desconhecida: {formula!r}", formula=repr(formula)))

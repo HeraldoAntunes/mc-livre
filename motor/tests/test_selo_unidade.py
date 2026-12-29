@@ -80,10 +80,24 @@ def test_valor_adulterado_nao_ganha_selo():
 
 def test_o_aviso_nao_se_espalha_do_valor_conferido():
     r = calcular_formulas([(str(i), x) for i, x in enumerate([*VIGA, "F := integral(q(x); x; 0; L)", "F/2 = [kN]", "G := integral(abs(x-3 [m])*1 [N/m^2]; x; 0; L)", "2*G ="])])
-    assert [q.selo for q in r[-4:]] == ["conferido", None, selos.ALERTA, selos.ALERTA]
+    # Antes ALERTA em G e 2*G. Com a divisão exata em x=3 m, G é a soma dos triângulos.
+    assert [q.selo for q in r[-4:]] == ["conferido", None, "conferido", None]
+    assert [q.numero for q in r[-2:]] == [9, 18]
+    v = calcular_formulas([("g", "G := integral(abs(sin(x));x;0;1)"), ("r", "2*G =")])
+    assert [q.selo for q in v] == [selos.ALERTA, selos.ALERTA]
 
 
-@pytest.mark.parametrize("linhas", [["G := integral(abs(x-3); x; 0; 6)", "integral(G*x; x; 0; 1) ="], ["T_1 := 20 [°C]", "integral(T_1*x; x; 0; 1) ="], ["f(x) := abs(x-1 [m])", "integral(f(x); x; 0; 2 [m]) ="],
+@pytest.mark.parametrize("linhas,alvo", [
+    (["G := integral(abs(x-3); x; 0; 6)", "integral(G*x; x; 0; 1) ="], 4.5),
+    (["f(x) := abs(x-1 [m])", "integral(f(x); x; 0; 2 [m]) ="], 1),
+])
+def test_modulo_afim_com_origem_provada(linhas, alvo):
+    # Antes ALERTA. O módulo é afim por trechos e a unidade já foi conferida.
+    r = calcular_formulas([(str(i), x) for i, x in enumerate(linhas)])[-1]
+    assert r.selo == "conferido" and r.numero == alvo
+
+
+@pytest.mark.parametrize("linhas", [["G := integral(abs(sin(x)); x; 0; 6)", "integral(G*x; x; 0; 1) ="], ["T_1 := 20 [°C]", "integral(T_1*x; x; 0; 1) ="], ["f(x) := abs(sin(x/(1 [m])))", "integral(f(x); x; 0; 2 [m]) ="],
                                     ["f(t) := integral(abs(x); x; 0; t)", "integral(f(t); t; 0; 1) ="], ["v := [1; 2]", "integral(v_[1]*x; x; 0; 1) ="]])
 def test_o_que_nao_se_prova_segue_sem_selo(linhas):
     assert calcular_formulas([(str(i), x) for i, x in enumerate(linhas)])[-1].selo != "conferido"

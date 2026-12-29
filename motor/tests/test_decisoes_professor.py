@@ -82,7 +82,7 @@ def test_item1_fora_da_tolerancia_nao_e_a_mesma_linha():
     t = _bloco(m, "t")
     t.atributos["h"] = "20"
     MM.empurrar(m, [t])
-    assert _caixas(m)["c"] == (1, 100, 33)
+    assert _caixas(m)["c"] == (1, 100, 45), "não é a mesma linha, mas usa o b: desce para depois dele, como na tela (manterOrdem)"
 
 
 # ---------- item 3: complexos com = e ≠ ----------

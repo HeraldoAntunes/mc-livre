@@ -25,7 +25,9 @@ import sys
 import threading
 import time
 
+from .mensagens import Molde, diz
 from . import memoria
+from .em_json import em_json
 from .calculo import DEMOROU, Resultado
 
 # acima do orçamento de cada conta numérica (calculo.ORCAMENTO_NUMERICO, 25 s de processador, e NA_PAREDE, 28 s) com folga: a serra lenta sai
@@ -33,11 +35,16 @@ from .calculo import DEMOROU, Resultado
 PRAZO_PADRAO = 35.0
 PRAZO_ABRIR = 60.0
 PRAZO_FOLHA = 90.0  # segundos para a folha inteira (a janela espera 120 pela resposta: janela/src/motor.rs)
-SEM_TEMPO = "a folha passou do tempo total de cálculo ({:g} s): esta região não foi calculada"
+DEMOROU_A_ABRIR = Molde("prazo.motor_demorou_abrir", "o motor passou de {:g} s para abrir. O computador pode estar ocupado: espere um pouco e calcule de novo", "valor")
+SEM_TEMPO = Molde("prazo.folha_passou_tempo_total_calculo", "a folha passou do tempo total de cálculo ({:g} s): esta região não foi calculada", "valor")
 
 
 class MotorFalhou(RuntimeError):
     pass
+
+
+def _fechou_ao_abrir() -> MotorFalhou:
+    return MotorFalhou(diz("prazo.nao_motor_abriu", "o motor não abriu. Pode faltar memória no computador: feche outros programas e calcule de novo"))
 
 
 class Cancelado(RuntimeError):
@@ -84,7 +91,7 @@ def _proxima(fila: queue.Queue, prazo: float, cancelar: threading.Event | None =
     fim = time.monotonic() + prazo
     while True:
         if cancelar is not None and cancelar.is_set():
-            raise Cancelado("cálculo cancelado")
+            raise Cancelado(diz("prazo.calculo_cancelado", "cálculo cancelado"))
         falta = fim - time.monotonic()
         if falta <= 0:
             return "prazo"
@@ -108,7 +115,11 @@ class Trabalhadores:
 
     def pegar(self) -> tuple[subprocess.Popen, queue.Queue]:
         par = self._reserva or _abrir_trabalhador()
-        self._reserva = _abrir_trabalhador()
+        self._reserva = None
+        try:
+            self._reserva = _abrir_trabalhador()
+        except OSError:  # sem lugar para o de reserva, a conta de agora segue
+            pass
         return par
 
     def fechar(self) -> None:
@@ -132,8 +143,12 @@ def calcular_com_prazo(formulas: list[tuple[str, str]], prazo: float = PRAZO_PAD
 
     def acabou(saida: list) -> list[Resultado]:
         return _sem_tempo(max(saida, prontas, key=len), formulas, prazo_total)
+    fechou_ao_abrir = False
     while True:
-        proc, fila = trabalhadores.pegar() if trabalhadores else _abrir_trabalhador()
+        try:
+            proc, fila = trabalhadores.pegar() if trabalhadores else _abrir_trabalhador()
+        except OSError as e:  # o Windows negou o processo novo, em geral por falta de memória
+            raise _fechou_ao_abrir() from e
         try:
             abrir = PRAZO_ABRIR
             if prazo_total is not None and demoradas:  # reabrir também gasta o tempo da folha
@@ -141,11 +156,19 @@ def calcular_com_prazo(formulas: list[tuple[str, str]], prazo: float = PRAZO_PAD
             pronto = _proxima(fila, abrir, cancelar)
             if pronto == "prazo" and abrir < PRAZO_ABRIR:
                 return acabou([])
-            if not isinstance(pronto, dict) or not pronto.get("pronto"):
-                raise MotorFalhou("o motor não abriu")
+            if pronto == "prazo":
+                raise MotorFalhou(DEMOROU_A_ABRIR.format(PRAZO_ABRIR))
             pedido = {"formulas": formulas, "demoradas": demoradas}
-            proc.stdin.write(json.dumps(pedido, ensure_ascii=False).encode("utf-8") + b"\n")
-            proc.stdin.close()
+            try:
+                if not isinstance(pronto, dict) or not pronto.get("pronto"):
+                    raise OSError("fechou ao abrir")
+                proc.stdin.write(json.dumps(pedido, ensure_ascii=False).encode("utf-8") + b"\n")
+                proc.stdin.close()
+            except OSError as e:  # fechou antes de receber a folha: mais uma tentativa, porque o de reserva pode ter caído parado
+                if fechou_ao_abrir:
+                    raise _fechou_ao_abrir() from e
+                fechou_ao_abrir = True
+                continue
             saida: list[Resultado] = []
             while len(saida) < len(formulas):
                 espera = prazo
@@ -163,13 +186,13 @@ def calcular_com_prazo(formulas: list[tuple[str, str]], prazo: float = PRAZO_PAD
                     break
                 if item == "fim":
                     if formulas[len(saida)][0] in demoradas:
-                        raise MotorFalhou("o motor fechou no meio do cálculo")
+                        raise MotorFalhou(diz("prazo.motor_fechou_meio_calculo", "o motor fechou no meio do cálculo. Pode faltar memória no computador: feche outros programas e calcule de novo"))
                     pesadas.add(formulas[len(saida)][0])
                     demoradas.append(formulas[len(saida)][0])
                     prontas = saida
                     break
                 r = Resultado(**item)
-                if r.id in pesadas and r.erro == DEMOROU:
+                if r.id in pesadas and r.erro == str(DEMOROU):
                     r.erro = memoria.PAROU
                 saida.append(r)
             else:
@@ -189,7 +212,7 @@ def trabalhar() -> int:
     pedido = json.loads(sys.stdin.buffer.readline().decode("utf-8"))
     formulas = [tuple(f) for f in pedido["formulas"]]
     for r in calcular_regioes(formulas, frozenset(pedido.get("demoradas", []))):
-        out.write(json.dumps(r.como_dict(), ensure_ascii=False).encode("utf-8") + b"\n")
+        out.write(em_json(r.como_dict()).encode("utf-8") + b"\n")
         out.flush()
     return 0
 

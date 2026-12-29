@@ -42,7 +42,7 @@ def test_o_numero_colado_na_unidade_na_tela():
 
 
 def test_os_exemplos_das_dicas_calculam():
-    for texto in [d for _f, d in dicas._LEITURA]:
+    for texto in [d for *_, d in dicas._LEITURA]:
         for ex in re.findall(r"(max\(.*\)|2\^3|raiz\(4\)|3 \[m\]|8%|\[1; 2; 3\])$", texto):
             r = C.calcular_formulas([("0", ex + " =")])[-1]
             assert r.valor is not None, ex
@@ -77,6 +77,15 @@ def test_a_troca_de_caixa_nunca_sugere_outra_grandeza():
             certa = re.search(r"\[(.+?)\]", dica)[1]
             assert "se é" in dica if n == 1 else (certa in U.UNIDADES and certa.lower() == w.lower()) or f"[{certa}]" in aceitas or certa == "k" + w[1:] and w[0] == "K" or certa in dicas._UNIDADES.values(), (w, dica)
     assert vistas > 40
+
+
+@pytest.mark.parametrize("unidade", [r"m^{\frac{2}{s}}", r"\mathrm{m^{\frac{2}{s}}}", r"\mathrm{kg\cdot m^{2\cdot s}}", r"\mathrm{N\cdot m^{2\cdot K}}"])
+def test_unidade_digitada_direto_ensina_a_sair_do_expoente(unidade):
+    # [m^2/s] e [kg·m^2·s] digitados sem a seta: a barra e o ponto entram no expoente
+    from mc_motor.cli import calcular_regioes_latex
+    (b,) = calcular_regioes_latex([{"id": "a", "x": 20, "y": 20, "latex": rf"3\left\lbrack {unidade}\right\rbrack ="}], 20)["blocos"]
+    assert "saia dele com a seta" in b["erro"] and "[m^2/s]" in b["erro"]
+    assert [p["codigo"] for p in b["erro_partes"]] == ["linear.expoente_unidade_numero"]
 
 
 def test_toda_unidade_citada_numa_dica_calcula():

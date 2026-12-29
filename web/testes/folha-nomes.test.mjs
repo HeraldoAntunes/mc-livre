@@ -40,8 +40,10 @@ test('todo item de menu aceso tem um caso em executar (menos os da etapa 4)', ()
   const ini = texto.indexOf('function executar(');
   const corpo = texto.slice(ini, texto.indexOf('\n  }\n', ini));
   const faltam = todosOsItens().filter((i) => !i.emBreve && !i.doEditor && !PARA_A_ETAPA_4.includes(i.id))
-    .filter((i) => !corpo.includes(`case "${i.id}"`)).map((i) => i.id);
+    .filter((i) => !/^(idioma|notacao)_/.test(i.id) && !corpo.includes(`case "${i.id}"`)).map((i) => i.id);
   assert.deepEqual(faltam, []);
+  assert.match(corpo, /const outroIdioma = idiomaDoComando\(id\);\s*if \(outroIdioma\) \{ trocarIdioma\(outroIdioma\); return true; \}/); // Exibir → Idioma
+  assert.match(corpo, /const notacao = notacaoDoComando\(id\);\s*if \(notacao\) \{[^\n]*trocarIdioma\(t\.idioma, notacao\); return true; \}/); // Exibir → Números
   for (const id of PARA_A_ETAPA_4) assert.ok(!corpo.includes(`case "${id}"`), `${id} já foi ligado: tire da lista`);
 });
 

@@ -8,7 +8,7 @@
 // Sem janela; a prova na janela de verdade está em (86).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { novaFolha, criarRegiao, medir } from '../src/folha/modelo.ts';
 
 const regiao = readFileSync(new URL('../src/folha/RegiaoFolha.svelte', import.meta.url), 'utf8');

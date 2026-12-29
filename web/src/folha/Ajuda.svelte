@@ -7,25 +7,38 @@
   As regras moram em src/ajuda.ts (testadas sem janela).
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
   import { onMount } from "svelte";
-  import guia from "../../../docs/GUIA-DE-USO.md?raw";
-  import { markdownSimples, indiceDoGuia, gruposDeFuncoes, filtrarFuncoes, unidadesPorDimensao, prefixos, type TelaAjuda } from "../ajuda";
+  import guiaEmPortugues from "../../../docs/GUIA-DE-USO.md?raw";
+  import { linearNaTela, comPonto, exemploNaTela, sugestaoNaTela } from "../naTela.ts";
+  import { daLista, markdownSimples, indiceDoGuia, gruposDeFuncoes, filtrarFuncoes, unidadesPorDimensao, prefixos, type TelaAjuda } from "../ajuda";
   import { listarAjuda } from "../folha";
+  import { experimental } from "../idioma.ts";
 
   let { tipo = $bindable(), fechar }: { tipo: TelaAjuda; fechar: () => void } = $props();
 
   let dados: { funcoes: any; unidades: any } | null = $state(null);
   let falha = $state("");
   let busca = $state("");
-  const html = markdownSimples(guia);
-  const indice = indiceDoGuia(guia);
-  const grupos = $derived(dados ? filtrarFuncoes(gruposDeFuncoes(dados.funcoes), busca) : []);
+  // o guia do idioma da tela; a língua que ainda não tem o dela abre em inglês
+  let guia = $state(t.idioma === "pt-BR" ? guiaEmPortugues : "");
+  const html = $derived(markdownSimples(guia));
+  const indice = $derived(indiceDoGuia(guia));
+  if (t.idioma !== "pt-BR") import("../../../docs/GUIA-DE-USO.en.md?raw").then((m) => { guia = m.default; }, () => { guia = guiaEmPortugues; });
+  /** O nome, o uso e o exemplo de uma função na escrita do idioma; os apelidos em português só servem ao português. */
+  const naTela = (f: { nome: string; uso: string; exemplo: string; apelidos: string[] }) => {
+    if (t.idioma === "pt-BR" && !comPonto()) return f;
+    // o uso por extenso só existe em português: nas outras línguas ficam o nome e o exemplo (idiomas/LEIA-ME.md, "Para depois da 1.1")
+    const nome = sugestaoNaTela({ nome: f.nome, tipo: "funcao", titulo: f.nome, busca: [] }).nome;
+    return { ...f, nome: / /.test(nome) ? "" : nome, uso: "", exemplo: exemploNaTela(f.exemplo), apelidos: [] as string[] };
+  };
+  const grupos = $derived(dados ? filtrarFuncoes(gruposDeFuncoes(dados.funcoes).map((g) => ({ ...g, funcoes: g.funcoes.map(naTela) })), busca) : []);
   const unidades = $derived(dados ? unidadesPorDimensao(dados.unidades, busca) : []);
   const pref = $derived(dados ? prefixos(dados.unidades) : []);
-  const TITULOS: Record<TelaAjuda, string> = { guia: "Guia de uso", funcoes: "Funções prontas", unidades: "Unidades" };
+  const TITULOS: Record<TelaAjuda, string> = { guia: t('ajuda.guia_uso'), funcoes: t('ajuda.funcoes_prontas'), unidades: t('ajuda.unidades') };
 
   onMount(() => {
-    listarAjuda().then((d) => { dados = d; }).catch(() => { falha = "A lista vem do motor de cálculo, que só está ligado na janela do MC Livre."; });
+    listarAjuda().then((d) => { dados = d; }).catch(() => { falha = t('ajuda.lista_vem_motor_calculo_so'); });
   });
 </script>
 
@@ -34,12 +47,13 @@
 <div class="fundo" role="presentation" onclick={fechar}>
   <div class="caixa" role="dialog" tabindex="-1" aria-label={TITULOS[tipo]}
     onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
-    <button class="fechar" onclick={fechar} aria-label="Fechar">×</button>
-    <nav class="abas" aria-label="Ajuda">
+    <button class="fechar" onclick={fechar} aria-label={t('ajuda.fechar')}>×</button>
+    <nav class="abas" aria-label={t('ajuda.ajuda')}>
       {#each Object.entries(TITULOS) as [t, nome] (t)}
         <button class:atual={tipo === t} onclick={() => { tipo = t as TelaAjuda; busca = ""; }}>{nome}</button>
       {/each}
     </nav>
+    {#if experimental(t.idioma)}<p class="nota">{t('idioma.experimental')}{#if tipo === "guia"} {t('ajuda.guia_so_em_ingles')}{/if}</p>{/if}
     {#if tipo === "guia"}
       <div class="guia">
         <ul class="indice">
@@ -49,32 +63,32 @@
         <div class="texto">{@html html}</div>
       </div>
     {:else}
-      <input class="busca" type="search" placeholder="Procurar" aria-label="Procurar na lista" bind:value={busca} />
-      {#if falha}<p class="nota">{falha}</p>{:else if !dados}<p class="nota">Carregando…</p>{/if}
+      <input class="busca" type="search" placeholder={t('ajuda.procurar')} aria-label={t('ajuda.procurar_lista')} bind:value={busca} />
+      {#if falha}<p class="nota">{falha}</p>{:else if !dados}<p class="nota">{t('ajuda.carregando')}</p>{/if}
       {#if tipo === "funcoes"}
         {#each grupos as g (g.grupo)}
           <section>
-            <h3>{g.grupo}</h3>
+            <h3>{daLista(g.grupo)}</h3>
             <table><tbody>
-              {#each g.funcoes as f (f.nome)}
+              {#each g.funcoes as f, k (k)}
                 <tr><td class="nome">{f.nome}{#if f.apelidos.length}<span class="apelidos"> ({f.apelidos.join(", ")})</span>{/if}</td>
                   <td><code>{f.uso}</code></td><td class="exemplo">{f.exemplo}</td></tr>
               {/each}
             </tbody></table>
           </section>
         {/each}
-        {#if dados}<p class="nota">{dados.funcoes?.regras ?? ""}</p>{/if}
+        {#if dados}<p class="nota">{daLista(dados.funcoes?.regras ?? "")}</p>{/if}
       {:else}
-        {#if dados}<p class="nota">{dados.unidades?.como_escrever ?? ""}</p>{/if}
+        {#if dados}<p class="nota">{daLista(dados.unidades?.como_escrever ?? "")}</p>{/if}
         {#each unidades as g (g.dimensao)}
           <section>
-            <h3>{g.dimensao}</h3>
-            <p class="unidades">{#each g.unidades as u (u.nome)}<span title={u.aceita_prefixo ? "aceita prefixo" : "sem prefixo"}>{u.nome}{u.aceita_prefixo ? "" : "°"}</span>{/each}</p>
+            <h3>{daLista(g.dimensao)}</h3>
+            <p class="unidades">{#each g.unidades as u (u.nome)}<span title={u.aceita_prefixo ? t('ajuda.aceita_prefixo') : t('ajuda.sem_prefixo')}>{u.nome}{u.aceita_prefixo ? "" : "°"}</span>{/each}</p>
           </section>
         {/each}
         {#if pref.length && !busca}
-          <section><h3>Prefixos</h3><p class="unidades">{#each pref as p (p.simbolo)}<span>{p.simbolo} = {p.fator}</span>{/each}</p></section>
-          <p class="nota">Unidade com ° não aceita prefixo.</p>
+          <section><h3>{t('ajuda.prefixos')}</h3><p class="unidades">{#each pref as p (p.simbolo)}<span>{p.simbolo} = {p.fator}</span>{/each}</p></section>
+          <p class="nota">{t('ajuda.nao_unidade_aceita_prefixo')}</p>
         {/if}
       {/if}
     {/if}

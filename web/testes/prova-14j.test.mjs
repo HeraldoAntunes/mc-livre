@@ -70,7 +70,7 @@ test('PDF do agente de um memorial fechado: as regiões emprestadas se medem ant
   const medida = medir(f, id, 40, 521);
   assert.ok(Object.keys(partirTabelas(medida, { [id]: 80 }).pedacos).length >= 2);
   // no Folha.svelte: a medida vale na folha emprestada, e as páginas contam a folha do papel
-  assert.match(folhaSvelte, /if \(medirEmprestada\) \{ folha = medir\(folha, id, w, h, podeEncolher\); return; \}/);
+  assert.match(folhaSvelte, /if \(medirEmprestada\) \{ folha = passar\(medir\(folha, id, w, h, podeEncolher\)\); return; \}/);
   const pdf = corpo('pdfDe');
   assert.ok(pdf.indexOf('medirEmprestada = true') < pdf.indexOf('folha = f;'), 'mede desde que a folha chega');
   assert.ok(pdf.indexOf('medirEmprestada = false') < pdf.indexOf('comoNoPapel('), 'para de medir antes de partir a tabela');

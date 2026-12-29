@@ -1,0 +1,365 @@
+{
+ "_sobre": "Palavras das linhas do gráfico em cada idioma. A chave é a palavra do arquivo .mcl, que não muda. A tela mostra a palavra do idioma e grava a do arquivo. Em 'valores', as palavras depois dos dois-pontos, por linha.",
+ "chaves": {
+  "titulo": {
+   "en": "title",
+   "es": "título",
+   "zh": "标题",
+   "ru": "заголовок"
+  },
+  "variavel": {
+   "en": "variable",
+   "es": "variable",
+   "zh": "变量",
+   "ru": "переменная"
+  },
+  "de": {
+   "en": "from",
+   "es": "desde",
+   "zh": "从",
+   "ru": "от"
+  },
+  "ate": {
+   "en": "to",
+   "es": "hasta",
+   "zh": "到",
+   "ru": "до"
+  },
+  "pontos": {
+   "en": "points",
+   "es": "puntos",
+   "zh": "点列",
+   "ru": "точки"
+  },
+  "curva": {
+   "en": "curve",
+   "es": "curva",
+   "zh": "曲线",
+   "ru": "кривая"
+  },
+  "polar": {
+   "en": "polar",
+   "es": "polar",
+   "zh": "极坐标",
+   "ru": "полярная"
+  },
+  "ponto": {
+   "en": "point",
+   "es": "punto",
+   "zh": "点",
+   "ru": "точка"
+  },
+  "unidade_x": {
+   "en": "unit_x",
+   "es": "unidad_x",
+   "zh": "单位_x",
+   "ru": "единица_x"
+  },
+  "unidade_y": {
+   "en": "unit_y",
+   "es": "unidad_y",
+   "zh": "单位_y",
+   "ru": "единица_y"
+  },
+  "unidade_z": {
+   "en": "unit_z",
+   "es": "unidad_z",
+   "zh": "单位_z",
+   "ru": "единица_z"
+  },
+  "escala_x": {
+   "en": "scale_x",
+   "es": "escala_x",
+   "zh": "刻度_x",
+   "ru": "шкала_x"
+  },
+  "escala_y": {
+   "en": "scale_y",
+   "es": "escala_y",
+   "zh": "刻度_y",
+   "ru": "шкала_y"
+  },
+  "escala_z": {
+   "en": "scale_z",
+   "es": "escala_z",
+   "zh": "刻度_z",
+   "ru": "шкала_z"
+  },
+  "x_min": {
+   "en": "x_min",
+   "es": "x_min",
+   "zh": "x_min",
+   "ru": "x_min"
+  },
+  "x_max": {
+   "en": "x_max",
+   "es": "x_max",
+   "zh": "x_max",
+   "ru": "x_max"
+  },
+  "y_min": {
+   "en": "y_min",
+   "es": "y_min",
+   "zh": "y_min",
+   "ru": "y_min"
+  },
+  "y_max": {
+   "en": "y_max",
+   "es": "y_max",
+   "zh": "y_max",
+   "ru": "y_max"
+  },
+  "z_min": {
+   "en": "z_min",
+   "es": "z_min",
+   "zh": "z_min",
+   "ru": "z_min"
+  },
+  "z_max": {
+   "en": "z_max",
+   "es": "z_max",
+   "zh": "z_max",
+   "ru": "z_max"
+  },
+  "rotulo_x": {
+   "en": "label_x",
+   "es": "etiqueta_x",
+   "zh": "标签_x",
+   "ru": "подпись_x"
+  },
+  "rotulo_y": {
+   "en": "label_y",
+   "es": "etiqueta_y",
+   "zh": "标签_y",
+   "ru": "подпись_y"
+  },
+  "rotulo_z": {
+   "en": "label_z",
+   "es": "etiqueta_z",
+   "zh": "标签_z",
+   "ru": "подпись_z"
+  },
+  "grade": {
+   "en": "grid",
+   "es": "cuadrícula",
+   "zh": "网格",
+   "ru": "сетка"
+  },
+  "cor": {
+   "en": "color",
+   "es": "color",
+   "zh": "颜色",
+   "ru": "цвет"
+  },
+  "traco": {
+   "en": "line",
+   "es": "trazo",
+   "zh": "线型",
+   "ru": "линия"
+  },
+  "espessura": {
+   "en": "thickness",
+   "es": "grosor",
+   "zh": "线宽",
+   "ru": "толщина"
+  },
+  "marcador": {
+   "en": "marker",
+   "es": "marcador",
+   "zh": "标记",
+   "ru": "маркер"
+  },
+  "nome": {
+   "en": "name",
+   "es": "nombre",
+   "zh": "名称",
+   "ru": "имя"
+  },
+  "mesma_escala": {
+   "en": "same_scale",
+   "es": "misma_escala",
+   "zh": "等比例",
+   "ru": "равный_масштаб"
+  },
+  "superficie": {
+   "en": "surface",
+   "es": "superficie",
+   "zh": "曲面",
+   "ru": "поверхность"
+  },
+  "curva3d": {
+   "en": "curve3d",
+   "es": "curva3d",
+   "zh": "曲线3d",
+   "ru": "кривая3d"
+  },
+  "variavel_y": {
+   "en": "variable_y",
+   "es": "variable_y",
+   "zh": "变量_y",
+   "ru": "переменная_y"
+  },
+  "de_y": {
+   "en": "from_y",
+   "es": "desde_y",
+   "zh": "从_y",
+   "ru": "от_y"
+  },
+  "ate_y": {
+   "en": "to_y",
+   "es": "hasta_y",
+   "zh": "到_y",
+   "ru": "до_y"
+  },
+  "variavel_t": {
+   "en": "variable_t",
+   "es": "variable_t",
+   "zh": "变量_t",
+   "ru": "переменная_t"
+  },
+  "de_t": {
+   "en": "from_t",
+   "es": "desde_t",
+   "zh": "从_t",
+   "ru": "от_t"
+  },
+  "ate_t": {
+   "en": "to_t",
+   "es": "hasta_t",
+   "zh": "到_t",
+   "ru": "до_t"
+  },
+  "malha": {
+   "en": "mesh",
+   "es": "malla",
+   "zh": "网格数",
+   "ru": "разбиение"
+  },
+  "vista": {
+   "en": "view",
+   "es": "vista",
+   "zh": "视角",
+   "ru": "вид"
+  }
+ },
+ "valores": {
+  "cor": {
+   "azul": {
+    "en": "blue",
+    "es": "azul",
+    "zh": "蓝",
+    "ru": "синий"
+   },
+   "vermelho": {
+    "en": "red",
+    "es": "rojo",
+    "zh": "红",
+    "ru": "красный"
+   },
+   "verde": {
+    "en": "green",
+    "es": "verde",
+    "zh": "绿",
+    "ru": "зелёный"
+   },
+   "preto": {
+    "en": "black",
+    "es": "negro",
+    "zh": "黑",
+    "ru": "чёрный"
+   },
+   "laranja": {
+    "en": "orange",
+    "es": "naranja",
+    "zh": "橙",
+    "ru": "оранжевый"
+   },
+   "roxo": {
+    "en": "purple",
+    "es": "morado",
+    "zh": "紫",
+    "ru": "фиолетовый"
+   },
+   "cinza": {
+    "en": "gray",
+    "es": "gris",
+    "zh": "灰",
+    "ru": "серый"
+   }
+  },
+  "traco": {
+   "continuo": {
+    "en": "solid",
+    "es": "continuo",
+    "zh": "实线",
+    "ru": "сплошная"
+   },
+   "tracejado": {
+    "en": "dashed",
+    "es": "discontinuo",
+    "zh": "虚线",
+    "ru": "штриховая"
+   },
+   "pontilhado": {
+    "en": "dotted",
+    "es": "punteado",
+    "zh": "点线",
+    "ru": "точечная"
+   }
+  },
+  "marcador": {
+   "nenhum": {
+    "en": "none",
+    "es": "ninguno",
+    "zh": "无",
+    "ru": "нет"
+   },
+   "circulo": {
+    "en": "circle",
+    "es": "círculo",
+    "zh": "圆",
+    "ru": "круг"
+   },
+   "quadrado": {
+    "en": "square",
+    "es": "cuadrado",
+    "zh": "方",
+    "ru": "квадрат"
+   },
+   "triangulo": {
+    "en": "triangle",
+    "es": "triángulo",
+    "zh": "三角",
+    "ru": "треугольник"
+   }
+  },
+  "grade": {
+   "sim": {
+    "en": "yes",
+    "es": "sí",
+    "zh": "是",
+    "ru": "да"
+   },
+   "nao": {
+    "en": "no",
+    "es": "no",
+    "zh": "否",
+    "ru": "нет"
+   }
+  },
+  "mesma_escala": {
+   "sim": {
+    "en": "yes",
+    "es": "sí",
+    "zh": "是",
+    "ru": "да"
+   },
+   "nao": {
+    "en": "no",
+    "es": "no",
+    "zh": "否",
+    "ru": "нет"
+   }
+  }
+ }
+}

@@ -6,7 +6,8 @@
 // instalar. O teste da janela lê o código dela e recusa a volta disso.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { PUBLICACAO } from '../src/versaoNova.ts';
 import { abrirPagina } from '../src/folha.ts';
 import { DOWNLOADS } from '../src/sobre.ts';
@@ -27,7 +28,8 @@ test('a janela não tem cliente de rede, não abre zip e não executa pacote bai
     'janela/src/pagina.rs': ['"explorer.exe"'], // o navegador, com o endereço conferido
   };
   for (const c of [...arquivos, 'janela/build.rs', 'janela/Cargo.toml']) {
-    lerDaRaiz(c).split('\n').forEach((l, i) => {
+    // os testes em Rust ficam no fim de cada arquivo e não vão no programa: os do instalador abrem uma cópia do ping
+    lerDaRaiz(c).split(/^mod testes \{/m)[0].split('\n').forEach((l, i) => {
       if (proibido.test(l)) achados.push(`${c}:${i + 1}: ${l.trim()}`);
       if (/ShellExecute|CreateProcess|WinExec/.test(l)) achados.push(`${c}:${i + 1}: ${l.trim()}`);
       for (const [, alvo] of l.matchAll(/Command::new\(([^)]*)\)/g)) {
@@ -49,7 +51,8 @@ test('a interface não consulta nem baixa versão: o quadro só abre a página d
   }
   assert.match(quadro, /await abrirPagina\(DOWNLOADS\)/);
   assert.match(quadro, /Esta é a versão \{VERSAO\}\./);
-  assert.match(quadro, /instale por cima\. Os seus memoriais ficam\./);
+  assert.match(quadro, /Quem instalou baixa o zip de instalar e instala por cima\. Quem usa a cópia portátil baixa o zip portátil e abre a pasta nova\. Os seus memoriais ficam\./);
+  assert.match(quadro, /onMount\(\(\) => botao\?\.focus\(\)\)/, 'o foco entra no quadro');
   assert.doesNotMatch(quadro.split('</script>')[1], /—|–|nunca se conecta/, 'texto simples, sem travessão');
 });
 

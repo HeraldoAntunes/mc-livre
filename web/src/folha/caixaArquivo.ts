@@ -7,6 +7,7 @@
 // pasta dentro de AppData, sem aviso). Fora da janela (navegador, para desenvolver), as caixas do navegador.
 // A "alça" de um arquivo é { caminho, nome } na janela (cabe no IndexedDB dos Recentes) ou a do navegador.
 // Testes: testes/caixa-arquivo.test.mjs.
+import { t } from '../textos.ts';
 
 export type TipoArquivo = 'mcl' | 'pdf' | 'png' | 'svg' | 'imagem' | 'tabela';
 export interface AlcaDaJanela { caminho: string; nome: string }
@@ -21,12 +22,12 @@ function invocarPadrao(): Invocar | null {
 
 /** Os filtros das caixas do navegador (fora da janela). */
 const ACEITA: Record<TipoArquivo, { description: string; accept: Record<string, string[]> }> = {
-  mcl: { description: 'Memória de cálculo do MC Livre', accept: { 'text/plain': ['.mcl'] } },
+  mcl: { description: t('arquivo.memoria_calculo_mc_livre'), accept: { 'text/plain': ['.mcl'] } },
   pdf: { description: 'PDF', accept: { 'application/pdf': ['.pdf'] } },
-  png: { description: 'Imagem PNG', accept: { 'image/png': ['.png'] } },
-  svg: { description: 'Imagem SVG', accept: { 'image/svg+xml': ['.svg'] } },
-  imagem: { description: 'Imagem (PNG, JPG ou SVG)', accept: { 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/svg+xml': ['.svg'] } },
-  tabela: { description: 'Tabela em texto (CSV)', accept: { 'text/csv': ['.csv', '.txt', '.tsv'] } },
+  png: { description: t('arquivo.imagem_png'), accept: { 'image/png': ['.png'] } },
+  svg: { description: t('arquivo.imagem_svg'), accept: { 'image/svg+xml': ['.svg'] } },
+  imagem: { description: t('arquivo.imagem_png_jpg_svg'), accept: { 'image/png': ['.png'], 'image/jpeg': ['.jpg', '.jpeg'], 'image/svg+xml': ['.svg'] } },
+  tabela: { description: t('arquivo.tabela_texto_csv'), accept: { 'text/csv': ['.csv', '.txt', '.tsv'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'] } },
 };
 
 export function daJanela(a: Alca): a is AlcaDaJanela {
@@ -57,7 +58,7 @@ export async function escolherParaAbrir(tipo: TipoArquivo, invocar = invocarPadr
 /** O nome do arquivo e os bytes dele. */
 export async function lerDa(alca: Alca, invocar = invocarPadrao()): Promise<{ nome: string; bytes: Uint8Array }> {
   if (daJanela(alca)) {
-    if (!invocar) throw new Error('fora da janela do MC Livre');
+    if (!invocar) throw new Error(t('arquivo.fora_janela_mc_livre'));
     const r = await invocar('ler_arquivo', { caminho: alca.caminho });
     return { nome: alca.nome, bytes: new Uint8Array(r) };
   }
@@ -79,7 +80,7 @@ export function pedidoDeGravacao(caminho: string, dados: string | Uint8Array): U
 /** Grava inteiro (texto ou bytes) e devolve o nome do arquivo. */
 export async function gravarNa(alca: Alca, dados: string | Uint8Array, invocar = invocarPadrao()): Promise<string> {
   if (daJanela(alca)) {
-    if (!invocar) throw new Error('fora da janela do MC Livre');
+    if (!invocar) throw new Error(t('arquivo.fora_janela_mc_livre'));
     await invocar('gravar_arquivo', pedidoDeGravacao(alca.caminho, dados));
     return alca.nome;
   }

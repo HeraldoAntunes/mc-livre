@@ -8,7 +8,7 @@
 // pyproject e o uv.lock guardam a forma do Python (PEP 440: `X.Y.ZrcN`).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { versaoDeTeste } from '../src/sobre.ts';
 
 const ler = (c) => readFileSync(new URL(`../../${c}`, import.meta.url), 'utf8');
@@ -52,7 +52,7 @@ test('18: "versão de teste" sai do sufixo -rc, nada gravado à mão', () => {
   const sobre = ler('web/src/sobre.ts'), info = ler('web/src/folha/Informacao.svelte');
   assert.doesNotMatch(sobre, /EM_TESTE/);
   assert.doesNotMatch(info, /EM_TESTE|em teste/);
-  assert.match(info, /Versão \{VERSAO\}\{versaoDeTeste\(\) \? " · versão de teste" : ""\}/);
+  assert.match(info, /\{versaoDeTeste\(\) \? `Versão \$\{VERSAO\} · versão de teste` : `Versão \$\{VERSAO\}`\}/);
   // o VERSIONINFO da candidata: o build.rs passa X.Y.Z-rc.N+N ao tauri-build (janela/src/versao_rc.rs)
   assert.match(ler('janela/build.rs'), /versao_rc::versao_do_recurso/);
 });

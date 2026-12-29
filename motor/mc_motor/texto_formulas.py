@@ -12,6 +12,8 @@ mesmo da tela: web/src/folha/texto.ts, idDaFormulaNoTexto). Este módulo só lê
 """
 from __future__ import annotations
 
+import re
+
 from .arquivo import Bloco
 
 PASSO_X_MM = 0.001
@@ -36,8 +38,12 @@ def _desescapar(texto: str) -> str:
 
 def formulas_do_texto(marcacao: str) -> list[str]:
     """As fórmulas em linha da marcação do texto, em ordem (LaTeX já sem os escapes da marcação)."""
+    # O editor reconhece trechos por linha, nunca cruzando um parágrafo.
+    return [t for linha in (marcacao or "").replace("\r\n", "\n").split("\n") for t in _trechos(linha)]
+
+
+def _trechos(s: str) -> list[str]:
     saida: list[str] = []
-    s = marcacao or ""
     i = 0
     while i < len(s):
         c = s[i]
@@ -59,7 +65,10 @@ def formulas_do_texto(marcacao: str) -> list[str]:
             if nivel == 0 and fim_attr > 0:
                 atributos = s[j + 1:fim_attr].split()
                 if any(a == "formula" or a.startswith("formula=") for a in atributos):
-                    saida.append(_desescapar(s[i + 1:j - 1]).replace("\r", " ").replace("\n", " ")[:MAX_FORMULA])
+                    # Mesmos comandos de marcação retirados por latexSeguro em texto.ts.
+                    latex = re.sub(r"\\(?:href|url|html[A-Za-z]*|class|cssId|style|includegraphics|data)\b",
+                                   "", _desescapar(s[i + 1:j - 1]).replace("\r", " "), flags=re.ASCII)
+                    saida.append(latex[:MAX_FORMULA])
                     i = fim_attr + 1
                     continue
         i += 1

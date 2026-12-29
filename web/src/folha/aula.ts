@@ -10,6 +10,7 @@
 // - "Mostrar substituição" revela os valores seção por seção: um cálculo à parte, só para a tela da aula, com a
 //   substituição ligada; a folha, o arquivo, o histórico (Desfazer) e os resultados de exportar não mudam.
 // - Esc ou "Sair da aula" voltam ao ponto de retorno; se a região não existe mais, à mais próxima de onde estava.
+import { t } from '../textos.ts';
 import type { Folha, Regiao } from './modelo';
 import type { Bloco } from '../folha';
 
@@ -43,7 +44,7 @@ export interface Etapa { id: string; titulo: string; pagina: number; y: number }
 /** As etapas da aula: as seções do autor, na ordem da folha (página e altura). */
 export function etapasDaFolha(f: Folha): Etapa[] {
   return f.regioes.filter((r) => r.tipo === 'secao').sort((a, b) => a.pagina - b.pagina || a.y - b.y || a.x - b.x)
-    .map((r) => ({ id: r.id, titulo: r.conteudo || 'Seção', pagina: r.pagina, y: r.y }));
+    .map((r) => ({ id: r.id, titulo: r.conteudo || t('aula.secao'), pagina: r.pagina, y: r.y }));
 }
 
 /** A etapa seguinte (passo 1) ou a anterior (passo −1), sem passar das pontas. */

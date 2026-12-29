@@ -24,7 +24,8 @@ import re
 from dataclasses import dataclass, field
 from fractions import Fraction
 
-from . import dicas
+from .mensagens import diz
+from . import dicas, orientacao
 
 MAX_TEXTO = 10_000
 MAX_PROFUNDIDADE = 200
@@ -172,18 +173,22 @@ _ESCRITA = re.compile(rf"(\d+(?:[.,]\d+)*)((?:{_ESPACO_NO_NUMERO}\d+(?:[.,]\d+)*
 _COM_ESPACO = re.compile(r"[1-9]\d{0,2}(?: \d{3})+(?:[.,]\d+)?")
 
 
-def numero_escrito(texto: str, pos: int = 0) -> tuple[str, int]:
+_POTENCIA_DEPOIS = re.compile(r"\s*\^\s*(?:\{([^{}\\]*)\}|\(([^()\\]*)\)|(-?\w+))?")
+
+
+def numero_escrito(texto: str, pos: int = 0, depois: str | None = None) -> tuple[str, int]:
     """(o número no jeito do programa, com vírgula decimal e sem ponto de milhar; quantas letras ele ocupa). A notação é a brasileira (regra do professor):
     1.234,56 e 1.234.567 têm o milhar claro; 2.5, 0.001 e 3.1416 só podem ser decimais. 1.000 pode ser mil ou um: recusa e mostra as duas. 1,234.56 é a escrita
-    americana: recusa e mostra a brasileira. 12 500 e 1 234 567,89, com espaço, são o milhar do Inmetro; outro número, espaço, número recusa, e nunca multiplica calado."""
+    americana: recusa e mostra a brasileira. 2.10^3 pode ser 2 vezes 10^3: também recusa (`depois`: o que vem depois do número, quando não é o próprio texto). 12 500 e 1 234 567,89, com espaço, são o milhar do Inmetro; outro número, espaço, número recusa, e nunca multiplica calado."""
     m = _ESCRITA.match(texto, pos)
     t, expoente = m.group(1), m.group(3) or ""
     if m.group(2):
         inteiro = re.sub(_ESPACO_NO_NUMERO, " ", t + m.group(2))
         if not _COM_ESPACO.fullmatch(inteiro) or re.search(r"\.\d{3}$", inteiro):
             a, b = inteiro.split(" ")[:2]
-            junto = f"{a}{b} ou " if a.isdigit() and b.isdigit() else ""
-            raise ErroDeLeitura(f"há um espaço entre dois números, {a} {b}. Escreva {junto}{a}*{b}", pos)
+            if a.isdigit() and b.isdigit():
+                raise ErroDeLeitura(diz("linear.ha_espaco_entre_dois_numeros_opcoes", f"há um espaço entre dois números, {a} {b}. Escreva {a}{b} ou {a}*{b}", a=a, b=b), pos)
+            raise ErroDeLeitura(diz("linear.ha_espaco_entre_dois_numeros", f"há um espaço entre dois números, {a} {b}. Escreva {a}*{b}", a=a, b=b), pos)
         return inteiro.replace(" ", "").replace(".", ",") + expoente, m.end() - pos
     sinais = re.sub(r"\d", "", t)
     sem = re.sub(r"[.,]", "", t)
@@ -191,23 +196,29 @@ def numero_escrito(texto: str, pos: int = 0) -> tuple[str, int]:
         if sinais == "." and not expoente and re.fullmatch(r"[1-9]\d{0,2}\.\d{3}", t):
             um = " (mil)", " (um)"
             um = um if t == "1.000" else (" (com milhar)", " (decimal)")
-            raise ErroDeLeitura(f"o ponto em {t} deixa dúvida. Escreva {sem}{um[0]} ou {t.replace('.', ',')}{um[1]}", pos)
+            decimal = t.replace(".", ",")
+            raise ErroDeLeitura(diz("linear.ponto_duvidoso_mil" if t == "1.000" else "linear.ponto_duvidoso", f"o ponto em {t} deixa dúvida. Escreva {sem}{um[0]} ou {decimal}{um[1]}", t=t, milhar=sem, decimal=decimal), pos)
+        if sinais == "." and not expoente and re.fullmatch(r"0*[1-9]\d*\.10", t) and (p := _POTENCIA_DEPOIS.match(texto[m.end():] if depois is None else depois)):
+            e = next((g for g in p.groups() if g), "n")
+            e = e if re.fullmatch(r"-?\w+", e) else f"({e})"
+            escrita, vezes, decimal = f"{t}^{e}", f"{t[:-3]}*10^{e}", f"{t.replace('.', ',')}^{e}"
+            raise ErroDeLeitura(diz("linear.ponto_vezes", f"o ponto em {escrita} deixa dúvida. Escreva {vezes} (vezes) ou {decimal} (decimal)", t=escrita, vezes=vezes, decimal=decimal), pos)
         return t.replace(".", ",") + expoente, m.end() - pos
     if re.fullmatch(r"[1-9]\d{0,2}(\.\d{3})+(,\d+)?", t):
         return t.replace(".", "") + expoente, m.end() - pos
     if re.fullmatch(r"[1-9]\d{0,2}(,\d{3})+(\.\d+)?", t):
-        raise ErroDeLeitura(f"{t} não está na escrita brasileira. Escreva {t.replace(',', '').replace('.', ',')}", pos)
+        raise ErroDeLeitura(diz("linear.nao_escrita_brasileira_escreva", f"{t} não está na escrita brasileira. Escreva {t.replace(',', '').replace('.', ',')}", t=t, replace=t.replace(',', '').replace('.', ',')), pos)
     separar = "" if "." in t else ". Separe os argumentos com ponto e vírgula: max(1; 2)"
-    raise ErroDeLeitura(f"não entendi o número {t}. Use uma vírgula só, para a parte decimal, como em 1234,56{separar}", pos)
+    raise ErroDeLeitura(diz("linear.numero_ou_argumentos" if separar else "linear.numero", f"não entendi o número {t}. Use uma vírgula só, para a parte decimal, como em 1234,56{separar}", t=t), pos)
 
 
-_COM_DUVIDA = re.compile(r'"(?:\\.|[^"\\])*"|(?<![\w.,])[1-9]\d{0,2}\.\d{3}(?![\d.,]\d|\d|[eE][+-]?\d)')
+_COM_DUVIDA = re.compile(r'"(?:\\.|[^"\\])*"|(?<![\w.,])[1-9]\d{0,2}\.\d{3}(?![\d.,]\d|\d|[eE][+-]?\d)|(?<![\w.,])\d+\.10(?=\s*\^)')
 _UNIDADE_NO_EXPOENTE = re.compile(r"\^\s*(-?\s*(?:[^\W_][\w.,]*|\([^()]*\)))(\s*(?:°(?!C|F)|%|\[\s*[%°]\s*\]))")
 _LINHA_DE_NOME = re.compile(r"\s*(titulo|nome|rotulo_\w+|unidade_\w+|cor|variavel)\s*:")
 
 
 def do_arquivo(texto: str, grafico: bool = False) -> str:
-    """A fórmula, ou o gráfico, de um arquivo já gravado. Até a rc.24, 3.281 valia 3,281; folha gravada não muda de resultado, então aqui ele vira 3,281."""
+    """A fórmula, ou o gráfico, de um arquivo já gravado. Até a rc.24, 3.281 valia 3,281, e 2.10^3 valia 2,10^3; folha gravada não muda de resultado, então aqui o ponto vira vírgula."""
     if "^" in texto and not grafico:
         texto = _UNIDADE_NO_EXPOENTE.sub(r"^(\1\2)", texto)  # a tela gravava 2^{30°} assim
     if "." not in texto:
@@ -215,6 +226,52 @@ def do_arquivo(texto: str, grafico: bool = False) -> str:
     if grafico:
         return "\n".join(t if _LINHA_DE_NOME.match(t) else do_arquivo(t) for t in texto.split("\n"))
     return _COM_DUVIDA.sub(lambda m: m.group() if m.group()[0] == '"' else m.group().replace(".", ","), texto)
+
+
+CELULAS = "⇥"  # o que a tela põe no lugar da tabulação entre duas células coladas (web/src/colagem.ts)
+_DATA = re.compile(r"(?<![\w.,/^])(\d{1,2})/(\d{1,2})/((?:19|20)\d\d)(?![\w.,/^])")
+_X_VEZES = re.compile(r"(?<![\w.,])(\d[\d.,]*)(?:\s*[xX]\s*(10\s*\^\s*(?:\(-?\d+\)|-?\d+))|\s+[xX]\s+(\d[\d.,]*))")
+
+# a mesma regra de web/src/colagem.ts; o − do PDF chega aqui como veio quando o texto está no campo de letras
+_EXPOENTE_PERDIDO = re.compile(r"(?<![\w.,^])(?:((?:\d{1,3}(?: \d{3})+(?:,\d+)?|\d[\d.,]*)(?:\s*[·∙⋅•∗×]?\s*π)?|π)\s*[·∙⋅•∗×]|([1-9][.,]\d+)\s*\*)\s*10(?:([1-9]\d?)|\s?[-\u2010-\u2015\u2212\ufe63\uff0d](\d{1,2}))(?![\d.,^!%°²³¹⁰⁴-⁹⁻])")
+_NEGATIVO_CONTABIL = re.compile(r"(?:^|=)\s*\(\s*(\d[\d. ]*,\d\d)\s*\)(?=\s*(?:$|[-+;=⇥]))")
+
+_DEPOIS_DO_ELEVADO = re.compile(r"[⁰¹²³⁴-⁹]\s*[.,]?\d|[₀-₉]\d|\^\s*-?\d{1,3} \d{3}(?!\d)")
+_MILHAR_COM_DUVIDA = re.compile(r"(?:√(\d{1,3})|(?<![\w.,/^ ])(\d{1,2})\s*/\s*(\d{1,2})) ([1-9]\d\d(?: \d{3})*(?:,\d+)?)(?![\d.,])")
+
+
+def recusar_colado(texto: str) -> None:
+    """O texto que se colou e a tela deixou como veio, porque virar conta daria outro número: diz o que ele parece. Só para esse texto: num arquivo, 25/12/2031 é uma divisão."""
+    if len(texto) > MAX_TEXTO:
+        return  # quem lê a fórmula recusa pelo tamanho
+    texto = re.sub(r'"(?:\\.|[^"\\])*"', '""', texto)
+    if CELULAS in texto:
+        raise ErroDeLeitura(diz("linear.celulas_lado_a_lado", "há células lado a lado, como as de uma planilha. Cole uma de cada vez ou, para abrir a tabela, cole fora da fórmula"))
+    if (m := _DATA.search(texto)) and all(1 <= int(n) <= 31 for n in m.groups()[:2]) and min(int(m[1]), int(m[2])) <= 12:
+        a, b, c = m.groups()
+        raise ErroDeLeitura(diz("linear.parece_data", f"{m.group()} parece uma data, e data não entra na conta. Para dividir, escreva ({a}/{b})/{c}", data=m.group(), a=a, b=b, c=c))
+    if m := _X_VEZES.search(texto):
+        certo = m[1] + "*" + re.sub(r"\s", "", m[2] or m[3])
+        raise ErroDeLeitura(diz("linear.x_vezes", f"o sinal de vezes é * ou ×, e não a letra x. Escreva {certo}", certo=certo))
+    if certa := dicas.escrita_do_caderno(texto):
+        raise ErroDeLeitura(certa)
+    if _DEPOIS_DO_ELEVADO.search(texto):
+        raise ErroDeLeitura(diz("linear.numero_depois_do_expoente", "o número logo depois do expoente ou do índice deixa dúvida. Ponha o sinal, como em 10^2*500 e x_2*5, ou junte, como em 10^(2500) e x_25"))
+    if m := _MILHAR_COM_DUVIDA.search(texto):
+        resto = m[4].replace(" ", "")
+        junto, separado = (f"raiz({m[1]}{resto})", f"raiz({m[1]})*{resto}") if m[1] else (f"{m[2]}/{m[3]}{resto}", f"({m[2]}/{m[3]})*{resto}")
+        raise ErroDeLeitura(diz("linear.milhar_com_duvida", f"{m.group()} deixa dúvida: o espaço pode separar dois números. Escreva {junto} ou {separado}", escrita=m.group(), junto=junto, separado=separado))
+    if m := _EXPOENTE_PERDIDO.search(texto):
+        duvidoso = re.fullmatch(r"[1-9]\d{0,2}\.\d{3}(?:\s*[·∙⋅•∗×]?\s*π)?", m[1] or m[2])  # 1.234·103: o ponto também tem duas leituras
+        if duvidoso or re.search(r"[\d√∛∜^;]$", texto[:m.start()].rstrip()):  # √2·10-3 e 12 50·103: não se sabe onde o coeficiente começa, e conselho com número errado, nunca
+            raise ErroDeLeitura(diz("linear.expoente_perdido_geral", f"{m.group()} deixa dúvida: o PDF costuma perder o expoente. Se é potência de dez, escreva com o ^, como em a*10^n. Se não é, "
+                                    "troque o · por *", escrita=m.group()))
+        n = re.sub(r"(?<=\d)\s*[·∙⋅•∗×]?\s*π", "*π", (m[1] or m[2]).replace(" ", ""))
+        n = n.replace(".", "") if re.match(r"[1-9]\d{0,2}(?:\.\d{3})+(?!\d)", n) else n.replace(".", ",")
+        potencia, produto = (f"{n}*10^{m[3]}", f"{n}*(10{m[3]})") if m[3] else (f"{n}*10^-{m[4]}", f"{n}*10 - {m[4]}")
+        raise ErroDeLeitura(diz("linear.expoente_perdido", f"{m.group()} deixa dúvida: o PDF costuma perder o expoente. Escreva {potencia} ou {produto}", escrita=m.group(), potencia=potencia, produto=produto))
+    if m := _NEGATIVO_CONTABIL.search(texto):
+        raise ErroDeLeitura(diz("linear.negativo_contabil", f"({m[1]}) deixa dúvida: a planilha escreve assim o número negativo. Escreva -{m[1]} ou {m[1]}", n=m[1]))
 
 
 # letra (inclui as gregas), depois letras e dígitos; subscrito opcional com "_x", "_12" ou "_{out}"; o ponto depois
@@ -252,7 +309,7 @@ def _numero_exato(texto: str) -> Fraction:
     if expoente:
         e = int(expoente)
         if abs(e) > 400:
-            raise ErroDeLeitura(f"expoente grande demais: {texto}")
+            raise ErroDeLeitura(diz("linear.expoente_grande_demais", f"expoente grande demais: {texto}", texto=texto))
         valor *= Fraction(10) ** e
     return valor
 
@@ -309,13 +366,13 @@ def _ler_texto(texto: str, i: int) -> tuple[str, int]:
         if c == '"':
             valor = "".join(saida)
             if len(valor) > MAX_TEXTO_VALOR:
-                raise ErroDeLeitura(f"texto longo demais (mais de {MAX_TEXTO_VALOR} caracteres)", i)
+                raise ErroDeLeitura(diz("linear.texto_longo_demais_caracteres", f"texto longo demais (mais de {MAX_TEXTO_VALOR} caracteres)", MAX_TEXTO_VALOR=MAX_TEXTO_VALOR), i)
             return valor, j + 1
         if c == "\n":
-            raise ErroDeLeitura("o texto entre aspas fica numa linha só", i)
+            raise ErroDeLeitura(diz("linear.texto_entre_aspas_fica_numa", "o texto entre aspas fica numa linha só"), i)
         saida.append(c)
         j += 1
-    raise ErroDeLeitura("texto sem a aspa do fim", i)
+    raise ErroDeLeitura(diz("linear.texto_sem_aspa_fim", "texto sem a aspa do fim"), i)
 
 
 def _palavra_colada(texto: str, i: int, nome: str) -> str:
@@ -326,7 +383,7 @@ def _palavra_colada(texto: str, i: int, nome: str) -> str:
     if antes and re.match(r"[\w.,!%°]", antes) or depois and re.match(r"[-+*/^!%°.,]", depois):
         n = re.search(r"[\d.,]*$", texto[:i].rstrip()).group() or "2"
         euler = f"{n}*e para o número de Euler, ou " if nome == "e" else ""
-        return f"a palavra {nome!r} colada deixa dúvida. Escreva {euler}espaço dos dois lados para ligar duas condições, como em x > 1 {nome} x < 3"
+        return diz("linear.palavra_colada_euler" if euler else "linear.palavra_colada", f"a palavra {nome!r} colada deixa dúvida. Escreva {euler}espaço dos dois lados para ligar duas condições, como em x > 1 {nome} x < 3", nome=nome, **({"n": n} if euler else {}))
     return ""
 
 
@@ -339,7 +396,7 @@ def simbolos(texto: str, implicito: bool = False) -> list[Simbolo]:
     depois de um espaço (`2 x` continua um erro), o `e` e o `E` sozinhos (`2e` lembra o expoente de `2e3`, que segue
     sendo 2000) e o que já era um nome só (`R2`, `x_1`). Fora do gráfico nada muda: o texto do .mcl é o de sempre."""
     if len(texto) > MAX_TEXTO:
-        raise ErroDeLeitura(f"fórmula longa demais (mais de {MAX_TEXTO} caracteres)")
+        raise ErroDeLeitura(diz("linear.formula_longa_demais_caracteres", f"fórmula longa demais (mais de {MAX_TEXTO} caracteres)", MAX_TEXTO=MAX_TEXTO))
     texto = _trocar_fora_das_aspas(texto)
     saida: list[Simbolo] = []
     abertos: list[str] = []  # colchetes de matriz e de índice abertos
@@ -364,7 +421,7 @@ def simbolos(texto: str, implicito: bool = False) -> list[Simbolo]:
                                                             (texto[i + 1].isalnum() or texto[i + 1] in "_.")):
                 saida += [Simbolo("op", "*", i), Simbolo("nome", texto[i], i)]
                 i += 1
-            elif implicito:
+            elif implicito and not (texto.startswith("º", i) and orientacao.ordinal(texto, i, saida)):
                 n = _NOME.match(texto, i)
                 if n and n.group() not in ("e", "E"):
                     saida.append(Simbolo("op", "*", i))  # o nome entra na volta seguinte
@@ -382,7 +439,7 @@ def simbolos(texto: str, implicito: bool = False) -> list[Simbolo]:
         if texto[i] == "[":
             fim = _fecha_colchete(texto, i)
             if fim < 0:
-                raise ErroDeLeitura("colchete sem ] no fim", i)
+                raise ErroDeLeitura(diz("linear.colchete_sem_fim", "colchete sem ] no fim"), i)
             if any(c in texto[i + 1:fim] for c in ";|["):
                 saida.append(Simbolo("op", "[", i))
                 abertos.append("[")
@@ -390,6 +447,10 @@ def simbolos(texto: str, implicito: bool = False) -> list[Simbolo]:
                 continue
         if texto[i] == "∞":  # o infinito, só nos limites do Σ, do Π, da integral e do lim
             saida.append(Simbolo("nome", "∞", i))
+            i += 1
+            continue
+        if texto[i] == "º" and orientacao.ordinal(texto, i, saida):
+            saida.append(Simbolo("op", "°", i))
             i += 1
             continue
         m = _NOME.match(texto, i)
@@ -408,7 +469,7 @@ def simbolos(texto: str, implicito: bool = False) -> list[Simbolo]:
                 saida.append(Simbolo("unid", texto[i + 1:fim], i))
                 i = fim + 1
                 continue
-            raise ErroDeLeitura(f"não entendi o sinal {texto[i]!r}", i)
+            raise ErroDeLeitura(diz("linear.nao_entendi_sinal", f"não entendi o sinal {texto[i]!r}", i=repr(texto[i])), i)
     saida.append(Simbolo("fim", "", len(texto)))
     return saida
 
@@ -477,10 +538,11 @@ def recusar_expoente(base, expoente) -> None:
         u, v = unidade_linear(base.unidade.expr), expr_linear(base.arg)
         de_todos = f"({v} [{u}])^{n}"
         if _numero_escrito(e):  # expoente de unidade é número
-            raise ErroDeLeitura(f"o expoente depois da unidade deixa dúvida. Escreva {v} [{u if isinstance(base.unidade.expr, Nome) else f'({u})'}^{n}] ou {de_todos}")
-        raise ErroDeLeitura(f"o expoente depois da unidade deixa dúvida. Escreva {de_todos}")
+            uma = f"{v} [{u if isinstance(base.unidade.expr, Nome) else f'({u})'}^{n}]"
+            raise ErroDeLeitura(diz("linear.expoente_da_unidade_opcoes", f"o expoente depois da unidade deixa dúvida. Escreva {uma} ou {de_todos}", uma=uma, outra=de_todos))
+        raise ErroDeLeitura(diz("linear.expoente_depois_unidade_deixa_duvida", f"o expoente depois da unidade deixa dúvida. Escreva {de_todos}", de_todos=de_todos))
     t = expr_linear(base)
-    raise ErroDeLeitura(f"o expoente depois de {'°' if isinstance(base, Graus) else '%'} deixa dúvida. Escreva ({t})^{n}")
+    raise ErroDeLeitura(diz("linear.expoente_do_grau" if isinstance(base, Graus) else "linear.expoente_da_porcentagem", f"o expoente depois de {'°' if isinstance(base, Graus) else '%'} deixa dúvida. Escreva ({t})^{n}", t=t, n=n))
 
 
 def com_unidade(no) -> bool:
@@ -496,7 +558,9 @@ def recusar_unidade_no_expoente(base, expoente) -> None:
     n, tudo = ("-" if negativo else "") + expr_linear(dentro.arg), expr_linear(expoente)
     b = expr_linear(base)
     pode = isinstance(dentro, Graus) or dentro.unidade.expr in (PORCENTO.expr, Nome("°"), Nome("rad"))  # as que não têm dimensão
-    raise ErroDeLeitura(f"a unidade depois do expoente deixa dúvida. Escreva ({b}^{n}){tudo[len(n):]}" + (f" ou {b}^({tudo})" if pode else ""))
+    uma, outra = f"({b}^{n}){tudo[len(n):]}", f"{b}^({tudo})"
+    raise ErroDeLeitura(diz("linear.unidade_depois_do_expoente_opcoes" if pode else "linear.unidade_depois_do_expoente", f"a unidade depois do expoente deixa dúvida. Escreva {uma}" + (f" ou {outra}" if pode else ""),
+                            uma=uma, **({"outra": outra} if pode else {})))
 
 
 def _numero_escrito(no) -> bool:
@@ -509,9 +573,48 @@ PORCENTO = Unidade(Nome("%"))
 ATOMICOS = (Numero, Nome, Chamada, Parenteses, Fatorial, Graus, Medida, Unidade, MatrizLiteral, Indice, Texto)
 
 
+def _unidade_do_campo(texto: str) -> str:
+    """Na entrada, J/kg*K significa J/(kg*K), como em web/src/unidade.ts.
+    Parênteses e expoentes já agrupados continuam explícitos."""
+    texto = texto.replace("²", "^2").replace("³", "^3").replace("·", "*").replace("⋅", "*")
+    nivel, barra, produto = 0, None, False
+    letras = list(texto)
+    for i, c in enumerate(texto):
+        if c in "({":
+            nivel += 1
+        elif c in ")}":
+            nivel -= 1
+        elif nivel == 0 and c == "/":
+            if barra is None:
+                barra = i
+            else:
+                letras[i] = "*"
+        elif nivel == 0 and c == "*" and barra is not None:
+            produto = True
+    if produto:
+        return texto[:barra] + "/(" + "".join(letras[barra + 1:]).strip() + ")"
+    return texto
+
+
+def _fracao_do_campo(esq, dir_):
+    """A medida depois de uma fração numérica se aplica à fração inteira.
+    O sinal do divisor continua dentro da divisão."""
+    negativo = False
+    while isinstance(dir_, Oposto):
+        negativo = not negativo
+        dir_ = dir_.arg
+    if not isinstance(dir_, Medida) or dir_.direta or (isinstance(dir_.arg, Medida) and not dir_.arg.direta):
+        return None
+    denominador = Oposto(dir_.arg) if negativo else dir_.arg
+    return Medida(Operacao("/", tirar_estrutura(esq), tirar_estrutura(denominador)), dir_.unidade)
+
+
 class _Leitor:
-    def __init__(self, texto: str, implicito: bool = False):
+    def __init__(self, texto: str, implicito: bool = False, *, campo: bool = False):
         self.s = simbolos(texto, implicito)
+        self.campo = campo
+        if campo:
+            self.s = [Simbolo("unid", _unidade_do_campo(s.texto), s.pos) if s.tipo == "unid" else s for s in self.s]
         self.i = 0
         self.profundidade = 0
 
@@ -526,14 +629,17 @@ class _Leitor:
     def esperar(self, texto: str) -> Simbolo:
         s = self.pegar()
         if s.texto != texto or s.tipo not in ("op",):
-            raise ErroDeLeitura(f"esperava {texto!r}", s.pos)
+            raise ErroDeLeitura(diz("linear.esperava", f"esperava {texto!r}", texto=repr(texto)), s.pos)
         return s
 
     def expr(self, minimo: int = 0):
         self.profundidade += 1
         if self.profundidade > MAX_PROFUNDIDADE:
-            raise ErroDeLeitura("fórmula aninhada demais")
+            raise ErroDeLeitura(diz("linear.formula_aninhada_demais", "fórmula aninhada demais"))
+        fracao_numerica = self.campo and self.ver().tipo == "num"
         esq = self.prefixo(minimo)
+        if self.s[self.i - 1].tipo == "unid":
+            fracao_numerica = False
         while True:
             s = self.ver()
             if s.tipo == "nome" and s.texto in PALAVRAS_LOGICAS:
@@ -548,9 +654,22 @@ class _Leitor:
             if p < minimo or (p == minimo and op != "^"):
                 break
             self.pegar()
+            inicio = self.i
             # ^ associa à direita: 2^3^2 = 2^(3^2)
             dir_ = self.expr(p if op == "^" else p + 1)
             if op == "/":
+                # Não estender a regra a (3)/4 [m], x/4 [m] ou 10 [N]/2 [m].
+                # Depois de tirar os parênteses já não daria para distingui-los.
+                if fracao_numerica:
+                    while self.s[inicio].tipo == "op" and self.s[inicio].texto in ("+", "-"):
+                        inicio += 1
+                    fracao_numerica = self.s[inicio].tipo == "num"
+                    if fracao_numerica and self.s[self.i - 1].tipo == "unid":
+                        fracao_numerica = False
+                        medida = _fracao_do_campo(esq, dir_)
+                        if medida is not None:
+                            esq = medida
+                            continue
                 esq, dir_ = tirar_estrutura(esq), tirar_estrutura(dir_)
             elif op == "^":
                 recusar_expoente(esq, dir_)
@@ -563,7 +682,7 @@ class _Leitor:
                 esq = proteger_somatorio(esq)
             esq = Operacao(op, esq, dir_)
             if op in COMPARACOES and self.ver().texto in COMPARACOES:
-                raise ErroDeLeitura("uma comparação por vez (use se(...) dentro de se(...))", self.ver().pos)
+                raise ErroDeLeitura(diz("linear.comparacao_vez_use_dentro", "uma comparação por vez (use se(...) dentro de se(...))"), self.ver().pos)
         self.profundidade -= 1
         return esq
 
@@ -617,8 +736,10 @@ class _Leitor:
         if s.tipo == "unid":
             return self.posfixo(Unidade(ler_unidade(s.texto)))
         if s.tipo == "fim":
-            raise ErroDeLeitura("a fórmula terminou antes da hora", s.pos)
-        raise ErroDeLeitura(f"não esperava {s.texto!r} aqui", s.pos)
+            raise ErroDeLeitura(diz("linear.formula_terminou_antes_hora", "a fórmula terminou antes da hora"), s.pos)
+        if s.texto == "=" and self.i == 1 and self.ver().tipo != "fim":
+            raise ErroDeLeitura(dicas.igual_na_frente("".join(x.texto for x in self.s)), s.pos)
+        raise ErroDeLeitura(diz("linear.nao_esperava_aqui", f"não esperava {s.texto!r} aqui", texto=repr(s.texto)), s.pos)
 
     def elemento(self, equacao: bool):
         """Um elemento da matriz; no resolver, cada elemento pode ser uma equação."""
@@ -639,7 +760,7 @@ class _Leitor:
             self.pegar()
             b = self.expr()
             if not (self.ver().tipo == "op" and self.ver().texto == ".."):
-                raise ErroDeLeitura("faixa com passo: início; segundo..fim (0; 0,5..10)", pos)
+                raise ErroDeLeitura(diz("linear.faixa_passo_inicio_segundo_fim", "faixa com passo: início; segundo..fim (0; 0,5..10)"), pos)
             self.pegar()
             return Faixa(a, b, self.expr())
         return a
@@ -660,9 +781,9 @@ class _Leitor:
                 linhas.append(tuple(linha))
                 break
             else:
-                raise ErroDeLeitura("na matriz, ; separa as colunas e | separa as linhas", s.pos)
+                raise ErroDeLeitura(diz("linear.matriz_separa_colunas_separa_linhas", "na matriz, ; separa as colunas e | separa as linhas"), s.pos)
         if any(len(x) != len(linhas[0]) for x in linhas):
-            raise ErroDeLeitura("matriz com linhas de tamanhos diferentes", abre.pos)
+            raise ErroDeLeitura(diz("linear.matriz_linhas_tamanhos_diferentes", "matriz com linhas de tamanhos diferentes"), abre.pos)
         return MatrizLiteral(tuple(linhas))
 
     def argumentos(self, equacao: bool = False) -> tuple:
@@ -693,7 +814,7 @@ class _Leitor:
         if s.tipo != "fim" and self.i > 1 and self.s[self.i - 1].texto == "=" and self.s[self.i - 2].texto == "!":
             raise ErroDeLeitura(dicas.DIFERENTE, self.s[self.i - 2].pos)
         if s.tipo != "fim":
-            raise ErroDeLeitura(dicas.da_sobra(f"sobrou {s.texto!r} no fim da fórmula", self.s[self.i - 1].texto if self.i else "", s.texto), s.pos)
+            raise ErroDeLeitura(dicas.da_sobra(diz("linear.sobrou_fim_formula", f"sobrou {s.texto!r} no fim da fórmula", texto=repr(s.texto)), self.s[self.i - 1].texto if self.i else "", s.texto), s.pos)
 
 
 def ler_expressao(texto: str):
@@ -715,9 +836,46 @@ def ler_expressao_grafico(texto: str):
 def ler_formula(texto: str):
     """Lê uma fórmula do texto linear e devolve Definicao, DefinicaoDeFuncao ou Pergunta."""
     if not texto.strip():
-        raise ErroDeLeitura("fórmula vazia")
-    leitor = _Leitor(texto)
-    return _ler(leitor)
+        raise ErroDeLeitura(diz("linear.formula_vazia", "fórmula vazia"))
+    try:
+        return _ler(_Leitor(texto))
+    except ErroDeLeitura as e:
+        if melhor := dicas.do_operador(e, texto, lambda t: _ler(_Leitor(t))):
+            raise ErroDeLeitura(melhor, e.posicao) from None
+        raise
+
+
+# Índices e potências que o campo converte ao sair, como sinaisDeTexto.
+_ALTOS = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
+_BAIXOS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+
+
+def _grafia_do_campo(t: str) -> str:
+    def potencia(m):
+        n = m[0].translate(_ALTOS)
+        return "^" + (n if n.isdecimal() else "(" + n + ")")
+
+    t = re.sub(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+", potencia, t)
+    return re.sub(r"([^\W\d_])([₀-₉]+)", lambda m: m[1] + "_" + m[2].translate(_BAIXOS), t)
+
+
+def ler_campo(texto: str, *, em_texto: bool = False):
+    """A leitura linear é a primeira validação. Só aplicar a convenção de
+    colagem à expressão inteira se o editor admite converter a grafia."""
+    recusar_colado(texto)
+    comum = ler_formula(texto)
+    if em_texto:
+        return comum
+    if not re.search(r"[\[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺₀-₉]", texto):
+        return comum
+    # O editor mantém a escrita literal de várias células, de nomes com
+    # índice por ponto e de frações com milhar ambíguo (colagem.ts).
+    limpo = re.sub(r'"(?:\\.|[^"\\])*"', '""', texto.strip())
+    if re.search(r"[\r\n\t]|[^\W\d_]\.[^\W_]|(?<![\w.,/^])\d{1,2}\s*/\s*[+-]?\d{1,2} [1-9]\d{2}(?!\d)", limpo):
+        return comum
+    partes = re.split(r'("(?:\\.|[^"\\])*")', texto)
+    convertido = "".join(p if i % 2 else _grafia_do_campo(p) for i, p in enumerate(partes))
+    return _ler(_Leitor(convertido, campo=True))
 
 
 def nome_definido(texto: str) -> str | None:
@@ -743,9 +901,9 @@ def _ler(leitor: "_Leitor"):
     if tem_definir:
         alvo = leitor.pegar()
         if alvo.tipo != "nome":
-            raise ErroDeLeitura("antes de := vem o nome a definir", alvo.pos)
+            raise ErroDeLeitura(diz("linear.antes_vem_nome_definir", "antes de := vem o nome a definir"), alvo.pos)
         if alvo.texto == "∞":
-            raise ErroDeLeitura("∞ não pode ser redefinido", alvo.pos)
+            raise ErroDeLeitura(diz("linear.nao_pode_redefinido", "∞ não pode ser redefinido"), alvo.pos)
         if leitor.ver().tipo == "op" and leitor.ver().texto == "_[":
             leitor.pegar()  # v_[2] := 5: atribuir a um elemento
             indices = [leitor.expr()]
@@ -754,7 +912,7 @@ def _ler(leitor: "_Leitor"):
                 indices.append(leitor.expr())
             leitor.esperar("]")
             if len(indices) > 2:
-                raise ErroDeLeitura("o índice tem uma posição (vetor) ou duas (linha; coluna)", alvo.pos)
+                raise ErroDeLeitura(diz("linear.indice_posicao_vetor_duas_linha", "o índice tem uma posição (vetor) ou duas (linha; coluna)"), alvo.pos)
             leitor.esperar(":=")
             expr = leitor.expr()
             simbolica = leitor.ver().tipo == "op" and leitor.ver().texto == "->"
@@ -767,10 +925,10 @@ def _ler(leitor: "_Leitor"):
         if eh_funcao:
             nomes = leitor.argumentos()
             if not all(isinstance(n, Nome) for n in nomes):
-                raise ErroDeLeitura("os parâmetros da função são nomes, separados por ;", alvo.pos)
+                raise ErroDeLeitura(diz("linear.parametros_funcao_nomes_separados", "os parâmetros da função são nomes, separados por ;"), alvo.pos)
             params = tuple(n.nome for n in nomes)
             if len(set(params)) != len(params):
-                raise ErroDeLeitura("parâmetro repetido", alvo.pos)
+                raise ErroDeLeitura(diz("linear.parametro_repetido", "parâmetro repetido"), alvo.pos)
         leitor.esperar(":=")
         expr = leitor.expr_faixa()
         simbolica = leitor.ver().tipo == "op" and leitor.ver().texto == "->"
@@ -793,7 +951,7 @@ def _ler(leitor: "_Leitor"):
         leitor.fim()
         return Pergunta(expr, unidade)
     leitor.fim()
-    raise ErroDeLeitura("falta := para definir, = para ver o resultado ou → para o resultado simbólico")
+    raise ErroDeLeitura(diz("linear.falta_definir_ver_resultado_resultado", "falta := para definir, = para ver o resultado ou → para o resultado simbólico"))
 
 
 # ---------- unidade (gramática própria) ----------
@@ -801,13 +959,24 @@ def _ler(leitor: "_Leitor"):
 _NOME_UNIDADE = re.compile(r"Δ?°?[^\W\d_]+|%|°")
 
 
+_COLADO = "\u22c5"  # o produto escrito só com o espaço, como no SI: m K é m·K
+
+
+def _espacos_da_unidade(texto: str) -> str:
+    """O espaço entre duas unidades é produto, como no SI, e nunca junta um prefixo com uma unidade: `W/(m K)` é W/(m·K), e não W por milikelvin.
+    Ao lado de um sinal, de um parêntese por dentro ou depois do °, ele não diz nada; antes de um algarismo, o erro é o de sempre (`m 2`)."""
+    texto = re.sub(r"(?<=[°Δ]) (?=[°CF])|(?<=m) (?=Hg\b)| ?([*/^]) ?|(?<=\() | (?=\))| (?=[\d-])", lambda m: m.group(1) or "", texto)
+    return texto.replace(" ", _COLADO)
+
+
 def ler_unidade(texto: str):
     """`kΩ`, `m/s^2`, `kg*m^2/(s^3*A)`, `°C`, `Δ°C`. Devolve a árvore da unidade, sem nós de parênteses."""
-    texto = texto.strip().replace("·", "*").replace("−", "-").replace(" ", "")
+    escrita = " ".join(texto.split())
+    texto = _espacos_da_unidade(escrita.replace("·", "*").replace("−", "-"))
     if not texto:
-        raise ErroDeLeitura("unidade vazia")
+        raise ErroDeLeitura(diz("linear.unidade_vazia", "unidade vazia"))
     if len(texto) > 200:
-        raise ErroDeLeitura("unidade longa demais")
+        raise ErroDeLeitura(diz("linear.unidade_longa_demais", "unidade longa demais"))
     pos = 0
 
     def ver() -> str:
@@ -819,7 +988,7 @@ def ler_unidade(texto: str):
             pos += 1
             dentro = expr()
             if ver() != ")":
-                raise ErroDeLeitura("unidade com parêntese aberto")
+                raise ErroDeLeitura(diz("linear.unidade_parentese_aberto", "unidade com parêntese aberto"))
             pos += 1
             return dentro
         if ver() == "1":
@@ -827,9 +996,12 @@ def ler_unidade(texto: str):
             return Numero("1", Fraction(1))
         m = _NOME_UNIDADE.match(texto, pos)
         if not m:
-            raise ErroDeLeitura(f"não entendi a unidade {texto!r}")
+            raise ErroDeLeitura(diz("linear.nao_entendi_unidade", f"não entendi a unidade {texto.replace(_COLADO, ' ')!r}", texto=repr(texto.replace(_COLADO, ' '))))
         pos = m.end()
         return Nome(m.group())
+
+    def nao_e_numero() -> ErroDeLeitura:
+        return ErroDeLeitura(diz("linear.expoente_unidade_numero", "o expoente de uma unidade é um número. Se a barra ou o ponto entrou no expoente, apague, saia dele com a seta → do teclado e digite de novo: em [m^2/s], a seta vem depois do 2"))
 
     def expoente():
         nonlocal pos
@@ -839,8 +1011,10 @@ def ler_unidade(texto: str):
             if ver() == "/":
                 pos += 1
                 e = Operacao("/", e, expoente())
+            if ver() != ")" and pos < len(texto):
+                raise nao_e_numero()  # [kg*m^(2*s)]: digitado direto, o ponto entrou no expoente
             if ver() != ")":
-                raise ErroDeLeitura("expoente da unidade com parêntese aberto")
+                raise ErroDeLeitura(diz("linear.expoente_unidade_parentese_aberto", "expoente da unidade com parêntese aberto"))
             pos += 1
             return e
         if ver() == "-":
@@ -848,7 +1022,7 @@ def ler_unidade(texto: str):
             return Oposto(expoente())
         m = _NUMERO.match(texto, pos)
         if not m:
-            raise ErroDeLeitura("o expoente de uma unidade é um número")
+            raise nao_e_numero()
         n, tamanho = numero_escrito(texto, pos)
         pos += tamanho
         return Numero(n, _numero_exato(n))
@@ -863,14 +1037,19 @@ def ler_unidade(texto: str):
 
     def expr():
         nonlocal pos
-        esq = termo()
-        while ver() in ("*", "/"):
+        esq, dividiu = termo(), False
+        while ver() in ("*", "/", _COLADO):
             op = ver()
+            if op == _COLADO and dividiu:  # W/m K é usado como W/(m·K), e pela ordem da conta seria (W/m)·K
+                raise ErroDeLeitura(diz("unidades.duas_leituras", f"a unidade {escrita} tem duas leituras. Use parênteses e o sinal de multiplicar, como em W/(m*K)", escrita=escrita))
+            dividiu = dividiu or op == "/"
             pos += 1
-            esq = Operacao(op, esq, termo())
+            esq = Operacao("*" if op == _COLADO else op, esq, termo())
         return esq
 
+    if re.search(r"\w\s*=\s*[\w(-]", texto.replace(_COLADO, " ")):  # isolar([x + y = 1]; [x | y])
+        raise ErroDeLeitura(diz("linear.equacao_no_colchete", "uma equação só não vai entre colchetes: escreva isolar(equação; x). Com mais de uma letra, escreva uma equação para cada letra: [equação 1 | equação 2]"))
     arvore = expr()
     if pos != len(texto):
-        raise ErroDeLeitura(f"sobrou {texto[pos:]!r} na unidade")
+        raise ErroDeLeitura(diz("linear.sobrou_unidade", f"sobrou {texto[pos:].replace(_COLADO, ' ')!r} na unidade", pos=repr(texto[pos:].replace(_COLADO, ' '))))
     return arvore

@@ -190,7 +190,7 @@ test('marcas lineares de 1, 2 ou 5 e marcas log nas décadas', () => {
 
 test('números do eixo com vírgula decimal', () => {
   assert.equal(formatarNumero(0.5), '0,5');
-  assert.equal(formatarNumero(1234.5678), '1235');
+  assert.equal(formatarNumero(1234.5678), '1.235');
   assert.equal(formatarNumero(2e-6), '2e-6');
   assert.equal(formatarNumero(0), '0');
 });
@@ -249,6 +249,7 @@ test('legenda: no canto livre (a reta sobe da esquerda de baixo para a direita d
 });
 
 test('legenda: tamanho pela maior linha, nome longo cortado', () => {
+  assert.ok(tamanhoDaLegenda(['应力'])[0] > tamanhoDaLegenda(['ab'])[0] + 8, 'o ideograma é mais largo que a letra'); assert.deepEqual(tamanhoDaLegenda(['σя']), tamanhoDaLegenda(['ab']));
   const [w1, h1] = tamanhoDaLegenda(['a']);
   const [w2, h2] = tamanhoDaLegenda(['a', 'um nome bem mais comprido']);
   assert.ok(w2 > w1 && h2 > h1);
@@ -260,7 +261,7 @@ function escalas(a, b, escala = 'linear') {
   const svg = desenharGrafico({ escala_x: escala, escala_y: escala, x_min: a, x_max: b, y_min: a, y_max: b,
     series: [{ nome: 'a', x: [a, b], y: [a, b], modo: 'linha' }] });
   return ['middle', 'end'].map(lado => [...svg.matchAll(/<text [^>]*text-anchor="(\w+)"[^>]*>([^<]+)<\/text>/g)]
-    .filter(m => m[1] === lado).map(m => Number(m[2].replace(',', '.'))).filter(Number.isFinite));
+    .filter(m => m[1] === lado).map(m => Number(m[2].replace(/\.(?=\d{3})/g, "").replace(',', '.'))).filter(Number.isFinite));
 }
 test('Os dois eixos distinguem intervalos estreitos com origem grande', () => {
   for (const eixo of escalas(1e6, 1e6 + 5)) assert.deepEqual(eixo, [1000000, 1000001, 1000002, 1000003, 1000004, 1000005]);
@@ -272,4 +273,11 @@ test('Os dois eixos logarítmicos têm marcas dentro de uma década', () => {
 });
 test('Os dois eixos conservam as pontas negativas', () => {
   for (const eixo of escalas(-3, -1)) assert.deepEqual(eixo, [-3, -2.5, -2, -1.5, -1]);
+});
+
+test('título e rótulo compridos encolhem para caber, e os curtos saem como sempre', async () => {
+  const { paraCaber, letraQueCabe } = await import('../src/folha/desenhoGrafico.ts');
+  assert.equal(paraCaber('Tensão no aço', 468, 13), ''); assert.match(paraCaber('Зависимость изгибающего момента балки от расстояния до левой опоры', 468, 13), /^ font-size="1[01]/);
+  for (const texto of ['a'.repeat(70), '混'.repeat(60), 'a'.repeat(200)]) { const l = letraQueCabe(texto, 468, 13); assert.ok(l.tam >= 7 && l.largura <= 468); assert.equal(/textLength/.test(paraCaber(texto, 468, 13)), l.apertar); }
+  assert.ok(letraQueCabe('a'.repeat(200), 468, 13).apertar);
 });

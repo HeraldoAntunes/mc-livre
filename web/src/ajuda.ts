@@ -6,6 +6,7 @@
 // com a mesma lista que o agente recebe (listar_funcoes e listar_unidades do motor, pedido `ajuda` da janela).
 // Funções puras; testes em testes/ajuda.test.mjs. A tela é folha/Ajuda.svelte.
 
+import { t, tAgente } from './textos.ts';
 export type TelaAjuda = 'guia' | 'funcoes' | 'unidades';
 
 export function escHtml(t: string): string {
@@ -124,6 +125,10 @@ export function filtrarFuncoes(grupos: GrupoAjuda[], busca: string): GrupoAjuda[
 export interface UnidadeAjuda { nome: string; dimensao: string; aceita_prefixo: boolean }
 
 /** A resposta de listar_unidades -> unidades por grandeza (dimensão), na ordem em que vieram; com busca. */
+/** Os títulos e as regras que o motor manda em português com a lista da Ajuda (listar_funcoes, listar_unidades), no idioma da tela. */
+const DA_LISTA = new Map(['ajuda.lista.trigonometricas', 'ajuda.lista.hiperbolicas', 'ajuda.lista.logaritmo', 'ajuda.lista.raizes', 'ajuda.lista.arredondamento', 'ajuda.lista.agregados', 'ajuda.lista.inteiros', 'ajuda.lista.geometria', 'ajuda.lista.funcoes_especiais', 'ajuda.lista.complexos', 'ajuda.lista.especiais', 'ajuda.lista.numerico', 'ajuda.lista.matrizes', 'ajuda.lista.faixas', 'ajuda.lista.mais_menos', 'ajuda.lista.sistemas', 'ajuda.lista.estatistica', 'ajuda.lista.simbolico', 'ajuda.lista.texto', 'ajuda.lista.logicos', 'ajuda.lista.sem_dimensao', 'ajuda.lista.kelvin', 'ajuda.lista.como_escrever', 'ajuda.lista.regras'].map((k) => [tAgente(k), k]));
+export function daLista(texto: string): string { const k = DA_LISTA.get(texto); return k ? t(k) : texto; }
+
 export function unidadesPorDimensao(dados: any, busca = ''): { dimensao: string; unidades: UnidadeAjuda[] }[] {
   const b = sem(busca.trim());
   const saida: { dimensao: string; unidades: UnidadeAjuda[] }[] = [];

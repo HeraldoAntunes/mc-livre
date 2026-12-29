@@ -346,6 +346,145 @@ def _integral_em_letras(e, t, a, b):
     return None if None in valor else valor[1] - valor[0]
 
 
+
+def _sem_parenteses(no):
+    while isinstance(no, L.Parenteses):
+        no = no.expr
+    return no
+
+
+def _valor_provado(op, numero, amb, *, primitiva=None):
+    """Só expressões reais fechadas. A conta numérica já verificou a árvore original."""
+    from .simbolico import _Conversor
+    from sympy.calculus.util import continuous_domain
+
+    nome = op.args[1].nome
+    t = sp.Dummy(nome, real=True)
+    ler = _Conversor("simbolico").expr
+    corpo = op.args[0]
+    if op.nome == "resolver":
+        if not isinstance(corpo, L.Operacao) or corpo.op not in ("=", "=="):
+            return None
+        # A álgebra não pode cancelar uma restrição de domínio da equação.
+        if any(isinstance(n, L.Operacao) and (n.op == "/" or n.op == "^" and
+               not (isinstance(n.dir, L.Numero) and n.dir.valor in (1, 2))) for n in C._nos(corpo)):
+            return None
+        pol = sp.Poly(ler(corpo.esq, amb, {nome: t}) - ler(corpo.dir, amb, {nome: t}), t)
+        if not (pol.domain.is_QQ or pol.domain.is_ZZ) or pol.degree() not in (1, 2):
+            return None
+        # A aproximação identifica a raiz, nunca demonstra a igualdade.
+        raizes = set(pol.real_roots())
+        perto = [r for r in raizes if K._coincidem(numero, r, DO_MOTOR)]
+        if len(perto) == 1 and all(r == perto[0] or not K._coincidem(numero, r) for r in raizes):
+            return perto[0]
+        return None
+
+    e = ler(corpo, amb, {nome: t})
+    pontas = [ler(x, amb, {}) for x in op.args[2:]]
+    if e.free_symbols - {t} or any(not p.is_number or not p.is_real or not p.is_finite or p.has(sp.Float)
+                                 for p in pontas if primitiva is None or p not in (sp.oo, -sp.oo)):
+        return None
+    if (e.has(sp.Float) or sp.count_ops(e) > MAIS_OPERACOES or
+            any(p.exp.is_number and abs(p.exp) > MAIOR_POTENCIA for p in e.atoms(sp.Pow))):
+        return None
+    if op.nome == "derivada":
+        ponto, = pontas
+        return sp.diff(e, t).subs(t, ponto)
+    a, b = pontas
+    if primitiva is not None:
+        # A via do selo já provou o domínio na árvore original. Ainda
+        # exigimos a identidade da derivada e cada limite separadamente.
+        f = primitiva(t)
+        if f.has(sp.Integral, sp.Piecewise, sp.Float) or sp.cancel(sp.diff(f, t)-e) != 0:
+            return None
+        def ponta(p, direcao):
+            v = f.subs(t, p)
+            if not p.is_finite or not v.is_finite:
+                v = sp.limit(f, t, p, dir=direcao)
+            return v if v.is_real and v.is_finite and not v.has(sp.Limit, sp.Float) else None
+
+        u = ponta(a, "+" if a < b else "-")
+        v = ponta(b, "-" if a < b else "+")
+        return None if u is None or v is None else v-u
+    trecho = sp.Interval(min(a, b), max(a, b))
+    if continuous_domain(e, t, trecho) != trecho:
+        return None
+    f = sp.integrate(e, t)
+    if f.has(sp.Integral, sp.Piecewise, sp.Float) or continuous_domain(f, t, trecho) != trecho:
+        return None
+    if sp.simplify(sp.diff(f, t) - e) != 0:
+        return None
+    return f.subs(t, b) - f.subs(t, a)
+
+
+def _termo_numerico(n):
+    """Fator racional, chamada e expoente, sem cancelar denominadores."""
+    n = _sem_parenteses(n)
+    fator = Fraction(1)
+    if isinstance(n, L.Operacao) and n.op in ("*", "×", "/"):
+        a, b = C._fracao(n.esq), C._fracao(n.dir)
+        if b:
+            fator, n = (1/b if n.op == "/" else b), _sem_parenteses(n.esq)
+        elif a and n.op != "/":
+            fator, n = a, _sem_parenteses(n.dir)
+    expoente = 1
+    if isinstance(n, L.Operacao) and n.op == "^" and isinstance(n.dir, L.Numero) and n.dir.valor == 2:
+        n, expoente = _sem_parenteses(n.esq), 2
+    if isinstance(n, L.Chamada) and n.nome in ("integral", "derivada", "resolver"):
+        return sp.Rational(fator.numerator, fator.denominator), n, expoente
+    return None
+
+
+def residuo_exato(no, amb):
+    """Prova a diferença em letras. Sem prova não há autorização para escrever zero."""
+    from .simbolico import _Conversor, com_prazo
+    no = _sem_parenteses(no)
+    if not isinstance(no, L.Operacao) or no.op not in ("+", "-"):
+        return None
+    termo = _termo_numerico(no.esq)
+    invertida = termo is None
+    if invertida:
+        termo = _termo_numerico(no.dir)
+    if termo is None:
+        return None
+    fator, chamada, expoente = termo
+    outra = no.esq if invertida else no.dir
+    if len(chamada.args) != (4 if chamada.nome == "integral" else 3) or not isinstance(chamada.args[1], L.Nome):
+        return None
+    f = K.folha()
+    achada = K._achar_integral(f, chamada, {})
+    if not achada or f.sem_tempo or f.ressalvas or not isinstance(achada[0], U.Grandeza) or not achada[0].sem_dimensao:
+        return None
+    # Não inferir o valor de parâmetros arredondados, de ramos ou de uma segunda operação.
+    for n in C._nos(no):
+        if isinstance(n, (L.Nome, L.Chamada)) and n.nome in amb.nomes:
+            return None
+        if isinstance(n, L.Chamada) and n is not chamada and C.nome_oficial(n.nome) not in ("sqrt", "sin", "cos", "ln", "exp"):
+            return None
+        if isinstance(n, (L.Medida, L.Unidade, L.Indice, L.Fatorial, L.MatrizLiteral, L.Faixa)):
+            return None
+
+    def provar():
+        valor = _valor_provado(chamada, achada[0].valor, amb)
+        if valor is None or not valor.is_finite or not valor.is_real or valor.has(sp.Float):
+            return None
+        if not K._coincidem(achada[0].valor, valor, DO_MOTOR):
+            return None
+        alvo = _Conversor("simbolico").expr(outra, amb, {})
+        if not alvo.is_number or not alvo.is_finite or not alvo.is_real or alvo.has(sp.Float):
+            return None
+        v = fator * valor**expoente
+        diferenca = v + alvo if no.op == "+" else (alvo - v if invertida else v - alvo)
+        if D.nulo(diferenca):
+            return sp.S.Zero
+        return D.separar(diferenca) if diferenca.is_real else None
+
+    try:
+        return com_prazo(provar, PRAZO_DA_PROVA)
+    except (*K._falhas(), NotImplementedError, sp.PolynomialError):
+        return None
+
+
 def da_integral(no, amb, locais):
     def prova(r):
         pontas = [sp.oo * C._infinito(x) if C._infinito(x) else C._limite(x, amb, locais) for x in no.args[2:4]]

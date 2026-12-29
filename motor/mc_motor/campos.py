@@ -10,11 +10,12 @@
   não depende da lista. Se alguém mudar a fórmula à mão, a escolha escrita na tela mentiria: aí o campo não vale até se escolher de novo."""
 from __future__ import annotations
 
+from .mensagens import Molde, diz
 from . import linear as L
 
 EM_BRANCO = "falta preencher"  # a marca no arquivo: não muda, nem com a interface em outra língua (docs/FORMATO.md)
-FALTA = "falta preencher"  # o que se diz na tela; este se traduz
-FORA_DA_LISTA = "o valor não é o da opção escolhida ({}). Escolha de novo"
+FALTA = diz("campos.falta_preencher", "falta preencher")  # o que se diz na tela; este se traduz
+FORA_DA_LISTA = Molde("campos.nao_valor_opcao_escolhida_escolha", "o valor não é o da opção escolhida ({}). Escolha de novo", "valor")
 
 
 def ler_lista(texto: str) -> dict:

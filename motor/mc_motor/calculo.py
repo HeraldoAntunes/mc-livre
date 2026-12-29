@@ -17,7 +17,8 @@ import itertools
 import re
 import threading
 import time
-from dataclasses import dataclass, field
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace as _replace
 from functools import cache, lru_cache
 from decimal import MAX_EMAX, MIN_EMIN, ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from fractions import Fraction
@@ -25,11 +26,13 @@ from fractions import Fraction
 import mpmath
 import sympy as sp
 
+from .em_json import em_float
+from .mensagens import DERIVADA_NAO_EXISTE, DO_DETERMINANTE, INTEGRAL_NAO_EXISTE, Molde, diz, em_texto, frase, juntar, ou, para_json, tem
 from . import dominio as D
 from . import linear as L
 from . import campos
 from . import confirmar
-from . import dicas
+from . import dicas, orientacao
 from . import selos
 from . import estatistica as E
 from . import matrizes as M
@@ -59,7 +62,7 @@ MAX_NOS_RELEITURA = 4000
 # 9 ou 10, de 17 a 28 s. O prazo da região é de 15 s, e a folga é para um computador mais lento.
 MAX_SOMAS_ANINHADAS = 6
 PRAZO_RELEITURA = 3.0  # segundos, só acima de MAX_NOS_EXATO termos; as contas que respondem usaram até 2 s
-COMPLEXO = "o resultado não é um número real (para a raiz real de negativo, use root(x; n))"
+COMPLEXO = diz("calculo.nao_resultado_numero_real_raiz", "o resultado não é um número real (para a raiz real de negativo, use root(x; n))")
 _TRANSCENDENTES = (sp.sin, sp.cos, sp.tan, sp.cot, sp.sec, sp.csc, sp.asin, sp.acos, sp.atan, sp.acot, sp.asec,
                    sp.acsc, sp.atan2, sp.sinh, sp.cosh, sp.tanh, sp.coth, sp.sech, sp.csch, sp.asinh, sp.acosh,
                    sp.atanh, sp.acoth, sp.asech, sp.acsch, sp.log, sp.exp, sp.gamma, sp.erf, sp.erfc, sp.besselj,
@@ -121,7 +124,7 @@ class _Inconclusivo(ErroDeCalculo):
 def _round(x, casas=sp.Integer(0)):
     """Meio para longe do zero, sobre o valor exato quando existe."""
     if not casas.is_Integer:
-        raise ErroDeCalculo("round: as casas são um número inteiro")
+        raise ErroDeCalculo(diz("calculo.round_casas_numero_inteiro", "round: as casas são um número inteiro"))
     exato = _racional(x)
     escala = sp.Integer(10) ** int(casas)
     return sp.sign(exato) * sp.floor(abs(exato) * escala + sp.Rational(1, 2)) / escala
@@ -139,7 +142,7 @@ def _degrau(x, funcao):
         if centro.is_integer:
             sentido = _sinal_lateral(x - centro)
             return funcao(centro + sp.Rational(sentido, 2))
-    raise _Inconclusivo("o resultado da derivada é inconclusivo perto de um degrau")
+    raise _Inconclusivo(diz("calculo.resultado_derivada_inconclusivo_perto_degrau", "o resultado da derivada é inconclusivo perto de um degrau"))
 
 
 def _racional(x):
@@ -152,13 +155,13 @@ def _racional(x):
     if not x.is_real:
         if eh_complexo(x):
             raise ErroDeCalculo(SEM_COMPLEXO_ARREDONDAR)
-        raise ErroDeCalculo("este arredondamento pede um número real")
+        raise ErroDeCalculo(diz("calculo.arredondamento_pede_numero_real", "este arredondamento pede um número real"))
     return sp.Rational(str(sp.N(x, precisao())))
 
 
 # ---------- números complexos ----------
 
-SEM_COMPLEXO_ARREDONDAR = "round, floor, ceil, trunc e os outros arredondamentos não aceitam número complexo"
+SEM_COMPLEXO_ARREDONDAR = diz("calculo.round_floor_ceil_trunc_outros", "round, floor, ceil, trunc e os outros arredondamentos não aceitam número complexo")
 
 
 def partes(valor) -> tuple:
@@ -177,11 +180,11 @@ def eh_complexo(valor) -> bool:
     return not partes(valor)[1].is_zero
 
 
-CONTA_GRANDE = ("Não foi possível conferir a conta sem arredondar, porque ela tem termos demais. Use menos "
-                "valores ou arredonde os dados antes da conta, como em round(v; 12).")
-DOMINIO_INCERTO = ("Não foi possível confirmar o domínio do logaritmo. "
-                    "Simplifique a expressão ou confira a base e o argumento.")
-BASE_INVALIDA = "A base do logaritmo deve ser finita e diferente de 0 e de 1. Confira o segundo argumento."
+CONTA_GRANDE = (diz("calculo.nao_possivel_conferir_conta_sem", "Não foi possível conferir a conta sem arredondar, porque ela tem termos demais. Use menos "
+                "valores ou arredonde os dados antes da conta, como em round(v; 12)."))
+DOMINIO_INCERTO = (diz("calculo.nao_possivel_confirmar_dominio_logaritmo", "Não foi possível confirmar o domínio do logaritmo. "
+                    "Simplifique a expressão ou confira a base e o argumento."))
+BASE_INVALIDA = diz("calculo.base_logaritmo_deve_finita_diferente", "A base do logaritmo deve ser finita e diferente de 0 e de 1. Confira o segundo argumento.")
 
 
 def _logaritmo(x, base=sp.Integer(10)):
@@ -206,12 +209,18 @@ def _logaritmo(x, base=sp.Integer(10)):
         if ok is None:
             raise DominioIncerto(DOMINIO_INCERTO)
         if not ok:
-            raise ForaDoDominio("o resultado não é um número finito")
+            raise ForaDoDominio(diz("calculo.nao_resultado_numero_finito", "o resultado não é um número finito"))
     if x.free_symbols or (base is not None and base.free_symbols):
         return sp.log(x) if base is None else sp.log(x, base)
     try:
         num = D.ln_perto_de_um(x)
         den = None if base is None else D.ln_perto_de_um(base)
+        # No ramo real, a simplificação automática de log pode introduzir iπ
+        # a partir de uma hipótese de sinal sem precisão suficiente.
+        if num is None and D.trigonometrica_exata(x):
+            num = sp.log(x, evaluate=False)
+        if den is None and base is not None and D.trigonometrica_exata(base):
+            den = sp.log(base, evaluate=False)
         if num is None and den is None:
             v = sp.log(x) if base is None else sp.log(x, base)
         else:
@@ -235,15 +244,15 @@ def _trunc(x):
 
 def _fatorial(n):
     if not (n.is_Integer and n >= 0):
-        raise ErroDeCalculo("fatorial só de número inteiro e não negativo")
+        raise ErroDeCalculo(diz("calculo.fatorial_so_numero_inteiro_negativo", "fatorial só de número inteiro e não negativo"))
     if n > 10_000:
-        raise ErroDeCalculo("fatorial grande demais")
+        raise ErroDeCalculo(diz("calculo.fatorial_grande_demais", "fatorial grande demais"))
     return sp.factorial(n)
 
 
 def _mod(a, b):
     if b.is_zero:
-        raise ErroDeCalculo("mod por zero")
+        raise ErroDeCalculo(diz("calculo.mod_zero", "mod por zero"))
     return sp.Mod(a, b)  # o resto tem o sinal do divisor (mod(-7; 3) = 2)
 
 
@@ -265,36 +274,36 @@ def _inteiros(vals: list, msg: str) -> list:
 
 def _mdc(*vals):
     from functools import reduce
-    return sp.Integer(reduce(sp.igcd, _inteiros(list(vals), "mdc e mmc: só de números inteiros")))
+    return sp.Integer(reduce(sp.igcd, _inteiros(list(vals), diz("calculo.mdc_mmc_so_numeros_inteiros", "mdc e mmc: só de números inteiros")), 0))
 
 
 def _mmc(*vals):
     from functools import reduce
-    return sp.Integer(reduce(sp.ilcm, _inteiros(list(vals), "mdc e mmc: só de números inteiros")))
+    return sp.Integer(reduce(sp.ilcm, _inteiros(list(vals), diz("calculo.mdc_mmc_so_numeros_inteiros", "mdc e mmc: só de números inteiros")), 1))
 
 
 def _div(a, b):
     """Quociente inteiro, para baixo, que fecha com o mod: a = b·div(a; b) + mod(a; b) (div(-7; 3) = -3)."""
     if b.is_zero:
-        raise ErroDeCalculo("div por zero")
+        raise ErroDeCalculo(diz("calculo.div_zero", "div por zero"))
     return sp.floor(_racional(a / b))
 
 
 def _mround(x, m):
     """Arredonda para o múltiplo de m mais perto, com o empate para longe do zero (a regra do round)."""
     if m.is_zero:
-        raise ErroDeCalculo("mround: o múltiplo não pode ser zero")
+        raise ErroDeCalculo(diz("calculo.nao_mround_multiplo_pode_zero", "mround: o múltiplo não pode ser zero"))
     return _round(x / m) * m
 
 
 def _n_k(n, k, nome: str) -> tuple:
     n, k = _como_inteiro(n), _como_inteiro(k)
     if n is None or k is None or n < 0 or k < 0:
-        raise ErroDeCalculo(f"{nome}: n e k são números inteiros e não negativos")
+        raise ErroDeCalculo(diz("calculo.numeros_inteiros_negativos", f"{nome}: n e k são números inteiros e não negativos", nome=nome))
     if k > n:
-        raise ErroDeCalculo(f"{nome}: k não pode ser maior que n")
+        raise ErroDeCalculo(diz("calculo.nao_pode_maior", f"{nome}: k não pode ser maior que n", nome=nome))
     if n > 100_000:
-        raise ErroDeCalculo(f"{nome}: n grande demais")
+        raise ErroDeCalculo(diz("calculo.grande_demais", f"{nome}: n grande demais", nome=nome))
     return n, k
 
 
@@ -311,20 +320,20 @@ def _npr(n, k):
 def _gama(x):
     inteiro = _como_inteiro(x)
     if inteiro is not None and inteiro <= 0:
-        raise ErroDeCalculo("Γ não existe em 0 nem nos inteiros negativos")
+        raise ErroDeCalculo(diz("calculo.nao_existe_0_nem_inteiros", "Γ não existe em 0 nem nos inteiros negativos"))
     return sp.gamma(x)
 
 
 def _ordem(n, nome: str):
     inteiro = _como_inteiro(n)
     if inteiro is None:
-        raise ErroDeCalculo(f"{nome}: a ordem é um número inteiro")
+        raise ErroDeCalculo(diz("calculo.ordem_numero_inteiro", f"{nome}: a ordem é um número inteiro", nome=nome))
     return inteiro
 
 
 def _bessel_y(n, x):
     if not (x.is_real and sp.N(x, precisao()) > 0):
-        raise ErroDeCalculo("Y0, Y1 e Yn: só para x maior que zero")
+        raise ErroDeCalculo(diz("calculo.y0_y1_yn_so_maior", "Y0, Y1 e Yn: só para x maior que zero"))
     return sp.bessely(n, x)
 
 
@@ -432,8 +441,8 @@ def nomes_da_resposta(expr, amb=None) -> dict:
 # Só π, e (Euler), i e j ficam embutidos com letra solta; as físicas têm nome próprio (unidades.CONSTANTES_FISICAS).
 # j também é a unidade imaginária (costume da eletrônica); uma definição do usuário de i ou de j vale mais.
 CONSTANTES = {"π": sp.pi, "pi": sp.pi, "e": sp.E, "i": sp.I, "j": sp.I}
-CONSTANTES_DESCRICAO = {"π": "número pi", "e": "número de Euler, 2,718…", "i": "unidade imaginária",
-                        "j": "unidade imaginária (como na eletrônica)"}
+CONSTANTES_DESCRICAO = {"π": diz("calculo.numero_pi", "número pi"), "e": diz("calculo.numero_euler_2_718", "número de Euler, 2,718…"), "i": diz("calculo.unidade_imaginaria", "unidade imaginária"),
+                        "j": diz("calculo.unidade_imaginaria_como_eletronica", "unidade imaginária (como na eletrônica)")}
 
 # constantes embutidas usadas na região que está sendo calculada (a tela as marca)
 _usadas: set = set()
@@ -477,6 +486,8 @@ class Ambiente:
     contagem: dict = field(default_factory=dict)
     exprs: dict = field(default_factory=dict)
     originais: dict = field(default_factory=dict)
+    # Só da região atual. As cópias usadas por funções e definições anteriores não levam suas barras.
+    medidas: dict[int, bool | None] = field(default_factory=dict)
 
     def copia(self) -> "Ambiente":
         return Ambiente(dict(self.nomes), dict(self.contagem), dict(self.exprs), dict(self.originais))
@@ -488,6 +499,8 @@ class Ambiente:
         return nome_oficial(nome) in D.LOGS
 
     def valor(self, nome):
+        if nome in self.nomes and isinstance(self.nomes[nome][1], _ParteDaFaixa):
+            return self.nomes[nome][1].ler()
         if D.nivel.get() is not None:
             return self._no_nivel(nome)
         if nome in self.originais:
@@ -578,17 +591,17 @@ def avaliar(no, amb: Ambiente, locais: dict | None = None):
     """O valor (SymPy) de uma expressão sem unidade. Com unidade, use avaliar_grandeza."""
     q = avaliar_grandeza(no, amb, locais)
     if isinstance(q, M.Matriz):
-        raise ErroDeCalculo("o resultado é uma matriz")
+        raise ErroDeCalculo(diz("calculo.resultado_matriz", "o resultado é uma matriz"))
     if not q.sem_dimensao:
-        raise U.ErroDeUnidade("o resultado tem unidade")
+        raise U.ErroDeUnidade(diz("calculo.resultado_unidade", "o resultado tem unidade"))
     return q.valor
 
 
 def _sem_unidade(q: U.Grandeza, nome: str) -> sp.Expr:
     if isinstance(q, M.Matriz):
-        raise ErroDeCalculo(f"{nome} pede um número, não um vetor nem uma matriz")
+        raise ErroDeCalculo(diz("calculo.pede_numero_vetor_nem_matriz", f"{nome} pede um número, não um vetor nem uma matriz", nome=nome))
     if not q.sem_dimensao:
-        raise U.ErroDeUnidade(f"{nome} pede número sem unidade")
+        raise U.ErroDeUnidade(diz("calculo.pede_numero_sem_unidade", f"{nome} pede número sem unidade", nome=nome))
     return q.valor
 
 
@@ -596,7 +609,7 @@ def _em_kelvin(q: U.Grandeza) -> U.Grandeza:
     if isinstance(q, M.Matriz):
         return q
     if q.absoluta:
-        return U.Grandeza(q.valor, q.dims, False, None, q.avisos | {U.AVISO_KELVIN})
+        return U.Grandeza(q.valor, q.dims, False, None, q.avisos | {U.AVISO_KELVIN}, papel=U.KELVIN)
     return q
 
 
@@ -643,14 +656,14 @@ def _perdeu_precisao(x, y, resultado) -> bool | None:
 
 def _confirmar_parcela(v):
     v = D.reduzir(v)
-    if v.is_Rational or v.is_zero:
+    if v.is_Rational:
         return v
     if not v.has(sp.Float):
-        if D.nulo(v):
+        if v.is_zero or D.nulo(v):
             return sp.S.Zero
         v = D.separar(v)
     if v is None or (v.is_Float and v._prec < 2):
-        raise DominioIncerto("A diferença não pôde ser confirmada. Simplifique a expressão.")
+        raise DominioIncerto(diz("calculo.nao_diferenca_pode_confirmada_simplifique", "A diferença não pôde ser confirmada. Simplifique a expressão."))
     return v
 
 
@@ -726,6 +739,9 @@ def _soma_sensivel(no, a, b, q, amb, locais):
         return q
     if D.preservar.get():
         v = D.reduzir(q.valor)
+        # Provar a anulação antes de transformar os fasores em senos e cossenos.
+        if D.identidade.soma_de_fases_nula(v):
+            v = sp.S.Zero
         return q if v is q.valor else dataclasses.replace(q, valor=v)
     if D.nivel.get() is not None:  # a parcela pequena que a grande absorve tem de deixar rastro
         return q if q.valor.free_symbols else dataclasses.replace(q, valor=confirmar.arredondar(q.valor))
@@ -799,7 +815,9 @@ def _leitura_do_e(no, nomes) -> str | None:
     for n in _nos(no):
         if isinstance(n, L.Numero) and id(n) not in em_vetor and (m := re.fullmatch(r"(\d+)([eE])([+-])(\d)", n.texto)) and (m[2] == "e" or m[2] in nomes):
             outra = "Para o número de Euler, escreva" if m[2] == "e" and "e" not in nomes else f"Para multiplicar por {m[2]}, escreva"
-            return f"{LIDO_COM_E}{n.texto} é {m[1]}*10^{m[3].strip('+')}{m[4]}. {outra} {m[1]}*{m[2]} {m[3]} {m[4]}"
+            b, certo = f"{m[3].strip('+')}{m[4]}", f"{m[1]}*{m[2]} {m[3]} {m[4]}"
+            return diz("calculo.lido_com_e.euler" if m[2] == "e" and "e" not in nomes else "calculo.lido_com_e.nome", f"{LIDO_COM_E}{n.texto} é {m[1]}*10^{b}. {outra} {certo}",
+                       texto=n.texto, a=m[1], b=b, nome=m[2], certo=certo)
     return None
 
 
@@ -807,7 +825,7 @@ def recusar_nome_no_numero(no, amb, locais) -> None:
     """2E1 é 20 em notação científica; mas numa folha que define E1, quem escreve pode querer 2·E1. As duas leituras se escrevem sem dúvida."""
     m = re.fullmatch(r"([\d.,]+)([eE]\d+)", no.texto)
     if m and (m.group(2) in amb.nomes or m.group(2) in (locais or {})):
-        raise ErroDeCalculo(f"{no.texto} deixa dúvida, porque a folha tem o nome {m.group(2)}. Escreva {m.group(1)}*{m.group(2)} ou {m.group(1)}*10^{m.group(2)[1:]}")
+        raise ErroDeCalculo(diz("calculo.deixa_duvida_porque_folha_nome", f"{no.texto} deixa dúvida, porque a folha tem o nome {m.group(2)}. Escreva {m.group(1)}*{m.group(2)} ou {m.group(1)}*10^{m.group(2)[1:]}", texto=no.texto, group=m.group(2), group2=m.group(1), group3=m.group(2)[1:]))
 
 
 def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandeza:
@@ -832,13 +850,13 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
                         onde = valor.ambiente
                         return avaliar_grandeza(valor.conta, Ambiente({**amb.nomes, **onde.nomes}, amb.contagem, {**amb.exprs, **onde.exprs},
                                                                       {**amb.originais, **onde.originais}), locais)
-                    raise Aviso(f"{no.nome} é uma forma simbólica com nomes sem valor (região {valor.regiao}): "
-                                "use → para vê-la")
+                    raise Aviso(diz("calculo.forma_simbolica_nomes_sem_valor", f"{no.nome} é uma forma simbólica com nomes sem valor (região {valor.regiao}): "
+                                "use → para vê-la", nome=no.nome, regiao=valor.regiao))
                 if valor.motivo:
                     raise Aviso(valor.motivo)
-                raise Aviso(f"{no.nome} não pôde ser calculado (região {valor.regiao})")
+                raise Aviso(diz("calculo.nao_pode_calculado_regiao", f"{no.nome} não pôde ser calculado (região {valor.regiao})", nome=no.nome, regiao=valor.regiao))
             if isinstance(valor, _Funcao):
-                raise ErroDeCalculo(f"{no.nome} é uma função: use {no.nome}(...)")
+                raise ErroDeCalculo(diz("calculo.funcao_use", f"{no.nome} é uma função: use {no.nome}(...)", nome=no.nome))
             return valor
         if no.nome == "∞":
             raise ErroDeCalculo(INFINITO_FORA)
@@ -849,53 +867,53 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
         if fisica is not None:
             _usadas.add(U.normalizar(no.nome))
             return fisica
-        raise Aviso(f"{no.nome} ainda não foi definido acima")
+        raise Aviso(diz("calculo.nao_ainda_definido_acima", f"{no.nome} ainda não foi definido acima", nome=no.nome))
     if isinstance(no, L.Parenteses):
         return avaliar_grandeza(no.expr, amb, locais)
     if isinstance(no, L.Medida):
-        q = _sem_texto(avaliar_grandeza(no.arg, amb, locais), "a unidade")
+        q = _sem_texto(avaliar_grandeza(no.arg, amb, locais), diz("calculo.unidade", "a unidade"))
         if isinstance(q, M.Matriz):  # [1; 2] [V] põe a unidade em cada elemento
             return M.mapear(q, lambda e: U.medida(e, no.unidade.expr))
         medida = U.medida(q, no.unidade.expr)
         return dataclasses.replace(medida, perda=q.perda) if q.perda else medida
     if isinstance(no, L.MatrizLiteral):
-        return M.criar([[_sem_texto(avaliar_grandeza(e, amb, locais), "o vetor e a matriz") for e in linha]
+        return M.criar([[_sem_texto(avaliar_grandeza(e, amb, locais), diz("calculo.vetor_matriz", "o vetor e a matriz")) for e in linha]
                         for linha in no.linhas])
     if isinstance(no, L.Faixa):
         return _faixa(no, amb, locais)
     if isinstance(no, L.MaisMenos):  # ±x vale x e −x
         return _mais_menos(U.pura(sp.Integer(0)), _num(_sem_texto(avaliar_grandeza(no.arg, amb, locais), "o ±")))
     if isinstance(no, L.Indice):  # v[i] e M[i; j], a partir de 1
-        base = _sem_texto(avaliar_grandeza(no.base, amb, locais), "o índice")
-        return _indice(base, [confirmar.inteiro(a, _sem_texto(avaliar_grandeza(a, amb, locais), "o índice"), amb, locais) for a in no.args])
+        base = _sem_texto(avaliar_grandeza(no.base, amb, locais), diz("calculo.indice", "o índice"))
+        return _indice(base, [confirmar.inteiro(a, _sem_texto(avaliar_grandeza(a, amb, locais), diz("calculo.indice", "o índice")), amb, locais) for a in no.args])
     if isinstance(no, L.Unidade):
         q = U.grandeza_da_unidade(no.expr)
         if q.absoluta:
-            raise U.ErroDeUnidade("temperatura em °C ou °F vem com o número: 20 [°C]")
+            raise U.ErroDeUnidade(diz("calculo.temperatura_vem_numero_20", "temperatura em °C ou °F vem com o número: 20 [°C]"))
         return q
     if isinstance(no, L.Fatorial):
-        n = confirmar.inteiro(no.arg, _sem_texto(avaliar_grandeza(no.arg, amb, locais), "o fatorial"), amb, locais)
-        return U.pura(_fatorial(_sem_unidade(n, "o fatorial")))
+        n = confirmar.inteiro(no.arg, _sem_texto(avaliar_grandeza(no.arg, amb, locais), diz("calculo.fatorial", "o fatorial")), amb, locais)
+        return U.pura(_fatorial(_sem_unidade(n, diz("calculo.fatorial", "o fatorial"))))
     if isinstance(no, L.Graus):
         q = _sem_texto(avaliar_grandeza(no.arg, amb, locais), "o °")
         if isinstance(q, M.Matriz):
-            return M.mapear(q, lambda e: U.pura(_sem_unidade(e, "o ângulo em grau") * sp.pi / 180))
-        return U.pura(_sem_unidade(q, "o ângulo em grau") * sp.pi / 180)
+            return M.mapear(q, lambda e: U.pura(_sem_unidade(e, diz("calculo.angulo_grau", "o ângulo em grau")) * sp.pi / 180))
+        return U.pura(_sem_unidade(q, diz("calculo.angulo_grau", "o ângulo em grau")) * sp.pi / 180)
     if isinstance(no, L.Oposto):
         alvo = no.arg
         if isinstance(alvo, L.Medida) and isinstance(alvo.unidade.expr, L.Nome) and \
                 U.normalizar(alvo.unidade.expr.nome) in U.TEMPERATURAS:
             # -40 [°C] é a temperatura −40 °C, não o oposto de 40 °C em kelvin
             return U.medida(-avaliar_grandeza(alvo.arg, amb, locais), alvo.unidade.expr)
-        q = _sem_texto(avaliar_grandeza(alvo, amb, locais), "o sinal de menos")
+        q = _sem_texto(avaliar_grandeza(alvo, amb, locais), diz("calculo.sinal_menos", "o sinal de menos"))
         if isinstance(q, M.Matriz):
             return M.oposto(q)
         oposto = _em_kelvin(-q) if q.absoluta else -q
         return dataclasses.replace(oposto, perda=q.perda) if q.perda else oposto
     if isinstance(no, L.Nao):
-        return FALSO if _verdade(_operando(no.arg, amb, locais), "o não", no.arg, locais) else VERDADE
+        return FALSO if _verdade(_operando(no.arg, amb, locais), diz("calculo.nao", "o não"), no.arg, locais) else VERDADE
     if isinstance(no, L.Operacao) and no.op in L.LOGICOS:
-        onde = {"e": "o e", "ou": "o ou", "xor": "o xor"}[no.op]
+        onde = {"e": "o e", "ou": "o ou", "xor": diz("calculo.xor", "o xor")}[no.op]
         a = _verdade(_operando(no.esq, amb, locais), onde, no.esq, locais)
         if no.op == "e" and not a:  # para no primeiro: se(x <> 0 e 1/x > 2; ...) não divide por zero
             return FALSO
@@ -910,6 +928,17 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
         esquerda = _operando if comparar or potencia else avaliar_grandeza
         direita = _operando if comparar or potencia or no.op == "/" else avaliar_grandeza
         a = esquerda(no.esq, amb, locais)
+        if no.op == "/" and amb.medidas:
+            denominador = no.dir
+            while isinstance(denominador, L.Oposto):
+                denominador = denominador.arg
+            # O editor escreve o coeficiente e a potência como produto. A unidade está no último fator.
+            if isinstance(denominador, L.Operacao) and denominador.op in ("*", "×"):
+                denominador = denominador.dir
+            chave = id(denominador)
+            # Se o mesmo nó é usado várias vezes, só marcar quando todos os numeradores são adimensionais.
+            if chave in amb.medidas:
+                amb.medidas[chave] = amb.medidas[chave] is not False and isinstance(a, U.Grandeza) and a.sem_dimensao
         if isinstance(a, M.Matriz) and no.op == "^" and isinstance(no.dir, L.Nome) and no.dir.nome == "T":
             return M.transposta(a)  # M^T é sempre a transposta, mesmo com um T definido acima
         b = direita(no.dir, amb, locais)
@@ -918,7 +947,7 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
         elif no.op == "/" and isinstance(b, U.Grandeza):
             b = curto.argumento(no.dir, b, amb, locais)
             if b.valor.is_zero and curto.apoiado(no.dir):
-                raise ErroDeCalculo(f"divisão por zero. {confirmar.COINCIDEM}")
+                raise ErroDeCalculo(diz("calculo.divisao_zero", f"divisão por zero. {confirmar.COINCIDEM}", COINCIDEM=confirmar.COINCIDEM))
             confirmar.firme(no.dir, locais, b)
         elif comparar and isinstance(a, U.Grandeza) and isinstance(b, U.Grandeza):
             a, b = curto.argumento(no.esq, a, amb, locais), curto.argumento(no.dir, b, amb, locais)
@@ -929,8 +958,8 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
         try:
             q = _aplicar(no.op, a, b) if not comparar else confirmar.comparacao(no, amb, locais, a, b, lambda: _aplicar(no.op, a, b))
         except ErroDeCalculo as motivo:
-            if isinstance(a, M.Matriz) and curto.apoiado(no) and "det" in str(motivo):  # A^-1 com o det nulo só por coincidência
-                raise ErroDeCalculo(f"{motivo}. {confirmar.COINCIDEM}") from None
+            if isinstance(a, M.Matriz) and curto.apoiado(no) and tem(motivo, *DO_DETERMINANTE):  # A^-1 com o det nulo só por coincidência
+                raise ErroDeCalculo(juntar(". ", [frase(motivo), confirmar.COINCIDEM])) from None
             raise
         if not comparar and (isinstance(a, M.Matriz) or isinstance(b, M.Matriz)):
             curto.na_lista((no.esq, no.dir), (a, b), q, iguais=False)
@@ -957,7 +986,7 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
     if isinstance(no, L.Chamada) and nome_oficial(no.nome) in SO_SIMBOLICAS and no.nome not in amb.nomes:
         # no =, simplificar, expandir e fatorar não mudam o valor (o → é que mostra a expressão)
         if len(no.args) != 1:
-            raise ErroDeCalculo(f"{no.nome} pede um argumento: {no.nome}(expressão)")
+            raise ErroDeCalculo(diz("calculo.pede_argumento_expressao", f"{no.nome} pede um argumento: {no.nome}(expressão)", nome=no.nome))
         return avaliar_grandeza(no.args[0], amb, locais)
     if isinstance(no, L.Chamada) and no.nome == "isolar" and no.nome not in amb.nomes:
         from . import isolar
@@ -988,11 +1017,16 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
         return _matriz_de_funcao(no, amb, locais)
     if isinstance(no, L.Chamada) and no.nome in ("se", "if") and no.nome not in amb.nomes:
         if len(no.args) != 3:
-            raise ErroDeCalculo("se pede (condição; valor se sim; valor se não)")
-        condicao = _operando(no.args[0], amb, locais)
+            raise ErroDeCalculo(diz("calculo.pede_condicao_valor_sim_valor", "se pede (condição; valor se sim; valor se não)"))
+        try:
+            condicao = _operando(no.args[0], amb, locais)
+        except ErroDeCalculo as e:  # x > 0 e x < 1,5, com x em faixa: o "e" se decide em cada x
+            if tem(e, "calculo.pede_comparacao_numero_vetor_nem") and any(isinstance(n, (L.Nao, L.Operacao)) and (isinstance(n, L.Nao) or n.op in L.LOGICOS) for n in _nos(no.args[0])):
+                return _se_por_elemento(no, amb, locais)
+            raise
         if _eh_lista(condicao):  # se(x > 5; ...) com x uma faixa vale para cada valor
             return _se_por_elemento(no, amb, locais)
-        cond = _verdade(condicao, "a condição do se", no.args[0], locais)
+        cond = _verdade(condicao, diz("calculo.condicao", "a condição do se"), no.args[0], locais)
         return avaliar_grandeza(no.args[1] if cond else no.args[2], amb, locais)
     if isinstance(no, L.Chamada):
         if amb.proteger(no.nome) and not D.preservar.get():
@@ -1004,7 +1038,7 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
         if definida is not None and isinstance(definida[1], _Funcao):
             f = definida[1]
             if len(args) != len(f.params):
-                raise ErroDeCalculo(f"{no.nome} pede {len(f.params)} argumento(s)")
+                raise ErroDeCalculo(diz("calculo.pede_argumento", f"{no.nome} pede {len(f.params)} argumento(s)", nome=no.nome, n=len(f.params)))
             if _pode_reavaliar() and any(isinstance(q, M.Matriz) for q in args) and _combina_componentes(*args):
                 # Uma vez ligados aos parâmetros, os elementos perderiam a origem.
                 return _operando(no, amb, locais)
@@ -1022,7 +1056,7 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
                     pass  # o valor é real, mas a fórmula passa por ln(-t): aqui vale a conta escrita, como no `=`
             return confirmar.dentro_de(no, lambda: condicoes.direta(f.expr, f.ambiente, args), f.params)
         if definida is not None and isinstance(definida[1], _Falhou):
-            raise Aviso(f"{no.nome} não pôde ser calculado (região {definida[1].regiao})")
+            raise Aviso(diz("calculo.nao_pode_calculado_regiao", f"{no.nome} não pôde ser calculado (região {definida[1].regiao})", nome=no.nome, regiao=definida[1].regiao))
         oficial = nome_oficial(no.nome)
         if definida is None and oficial in confirmar.ARGUMENTOS_INTEIROS:
             args = confirmar.argumentos_inteiros(oficial, no.args, args, amb, locais)
@@ -1030,13 +1064,16 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
             try:
                 return T.chamar(oficial, no.nome, args)
             except T.ErroDeTexto as e:
-                raise ErroDeCalculo(str(e)) from None
+                raise ErroDeCalculo(frase(e)) from None
         if any(isinstance(a, T.Texto) for a in args) and definida is None:
-            raise ErroDeCalculo(f"{no.nome} não aceita texto (as funções de texto são juntar, comprimento, "
-                                "maiusculas, minusculas, trocar, texto e numero)")
+            raise ErroDeCalculo(diz("calculo.nao_aceita_texto_funcoes_texto", f"{no.nome} não aceita texto (as funções de texto são juntar, comprimento, "
+                                "maiusculas, minusculas, trocar, texto e numero)", nome=no.nome))
         if oficial in E.FUNCOES:  # estatística (estatistica.py)
             q = _estatistica(no, oficial, args, amb, locais)
             curto.na_lista(no.args, args, q)
+            # soma(0; 0,5..2): o número antes da faixa parece o começo dela, e entra como mais um valor
+            if any(isinstance(b, L.Faixa) and isinstance(a, L.Numero) for a, b in zip(no.args, no.args[1:])) and isinstance(q, U.Grandeza):
+                q = _replace(q, avisos=frozenset(q.avisos) | {E.FAIXA_SOLTA})
             return q
         if oficial in M.FUNCOES:
             if oficial in ("det", "traço") and _pode_reavaliar() and _combina_componentes(*args):
@@ -1046,8 +1083,8 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
             try:
                 q = M.chamar(oficial, args)
             except ErroDeCalculo as motivo:
-                if any(map(curto.apoiado, no.args)) and "det" in str(motivo):  # o zero do determinante é só coincidência conferida
-                    raise ErroDeCalculo(f"{motivo}. {confirmar.COINCIDEM}") from None
+                if any(map(curto.apoiado, no.args)) and tem(motivo, *DO_DETERMINANTE):  # o zero do determinante é só coincidência conferida
+                    raise ErroDeCalculo(juntar(". ", [frase(motivo), confirmar.COINCIDEM])) from None
                 raise
             curto.na_lista(no.args, args, q)
             if oficial == "posto" and q.valor < min(len(args[0].linhas), len(args[0].linhas[0])):
@@ -1064,12 +1101,22 @@ def avaliar_grandeza(no, amb: Ambiente, locais: dict | None = None) -> U.Grandez
             if any(isinstance(a, M.Matriz) for a in args):
                 curto.na_lista(no.args, args, q)
             elif oficial not in confirmar.DEGRAUS:
+                # Uma componente muito menor apenas motiva a releitura. Quem
+                # decide se ela se anula é a expressão antes do arredondamento.
+                if (_pode_reavaliar() and isinstance(q, U.Grandeza) and q.valor.has(sp.I)
+                        and q.valor.has(sp.Float) and any(a.valor.has(sp.I) for a in args)):
+                    real, imag = partes(q.valor)
+                    if real and imag and (_perdeu_precisao(real, real, imag) or _perdeu_precisao(imag, imag, real)):
+                        try:
+                            q = _reler_soma(no, amb, locais)
+                        except ErroDeCalculo:
+                            pass  # a releitura não decide: Im(ln(-1 + 10^(-31)*i)) continua com o valor que já tinha
                 curto.na_funcao(oficial, no.args, args, q)
             return q if oficial in confirmar.DEGRAUS else confirmar.racional_provado(no, q, amb, locais, args, soma=False)
         if definida is None:
-            raise Aviso(f"a função {no.nome} não existe ou ainda não foi definida acima")
-        raise ErroDeCalculo(f"{no.nome} não é uma função")
-    raise ErroDeCalculo("parte da fórmula que o motor não conhece")
+            raise Aviso(diz("calculo.nao_funcao_existe_ainda_definida", f"a função {no.nome} não existe ou ainda não foi definida acima", nome=no.nome))
+        raise ErroDeCalculo(diz("calculo.nao_funcao", f"{no.nome} não é uma função", nome=no.nome))
+    raise ErroDeCalculo(diz("calculo.parte_formula_motor_conhece", "parte da fórmula que o motor não conhece"))
 
 
 def _inteiro_de(no, amb, locais):
@@ -1095,22 +1142,25 @@ def _reler_elemento(reler, k: int):
 
 def _pronta(escrito: str, oficial: str, args: list, reler=None, no=None):
     """Uma função pronta de número (FUNCOES_PRONTAS). Com vetor ou matriz: max, min, mdc, mmc
-    e hypot juntam todos os elementos; as outras valem elemento a elemento (sin(v)); abs de vetor comum dá erro
+    e hypot juntam todos os elementos (com outro argumento e uma faixa ou ±, um valor por x: max(0; x)); as outras valem elemento a elemento (sin(v)); abs de vetor comum dá erro
     (norma ou det), e de faixa ou ± vale por elemento."""
     aridade, fn = FUNCOES_PRONTAS[oficial]
     if aridade == "n":
         if not args:
-            raise ErroDeCalculo(f"{escrito} pede ao menos um argumento")
+            raise ErroDeCalculo(diz("calculo.pede_menos_argumento", f"{escrito} pede ao menos um argumento", escrito=escrito))
     else:
         aceitas = aridade if isinstance(aridade, tuple) else (aridade,)
         if len(args) not in aceitas:
-            raise ErroDeCalculo(f"{escrito} pede {' ou '.join(map(str, aceitas))} argumento(s)")
+            raise ErroDeCalculo(diz("calculo.pede_argumento", f"{escrito} pede {' ou '.join(map(str, aceitas))} argumento(s)", nome=escrito, n=ou(aceitas)))
     if any(isinstance(a, M.Matriz) for a in args):
-        if oficial in AGREGADAS:
+        por_x = oficial in AGREGADAS and len(args) > 1 and any(map(_eh_lista, args))
+        if por_x and any(isinstance(a, M.Matriz) and not a.lista for a in args):  # max(x; [3 | 7]): os do vetor entram todos, em cada x. A releitura dos argumentos não segue essa troca
+            args, reler = [e for a in args for e in (a.elementos() if isinstance(a, M.Matriz) and not a.lista else (a,))], None
+        if oficial in AGREGADAS and not por_x:
             args = [e for a in args for e in (a.elementos() if isinstance(a, M.Matriz) else (a,))]
         elif oficial == "abs" and not _eh_lista(args[0]):
-            raise ErroDeCalculo("abs não aceita vetor nem matriz: use norma(v) ou det(M) (para o valor absoluto de "
-                                "cada elemento, use uma faixa)")
+            raise ErroDeCalculo(diz("calculo.nao_abs_aceita_vetor_nem", "abs não aceita vetor nem matriz: use norma(v) ou det(M) (para o valor absoluto de "
+                                "cada elemento, use uma faixa)"))
         else:
             relidos, vez = cache(reler) if reler is not None else None, itertools.count()
 
@@ -1118,28 +1168,44 @@ def _pronta(escrito: str, oficial: str, args: list, reler=None, no=None):
                 k = next(vez)
                 return _pronta(escrito, oficial, list(xs), lambda: _reler_elemento(relidos, k), no)
             return _por_elemento(um, args, escrito)
+    if any(isinstance(a.valor, sp.Expr) and _X_DAS_RAIZES in a.valor.free_symbols for a in args):
+        raise _NaoPolinomio
+    juntos = set()
+    if oficial in ("max", "min"):
+        for a, b in itertools.combinations(args, 2):
+            juntos |= U.comparaveis(a, b)
     args = [_em_kelvin(a) for a in args]
     q = confirmar.degrau(oficial, args, lambda xs: _chamar_pronta(escrito, oficial, fn, xs), reler, no)
-    return U.Grandeza(compactar(q.valor), q.dims, q.absoluta, q.escala, q.avisos)
+    papeis = {a.papel for a in args} if oficial in ("abs", "max", "min") else ()
+    return U.Grandeza(compactar(q.valor), q.dims, q.absoluta, q.escala, q.avisos | juntos, papel=papeis.pop() if len(papeis) == 1 else None)
 
 
 # funções prontas que, com vetor, juntam todos os elementos (max(v) é o maior deles)
 AGREGADAS = ("max", "min", "gcd", "lcm", "hypot")
-INFINITO_FORA = "∞ só vale como limite do Σ, do Π, da integral e do lim"
+INFINITO_FORA = diz("calculo.so_vale_como_limite_integral", "∞ só vale como limite do Σ, do Π, da integral e do lim")
 # funções que só mudam a forma da expressão no →; no =, valem o próprio argumento
 SO_SIMBOLICAS = ("simplificar", "expandir", "fatorar")
-TEXTO_NA_CONTA = "texto não entra em conta de número (para juntar textos, use juntar; para comparar, == no se)"
+TEXTO_NA_CONTA = diz("calculo.nao_texto_entra_conta_numero", "texto não entra em conta de número (para juntar textos, use juntar; para comparar, == no se)")
 
 
 def _sem_texto(q, onde: str):
     """texto só vale como valor, em funções de texto e na comparação == (≡) e <>."""
     if isinstance(q, T.Texto):
-        raise ErroDeCalculo(f"{onde} não aceita texto")
+        raise ErroDeCalculo(diz("calculo.nao_aceita_texto", f"{onde} não aceita texto", onde=onde))
     return q
 
 
 def _eh_lista(q) -> bool:
     return isinstance(q, M.Matriz) and q.lista is not None
+
+
+def _mesma_forma(mats, onde, listas):
+    forma = (mats[0].m, mats[0].n)
+    if any((a.m, a.n) != forma for a in mats):
+        tamanhos = ", ".join(a.tamanho for a in mats)
+        raise ErroDeCalculo(diz("calculo.tamanhos_diferentes." + ("faixas" if listas else "matrizes"), f"{onde}: {'faixas' if listas else 'matrizes'} de tamanhos diferentes ({tamanhos})",
+                                onde=onde, tamanhos=tamanhos))
+    return forma
 
 
 def _por_elemento(f, args: list, onde: str):
@@ -1149,18 +1215,15 @@ def _por_elemento(f, args: list, onde: str):
     mats = [a for a in args if isinstance(a, M.Matriz)]
     listas = [a for a in mats if a.lista]
     if listas and len(listas) != len(mats):
-        raise ErroDeCalculo(f"{onde}: faixa (ou ±) com vetor ou matriz comum não se misturam; use o índice, v_[i], "
-                            "com i uma faixa")
-    forma = (mats[0].m, mats[0].n)
-    if any((a.m, a.n) != forma for a in mats):
-        tamanhos = ", ".join(a.tamanho for a in mats)
-        raise ErroDeCalculo(f"{onde}: {'faixas' if listas else 'matrizes'} de tamanhos diferentes ({tamanhos})")
+        raise ErroDeCalculo(diz("calculo.faixa_vetor_matriz_comum_misturam", f"{onde}: faixa (ou ±) com vetor ou matriz comum não se misturam; use o índice, v_[i], "
+                            "com i uma faixa", onde=onde))
+    forma = _mesma_forma(mats, onde, bool(listas))
     elementos = [list(a.elementos()) if isinstance(a, M.Matriz) else None for a in args]
     saida = []
     for k in range(forma[0] * forma[1]):
         valor = f(*(e[k] if e is not None else a for a, e in zip(args, elementos)))
         if isinstance(valor, M.Matriz):
-            raise ErroDeCalculo(f"{onde}: cada elemento dá um vetor; aqui vale só número")
+            raise ErroDeCalculo(diz("calculo.cada_elemento_vetor_aqui_vale", f"{onde}: cada elemento dá um vetor; aqui vale só número", onde=onde))
         saida.append(_num(valor))
     nova = M.criar([saida[i * forma[1]:(i + 1) * forma[1]] for i in range(forma[0])])
     if not listas:
@@ -1176,7 +1239,7 @@ def _mais_menos(a, b):
     def dois(q):
         if q.lista == "±" and q.m * q.n == 2:
             return list(q.elementos())
-        raise ErroDeCalculo("o ± vale entre números (ou com outro ±), não com vetor, matriz nem faixa")
+        raise ErroDeCalculo(diz("calculo.vale_entre_numeros_outro_vetor", "o ± vale entre números (ou com outro ±), não com vetor, matriz nem faixa"))
     xa = dois(a) if isinstance(a, M.Matriz) else [a, a]
     xb = dois(b) if isinstance(b, M.Matriz) else [b, b]
     return M.marcar(M.criar([[_aplicar("+", xa[0], xb[0])], [_aplicar("-", xa[1], xb[1])]]), "±")
@@ -1185,7 +1248,7 @@ def _mais_menos(a, b):
 def _indice(base, args: list):
     """v_[i] e M_[i; j]; com o índice numa faixa (i := 1..3), dá a faixa dos elementos (v_[i]^2)."""
     if any(_eh_lista(a) for a in args):
-        return _por_elemento(lambda *xs: M.indice(base, list(xs)), args, "o índice")
+        return _por_elemento(lambda *xs: M.indice(base, list(xs)), args, diz("calculo.indice", "o índice"))
     return M.indice(base, args)
 
 
@@ -1201,6 +1264,65 @@ def _nomes_em(no, saida: set) -> set:
     return saida
 
 
+def _junta_a_lista(no, amb: Ambiente, nomes: set, fundo: int = 0) -> bool:
+    """Esta chamada usa a faixa de `nomes` inteira? max(x), media(x), sum(x), norma(x), e a função da folha que faz isso com o argumento dela."""
+    usam = [a for a in no.args if nomes & _nomes_em(a, set())]
+    definida = amb.nomes.get(no.nome)
+    if definida is not None:
+        f = definida[1]
+        if not isinstance(f, _Funcao) or fundo > 20:
+            return False
+        params = {p for p, a in zip(f.params, no.args) if nomes & _nomes_em(a, set())}
+        return bool(params) and any(isinstance(n, L.Chamada) and _junta_a_lista(n, f.ambiente, params, fundo + 1) for n in _nos(f.expr))
+    oficial = nome_oficial(no.nome)
+    if any(isinstance(n, L.MatrizLiteral) for a in usam for n in _nos(a)):  # det([x; 1 | 1; x]) é a matriz de cada x
+        return False
+    if oficial in ("sum", "prod"):
+        return len(no.args) == 1 and bool(usam) or len(no.args) == 3 and no.args[1] in usam
+    return bool(usam) and (oficial in E.FUNCOES or oficial in M.FUNCOES or oficial in AGREGADAS and len(no.args) == 1)
+
+
+@dataclass
+class _ParteDaFaixa:
+    """Um nome interno do se. Só consulta a faixa se o ramo for usado."""
+    ler: Callable
+
+
+_trocadas: dict = {}  # id do nó -> (o nó, as faixas, a conta trocada, as partes): a mesma conta tem de dar sempre a mesma árvore, porque várias memórias guardam pelo id dos nós
+
+
+def _da_faixa_inteira(no, amb: Ambiente, nomes: set) -> tuple:
+    """A conta com um nome no lugar de cada parte que usa a faixa inteira, e o valor desses nomes: em se(x > max(x)/2; 1; 0), o maior é o da faixa toda, e não o do x da vez."""
+    partes: dict = {}
+
+    def parte(n):
+        marca = f"⟦inteira{len(partes)}⟧"
+        partes[marca] = n
+        return L.Nome(marca)
+
+    def trocar(n, nomes):
+        if isinstance(n, tuple):
+            novo = tuple(trocar(x, nomes) for x in n)
+            return n if all(a is b for a, b in zip(novo, n)) else novo
+        if not hasattr(n, "__dataclass_fields__"):
+            return n
+        if isinstance(n, L.Indice) and isinstance(n.base, L.Nome) and n.base.nome in nomes:
+            # x_[x-1] usa a faixa como base e o valor corrente no índice.
+            return L.Indice(parte(n.base), trocar(n.args, nomes))
+        if isinstance(n, L.Chamada):
+            if nomes and _junta_a_lista(n, amb, nomes):
+                return parte(n)
+            if n.nome not in amb.nomes and nome_oficial(n.nome) in {**_COM_VARIAVEL, "resolver": 0}:  # a letra da integral ou da soma é outra
+                nomes = nomes - {a.nome for a in n.args[:2] if isinstance(a, L.Nome)}
+        mudou = {c: v for c in n.__dataclass_fields__ if (v := trocar(getattr(n, c), nomes)) is not getattr(n, c)}
+        return dataclasses.replace(n, **mudou) if mudou else n
+
+    guardada = _trocadas.get(id(no))
+    if guardada is None or guardada[0] is not no or guardada[1] != nomes:
+        guardada = _trocadas[id(no)] = (no, frozenset(nomes), trocar(no, frozenset(nomes)), partes)
+    return guardada[2], guardada[3]
+
+
 def _se_por_elemento(no, amb: Ambiente, locais: dict):
     """se(condição; a; b) com faixa na condição: a conta inteira do se é feita valor a valor (o lado que não vale não
     é calculado, então se(x <> 0; 1/x; 0) não divide por zero)."""
@@ -1210,25 +1332,61 @@ def _se_por_elemento(no, amb: Ambiente, locais: dict):
         if _eh_lista(valor):
             faixas[nome] = valor
     if not faixas:
-        raise ErroDeCalculo("a condição do se dá vários valores: use uma variável de faixa nela")
+        raise ErroDeCalculo(diz("calculo.condicao_varios_valores_use_variavel", "a condição do se dá vários valores: use uma variável de faixa nela"))
+    no, inteiras = _da_faixa_inteira(no, amb, set(faixas))
     nomes = list(faixas)
-    return _por_elemento(lambda *xs: avaliar_grandeza(no, amb, {**locais, **dict(zip(nomes, xs))}),
-                         [faixas[n] for n in nomes], "o se")
+    ambiente = amb.copia() if inteiras else amb
+    if inteiras:
+        ambiente.medidas = amb.medidas  # mesma região, inclusive quando uma parte usa a faixa inteira
+    posicao = -1
+
+    @cache
+    def inteira(marca):
+        expr = inteiras[marca]
+        valor = _operando(expr, amb, locais)
+        if isinstance(expr, L.Nome) or not _eh_lista(valor):
+            return valor
+        # f(x) pode combinar x e max(x) e devolver outra faixa.
+        _mesma_forma([faixas[nomes[0]], valor], "o se", True)
+        return list(valor.elementos())
+
+    def ler(marca):
+        valor = inteira(marca)
+        return valor[posicao] if isinstance(valor, list) else valor
+
+    for marca in inteiras:
+        ambiente.nomes[marca] = (marca, _ParteDaFaixa(lambda m=marca: ler(m)))
+
+    def um(*xs):
+        nonlocal posicao
+        posicao += 1
+        return avaliar_grandeza(no, ambiente, {**locais, **dict(zip(nomes, xs))})
+
+    return _por_elemento(um, [faixas[n] for n in nomes], "o se")
+
+
+_X_DAS_RAIZES = sp.Symbol("x_raizes")
+
+
+class _NaoPolinomio(Exception):
+    """O x de raizes() num denominador, ou dentro de ln, exp...: (x-13)^2/(x-13) se simplifica num polinômio, mas a conta escrita não existe em 13."""
 
 
 def _valor_divisor(v):
     """Conferir antes da divisão e de uma potência negativa."""
+    if _X_DAS_RAIZES in v.free_symbols:
+        raise _NaoPolinomio
     if v.is_Rational and v:
         return v
     v = D.reduzir(v)
     if v.is_zero:
-        raise ErroDeCalculo("divisão por zero")
+        raise ErroDeCalculo(diz("calculo.divisao_zero_2", "divisão por zero"))
     if not v.free_symbols and not v.is_Rational:
         if v.is_zero is None or (v.is_Float and v._prec < 2):
             if D.nulo(v):
-                raise ErroDeCalculo("divisão por zero")
+                raise ErroDeCalculo(diz("calculo.divisao_zero_2", "divisão por zero"))
             if v.has(sp.Float) or D.separar(v) is None:
-                raise DominioIncerto("Não foi possível distinguir o divisor de zero. Simplifique a expressão.")
+                raise DominioIncerto(diz("calculo.nao_possivel_distinguir_divisor_zero", "Não foi possível distinguir o divisor de zero. Simplifique a expressão."))
         if v.is_Add and not v.has(sp.Float):
             # Conhecer o sinal não basta para formar o recíproco. Se a avaliação
             # normal não conservar as casas pedidas, refazer a diferença antes.
@@ -1237,7 +1395,7 @@ def _valor_divisor(v):
             except sp.PrecisionExhausted:
                 v = D.separar(v)
                 if v is None:
-                    raise DominioIncerto("Não foi possível confirmar o divisor. Simplifique a expressão.")
+                    raise DominioIncerto(diz("calculo.nao_possivel_confirmar_divisor_simplifique", "Não foi possível confirmar o divisor. Simplifique a expressão."))
     return v
 
 
@@ -1287,27 +1445,27 @@ def _aplicar(op: str, a, b):
     if op == "±":
         return _mais_menos(a, b)
     if _eh_lista(a) or _eh_lista(b):  # faixa e ± fazem a conta valor a valor
-        return _por_elemento(lambda x, y: _aplicar(op, x, y), [a, b], f"a conta {op}")
+        return _por_elemento(lambda x, y: _aplicar(op, x, y), [a, b], diz("calculo.conta", f"a conta {op}", op=op))
     if op in L.COMPARACOES:
         if isinstance(a, M.Matriz) or isinstance(b, M.Matriz):
-            raise ErroDeCalculo("vetor e matriz não se comparam com < > ≤ ≥ = ≠ (compare os elementos)")
+            raise ErroDeCalculo(diz("calculo.nao_vetor_matriz_comparam_compare", "vetor e matriz não se comparam com < > ≤ ≥ = ≠ (compare os elementos)"))
         return _comparar(op, a, b)
     a, b = _num(a), _num(b)
     if isinstance(a, M.Matriz) or isinstance(b, M.Matriz):
         if op == "^":
             if isinstance(b, M.Matriz):
-                raise ErroDeCalculo("o expoente não pode ser um vetor nem uma matriz")
+                raise ErroDeCalculo(diz("calculo.nao_expoente_pode_vetor_nem", "o expoente não pode ser um vetor nem uma matriz"))
             if a.vetor and a.m != a.n:
-                raise ErroDeCalculo("vetor não se eleva a potência: para o produto escalar use v·v; para elevar cada "
-                                    "elemento, use uma faixa (i := 1..n e v_[i]^2)")
+                raise ErroDeCalculo(diz("calculo.nao_vetor_eleva_potencia_produto", "vetor não se eleva a potência: para o produto escalar use v·v; para elevar cada "
+                                    "elemento, use uma faixa (i := 1..n e v_[i]^2)"))
             return M.potencia(a, b)
         if op == "∠":
-            raise ErroDeCalculo("a forma polar r∠θ é de números, não de matrizes")
+            raise ErroDeCalculo(diz("calculo.forma_polar_numeros_matrizes", "a forma polar r∠θ é de números, não de matrizes"))
         return M.operar(op, a, b)
     if op == "∠":  # r∠θ = r·e^(iθ)
-        t = _sem_unidade(b, "o ângulo da forma polar")
+        t = _sem_unidade(b, diz("calculo.angulo_forma_polar", "o ângulo da forma polar"))
         if eh_complexo(t) or eh_complexo(a.valor):
-            raise ErroDeCalculo("r∠θ: o módulo e o ângulo são números reais")
+            raise ErroDeCalculo(diz("calculo.modulo_angulo_numeros_reais", "r∠θ: o módulo e o ângulo são números reais"))
         return U.Grandeza(compactar(a.valor * sp.exp(sp.I * t)), a.dims, avisos=a.avisos | b.avisos)
     if op == "×":  # entre números, × é o produto de sempre
         op = "*"
@@ -1321,22 +1479,24 @@ def _aplicar(op: str, a, b):
         return a / _divisor(b)
     if op == "^":
         if b.valor.is_zero and a.valor.is_zero:  # nesta ordem: o sinal da base pode custar caro
-            raise ErroDeCalculo("0^0 não tem valor definido")
+            raise ErroDeCalculo(diz("calculo.nao_0_0_valor_definido", "0^0 não tem valor definido"))
+        if b.valor.is_zero and _X_DAS_RAIZES in a.valor.free_symbols and (bases := getattr(_relogio, "bases_a_zero", None)) is not None:
+            bases.append(a.valor)
         if b.valor.is_negative:
             a = _divisor(a)
         q = _potencia_longa(a, b) or _potencia_de_soma(a, b) or a ** b
         return U.Grandeza(compactar(q.valor), q.dims, q.absoluta, q.escala, q.avisos)
-    raise ErroDeCalculo(f"operação que o motor não conhece: {op}")
+    raise ErroDeCalculo(diz("calculo.operacao_motor_conhece", f"operação que o motor não conhece: {op}", op=op))
 
 
 def _texto_na_conta(op: str, a, b):
     """dois textos se comparam com == (≡) e <> (no se); o resto dá erro claro."""
     if op in ("==", "<>"):
         if not (isinstance(a, T.Texto) and isinstance(b, T.Texto)):
-            raise ErroDeCalculo("texto só se compara com texto (para o número escrito num texto, use numero(t))")
+            raise ErroDeCalculo(diz("calculo.texto_so_compara_texto_numero", "texto só se compara com texto (para o número escrito num texto, use numero(t))"))
         return VERDADE if (a.texto == b.texto) == (op == "==") else FALSO
     if op in L.COMPARACOES:
-        raise ErroDeCalculo("textos se comparam com == (≡) e <>, não com < > ≤ ≥")
+        raise ErroDeCalculo(diz("calculo.textos_comparam", "textos se comparam com == (≡) e <>, não com < > ≤ ≥"))
     raise ErroDeCalculo(TEXTO_NA_CONTA)
 
 
@@ -1360,20 +1520,20 @@ def _verdade(q: U.Grandeza, onde: str, no, locais: dict) -> bool:
     if _booleana(q):
         return q.valor == sp.true
     if isinstance(q, T.Texto):
-        raise ErroDeCalculo(f"{onde} pede uma comparação ou um número, não um texto (compare: t == \"sim\")")
+        raise ErroDeCalculo(diz("calculo.pede_comparacao_numero_texto_compare", f"{onde} pede uma comparação ou um número, não um texto (compare: t == \"sim\")", onde=onde))
     if isinstance(q, M.Matriz):
-        raise ErroDeCalculo(f"{onde} pede uma comparação ou um número, não um vetor nem uma matriz")
+        raise ErroDeCalculo(diz("calculo.pede_comparacao_numero_vetor_nem", f"{onde} pede uma comparação ou um número, não um vetor nem uma matriz", onde=onde))
     if not q.sem_dimensao:
-        raise U.ErroDeUnidade(f"{onde} pede uma comparação ou um número sem unidade")
+        raise U.ErroDeUnidade(diz("calculo.pede_comparacao_numero_sem_unidade", f"{onde} pede uma comparação ou um número sem unidade", onde=onde))
     if eh_complexo(q.valor):
-        raise ErroDeCalculo(f"{onde} pede um número real, e não aceita número complexo")
+        raise ErroDeCalculo(diz("calculo.pede_numero_real_aceita_numero", f"{onde} pede um número real, e não aceita número complexo", onde=onde))
     return confirmar.verdade(no, locais, q.valor, lambda: VERDADE if _decidir_sinal(q.valor) != 0 else FALSO)
 
 
 def _mesmas(args: list, nome: str) -> tuple:
     dims = args[0].dims
     if any(a.dims != dims for a in args[1:]):
-        raise U.ErroDeUnidade(f"{nome}: os valores têm unidades que não combinam")
+        raise U.ErroDeUnidade(diz("calculo.valores_unidades_combinam", f"{nome}: os valores têm unidades que não combinam", nome=nome))
     return dims
 
 
@@ -1417,8 +1577,23 @@ def _modulo(v):
                 break
         else:
             if imaginarias:
-                return sp.sqrt(sp.Add(*reais) ** 2 + sp.Add(*imaginarias) ** 2)
-    return sp.Abs(v)
+                return D.potencia(sp.Add(*reais) ** 2 + sp.Add(*imaginarias) ** 2, sp.S.Half)
+    if not v.is_number or v.is_real:
+        if v.is_real and D.trigonometrica_exata(v):
+            return -v if _decidir_sinal(v) < 0 else v
+        return sp.Abs(v)
+    # Uma rotação exp(iθ) conserva o módulo. Removê-la antes de decompor
+    # evita deixar produtos de fases dentro de re() e im() na releitura exata.
+    if (v.is_Mul or v.func is sp.exp) and not v.has(sp.Float):
+        fatores = sp.Mul.make_args(v)
+        sem_fase = [t for t in fatores if not (t.func is sp.exp and t.args[0].is_imaginary)]
+        if len(sem_fase) < len(fatores):
+            return _modulo(sp.Mul(*sem_fase))
+    # Em fasores, expandir z·conj(z) antes de separar os eixos pode
+    # deixar uma parte imaginária residual no módulo. Como em hypot,
+    # somar os quadrados das componentes sem arredondar nenhuma delas.
+    real, imag = partes(v)
+    return D.potencia(real ** 2 + imag ** 2, sp.S.Half)
 
 
 def _chamar_pronta(escrito: str, oficial: str, fn, args: list) -> U.Grandeza:
@@ -1430,39 +1605,48 @@ def _chamar_pronta(escrito: str, oficial: str, fn, args: list) -> U.Grandeza:
     if oficial in SO_REAIS and any(eh_complexo(v) for v in vals):
         if oficial in ("round", "floor", "ceil", "trunc", "mround", "div"):
             raise ErroDeCalculo(SEM_COMPLEXO_ARREDONDAR)
-        raise ErroDeCalculo(f"{escrito} não aceita número complexo")
+        raise ErroDeCalculo(diz("calculo.nao_aceita_numero_complexo", f"{escrito} não aceita número complexo", escrito=escrito))
     if oficial in ("Re", "Im", "conj", "ret"):
         return U.Grandeza(fn(vals[0]), args[0].dims, avisos=avisos)
     if oficial in ("arg", "sign", "abs") and vals[0].is_Add and vals[0].is_number and not vals[0].has(sp.Float) and vals[0].is_real:
         s = D.sinal(vals[0])  # na releitura a diferença ainda é exata
         if s is None:
-            raise DominioIncerto("Não foi possível confirmar o sinal do valor. Simplifique a expressão.")
+            raise DominioIncerto(diz("calculo.nao_possivel_confirmar_sinal_valor", "Não foi possível confirmar o sinal do valor. Simplifique a expressão."))
         if s and oficial != "arg":
             return U.Grandeza(sp.Integer(s), avisos=avisos) if oficial == "sign" else U.Grandeza(vals[0] * s, args[0].dims, avisos=avisos)
         if s:
             return U.Grandeza(sp.S.Zero if s > 0 else sp.pi, avisos=avisos)
     if oficial == "arg":
         if vals[0].is_zero:
-            raise ErroDeCalculo("o ângulo de zero não existe")
+            raise ErroDeCalculo(diz("calculo.angulo_zero_existe", "o ângulo de zero não existe"))
         return U.Grandeza(sp.arg(vals[0]), avisos=avisos)
     if oficial == "polar":
         if len(args) == 2:
-            t = _sem_unidade(args[1], "o ângulo do polar")
+            t = _sem_unidade(args[1], diz("calculo.angulo_polar", "o ângulo do polar"))
             if eh_complexo(t) or eh_complexo(vals[0]):
-                raise ErroDeCalculo("polar(r; θ): o módulo e o ângulo são números reais")
+                raise ErroDeCalculo(diz("calculo.polar_modulo_angulo_numeros_reais", "polar(r; θ): o módulo e o ângulo são números reais"))
             return U.Grandeza(vals[0] * sp.exp(sp.I * t), args[0].dims, avisos=avisos)
         return U.Grandeza(vals[0], args[0].dims, avisos=avisos)
     if oficial == "abs":
         return U.Grandeza(_modulo(vals[0]), args[0].dims, avisos=avisos)
     if oficial == "sqrt":
-        return U.Grandeza(sp.sqrt(vals[0]), tuple(x / 2 for x in args[0].dims), avisos=avisos)
+        return U.Grandeza(D.potencia(vals[0], sp.S.Half), tuple(x / 2 for x in args[0].dims), avisos=avisos)
     if oficial == "root":
-        n = _sem_unidade(args[1], "o índice da raiz")
+        n = _sem_unidade(args[1], diz("calculo.indice_raiz", "o índice da raiz"))
         if not args[0].sem_dimensao and not n.is_Integer:
-            raise U.ErroDeUnidade("raiz de grandeza com unidade: o índice é um número inteiro")
+            raise U.ErroDeUnidade(diz("calculo.raiz_grandeza_unidade_indice_numero", "raiz de grandeza com unidade: o índice é um número inteiro"))
         if not n.is_Rational and vals[0].is_negative and confirmar.perto_de_inteiro(n):
-            raise DominioIncerto("root: não foi possível provar que a ordem da raiz é um número inteiro. Escreva a ordem direto, como em root(-8; 3).")
-        return U.Grandeza(sp.real_root(vals[0], n), tuple(x / n for x in args[0].dims), avisos=avisos)
+            raise DominioIncerto(diz("calculo.nao_root_possivel_provar_ordem", "root: não foi possível provar que a ordem da raiz é um número inteiro. Escreva a ordem direto, como em root(-8; 3)."))
+        if n.is_Integer and n != 0 and D.trigonometrica_exata(vals[0]):
+            v = vals[0]
+            if n.is_odd and v.is_real:
+                sinal = _decidir_sinal(v)
+                raiz = -D.potencia(-v, 1/n) if sinal < 0 else D.potencia(v, 1/n)
+            else:
+                raiz = D.potencia(v, 1/n)
+        else:
+            raiz = sp.real_root(vals[0], n)
+        return U.Grandeza(raiz, tuple(x / n for x in args[0].dims), avisos=avisos)
     if oficial in ("max", "min", "mod"):
         dims = _mesmas(args, escrito)
         if oficial == "mod":
@@ -1470,7 +1654,7 @@ def _chamar_pronta(escrito: str, oficial: str, fn, args: list) -> U.Grandeza:
         return U.Grandeza(_extremo(fn, vals, oficial == "max"), dims, avisos=avisos)
     if oficial in ("hypot", "mround"):
         dims = _mesmas(args, escrito)
-        valor = sp.sqrt(sum(v ** 2 for v in vals)) if oficial == "hypot" else _mround(vals[0], vals[1])
+        valor = D.potencia(sum(v ** 2 for v in vals), sp.S.Half) if oficial == "hypot" else _mround(vals[0], vals[1])
         return U.Grandeza(valor, dims, avisos=avisos)
     if oficial == "div":
         _mesmas(args, escrito)  # div(7 [m]; 2 [m]) = 3, sem unidade
@@ -1482,11 +1666,22 @@ def _chamar_pronta(escrito: str, oficial: str, fn, args: list) -> U.Grandeza:
         return U.Grandeza(sp.sign(vals[0]), avisos=avisos)
     for a in args:
         _sem_unidade(a, escrito)
-    return U.Grandeza(fn(*vals), avisos=avisos)
+    v = fn(*vals)
+    if oficial in ("tan", "cot", "sec", "csc") and v.has(sp.tan, sp.cot, sp.sec, sp.csc):
+        x = vals[0]
+        if x.is_number and x.is_real and not x.has(sp.Float):
+            # Nas razões de constantes, o sinal inferido em baixa precisão pode fazer
+            # Abs e sqrt(v²) eliminarem o módulo antes da avaliação numérica.
+            # Seno e cosseno usam a redução de argumento adaptativa de evalf.
+            # Conservar a razão exata também nas releituras de comparações e ramos.
+            numerador = sp.sin(x) if oficial == "tan" else sp.cos(x) if oficial == "cot" else sp.S.One
+            denominador = sp.cos(x) if oficial in ("tan", "sec") else sp.sin(x)
+            v = numerador / denominador
+    return U.Grandeza(v, avisos=avisos)
 
 
-SEM_COMPLEXO_COMPARAR = ("número complexo não se compara com < > ≤ ≥ (só = e ≠; para a ordem, compare abs(z), Re(z) "
-                         "ou Im(z))")
+SEM_COMPLEXO_COMPARAR = (diz("calculo.nao_numero_complexo_compara_so", "número complexo não se compara com < > ≤ ≥ (só = e ≠; para a ordem, compare abs(z), Re(z) "
+                         "ou Im(z))"))
 
 
 # Só a derivada exata usa este símbolo. Em cada lado ele tende a zero por valores positivos.
@@ -1518,7 +1713,7 @@ def _sinal_lateral(expr):
             return 1
         if produto.is_negative:
             return -1
-    raise _Inconclusivo("o resultado da derivada é inconclusivo porque a condição pode mudar perto do ponto")
+    raise _Inconclusivo(diz("calculo.resultado_derivada_inconclusivo_porque_condicao", "o resultado da derivada é inconclusivo porque a condição pode mudar perto do ponto"))
 
 
 def _decidir_sinal(diferenca):
@@ -1532,7 +1727,7 @@ def _decidir_sinal(diferenca):
         diferenca = diferenca.subs(_H_LATERAL, celula[1])
     sinal = D.sinal(diferenca)
     if sinal is None:
-        raise DominioIncerto("Não foi possível decidir a comparação. Simplifique a condição.")
+        raise DominioIncerto(diz("calculo.nao_possivel_decidir_comparacao_simplifique", "Não foi possível decidir a comparação. Simplifique a condição."))
     return sinal
 
 
@@ -1551,7 +1746,11 @@ def _sinal_da_diferenca(a, b):
 def _comparar(op: str, a: U.Grandeza, b: U.Grandeza) -> U.Grandeza:
     a, b = _num(a), _num(b)  # (a > b) ≡ (c > d) compara os dois valores lógicos
     if a.dims != b.dims:
-        raise U.ErroDeUnidade("comparação entre valores com unidades que não combinam")
+        raise U.ErroDeUnidade(diz("calculo.comparacao_entre_valores_unidades_combinam", "comparação entre valores com unidades que não combinam"))
+    for texto in U.comparaveis(a, b):  # o 1 ou o 0 não leva aviso de unidade: quem o leva é a linha, também pelo `se`
+        confirmar.ressalva(texto)
+    if a.valor.has(sp.zoo, sp.nan) or b.valor.has(sp.zoo, sp.nan):  # tan(π/2) > 1
+        raise ErroDeCalculo(diz("calculo.nao_resultado_numero_finito", "o resultado não é um número finito"))
     if eh_complexo(a.valor) or eh_complexo(b.valor):
         # igualdade e diferença valem para complexos; a ordem, não
         if op not in ("==", "<>"):
@@ -1637,8 +1836,8 @@ def _somatorio(no, amb: Ambiente, locais: dict) -> U.Grandeza:
             return _acumular(no, v.elementos(), amb, locais)
         return _acumular(no, [v], amb, locais)
     if len(no.args) not in (3, 4) or not isinstance(no.args[0], L.Nome):
-        raise ErroDeCalculo(f"{no.nome} pede (índice; início; fim; expressão), (índice; faixa; expressão) ou "
-                            "(vetor)")
+        raise ErroDeCalculo(diz("calculo.pede_indice_inicio_fim_expressao", f"{no.nome} pede (índice; início; fim; expressão), (índice; faixa; expressão) ou "
+                            "(vetor)", nome=no.nome))
     indice = no.args[0].nome
     if len(no.args) == 3:
         if isinstance(no.args[1], L.Faixa):
@@ -1654,7 +1853,7 @@ def _somatorio(no, amb: Ambiente, locais: dict) -> U.Grandeza:
                 except DominioIncerto:
                     pass
             if not isinstance(v, M.Matriz):
-                raise ErroDeCalculo(f"{no.nome}(i; faixa; corpo): o i percorre uma faixa (1..10) ou um vetor")
+                raise ErroDeCalculo(diz("calculo.faixa_corpo_percorre_faixa_1", f"{no.nome}(i; faixa; corpo): o i percorre uma faixa (1..10) ou um vetor", nome=no.nome))
             percurso = v.elementos()
         termos = (avaliar_grandeza(corpo, amb, {**locais, indice: x}) for x in percurso)
         return _acumular(no, termos, amb, locais)
@@ -1662,12 +1861,12 @@ def _somatorio(no, amb: Ambiente, locais: dict) -> U.Grandeza:
     if si or sf:
         achado = curto.guardado(no, locais)
         return achado if achado is not None else curto.encaixar(no, locais, _serie(no, amb, locais, si, sf), lambda: _serie(no, amb, locais, si, sf), uma_conta=True)
-    ini = _sem_unidade(_inteiro_de(no.args[1], amb, locais), "o limite do somatório")
-    fim = _sem_unidade(_inteiro_de(no.args[2], amb, locais), "o limite do somatório")
+    ini = _sem_unidade(_inteiro_de(no.args[1], amb, locais), diz("calculo.limite_somatorio", "o limite do somatório"))
+    fim = _sem_unidade(_inteiro_de(no.args[2], amb, locais), diz("calculo.limite_somatorio", "o limite do somatório"))
     if not (ini.is_Integer and fim.is_Integer):
-        raise ErroDeCalculo("os limites do somatório e do produtório são números inteiros")
+        raise ErroDeCalculo(diz("calculo.limites_somatorio_produtorio_numeros_inteiros", "os limites do somatório e do produtório são números inteiros"))
     if fim - ini + 1 > MAX_TERMOS:
-        raise ErroDeCalculo(f"termos demais (mais de {MAX_TERMOS})")
+        raise ErroDeCalculo(diz("calculo.termos_demais", f"termos demais (mais de {MAX_TERMOS})", MAX_TERMOS=MAX_TERMOS))
     indices = range(int(ini), int(fim) + 1)
     termos = (avaliar_grandeza(corpo, amb, {**locais, indice: U.pura(sp.Integer(k))}) for k in indices)
     return _acumular(no, termos, amb, locais)
@@ -1685,25 +1884,25 @@ def _valores_faixa(no, amb: Ambiente, locais: dict) -> tuple:
             continue
         q = confirmar.inteiro(x, _num(avaliar_grandeza(x, amb, locais)), amb, locais)
         if isinstance(q, M.Matriz):
-            raise ErroDeCalculo("os limites da faixa são números, não vetores")
+            raise ErroDeCalculo(diz("calculo.limites_faixa_numeros_vetores", "os limites da faixa são números, não vetores"))
         if q.absoluta:
-            raise U.ErroDeUnidade("faixa de temperatura em °C ou °F: use K ou Δ°C")
+            raise U.ErroDeUnidade(diz("calculo.faixa_temperatura_use", "faixa de temperatura em °C ou °F: use K ou Δ°C"))
         if eh_complexo(q.valor):
-            raise ErroDeCalculo("a faixa vai de um número real a outro, sem complexo")
+            raise ErroDeCalculo(diz("calculo.faixa_vai_numero_real_outro", "a faixa vai de um número real a outro, sem complexo"))
         partes_.append(q)
     dims = {q.dims for q in partes_ if q is not None and not (q.sem_dimensao and q.valor.is_zero)}
     if len(dims) > 1:
-        raise U.ErroDeUnidade("os valores da faixa têm unidades que não combinam")
+        raise U.ErroDeUnidade(diz("calculo.valores_faixa_unidades_combinam", "os valores da faixa têm unidades que não combinam"))
     dims = next(iter(dims)) if dims else U.SEM
     a, s, b = (None if q is None else q.valor for q in partes_)
     if s is None:
         if dims != U.SEM:
-            raise U.ErroDeUnidade("faixa com unidade pede o passo: 0 [m]; 0,5 [m]..2 [m]")
+            raise U.ErroDeUnidade(diz("calculo.faixa_unidade_pede_passo_0", "faixa com unidade pede o passo: 0 [m]; 0,5 [m]..2 [m]"))
         passo = sp.Integer(1) if sp.N(b - a, precisao()) >= 0 else sp.Integer(-1)
     else:
         passo = compactar(s - a)
         if passo.is_zero or sp.N(passo, precisao()) == 0:
-            raise ErroDeCalculo("o passo da faixa não pode ser zero (o segundo valor é igual ao primeiro)")
+            raise ErroDeCalculo(diz("calculo.passo_faixa_pode_zero_segundo", "o passo da faixa não pode ser zero (o segundo valor é igual ao primeiro)"))
     razao = compactar((b - a) / passo)
     if razao.is_Rational:
         n = int(sp.floor(razao)) + 1
@@ -1711,9 +1910,9 @@ def _valores_faixa(no, amb: Ambiente, locais: dict) -> tuple:
         r = sp.N(razao, precisao())
         n = int(sp.floor(r + sp.Float("1e-20", precisao()))) + 1
     if n < 1:
-        raise ErroDeCalculo("o passo da faixa vai para o lado errado: do início, ele se afasta do fim")
+        raise ErroDeCalculo(diz("calculo.passo_faixa_vai_lado_errado", "o passo da faixa vai para o lado errado: do início, ele se afasta do fim"))
     if n > MAX_TERMOS:
-        raise ErroDeCalculo(f"faixa com valores demais (mais de {MAX_TERMOS})")
+        raise ErroDeCalculo(diz("calculo.faixa_valores_demais", f"faixa com valores demais (mais de {MAX_TERMOS})", MAX_TERMOS=MAX_TERMOS))
     return [compactar(a + k * passo) for k in range(n)], dims
 
 
@@ -1771,27 +1970,28 @@ def _serie(no, amb: Ambiente, locais: dict, si: int, sf: int) -> U.Grandeza:
     """Σ e Π com limite infinito: primeiro o SymPy exato (Σ 1/n² = π²/6), depois o mpmath (nsum e nprod)."""
     nome, indice, corpo = no.nome, no.args[0].nome, no.args[3]
     if si == 1 or sf == -1:
-        raise ErroDeCalculo(f"o {'somatório' if nome == 'sum' else 'produtório'} vai de um limite menor a um maior: "
-                            "de −∞ ou de um número, até um número ou ∞")
+        raise ErroDeCalculo(diz("calculo.limites_ao_contrario." + ("somatorio" if nome == "sum" else "produtorio"),
+                                f"o {'somatório' if nome == 'sum' else 'produtório'} vai de um limite menor a um maior: "
+                                "de −∞ ou de um número, até um número ou ∞"))
     limites = []
     for sinal, arg in ((si, no.args[1]), (sf, no.args[2])):
         if sinal:
             limites.append(sinal * sp.oo)
             continue
-        v = _sem_unidade(_inteiro_de(arg, amb, locais), "o limite do somatório")
+        v = _sem_unidade(_inteiro_de(arg, amb, locais), diz("calculo.limite_somatorio", "o limite do somatório"))
         if not v.is_Integer:
-            raise ErroDeCalculo("os limites do somatório e do produtório são números inteiros")
+            raise ErroDeCalculo(diz("calculo.limites_somatorio_produtorio_numeros_inteiros", "os limites do somatório e do produtório são números inteiros"))
         limites.append(v)
     amostra = next((v for v in limites if v.is_finite), sp.Integer(0))
 
     def termo(k) -> U.Grandeza:
         q = _num(avaliar_grandeza(corpo, amb, {**locais, indice: U.pura(k)}))
         if isinstance(q, M.Matriz):
-            raise ErroDeCalculo("a série infinita soma números, não vetores")
+            raise ErroDeCalculo(diz("calculo.serie_infinita_soma_numeros_vetores", "a série infinita soma números, não vetores"))
         return q
     dims = termo(amostra).dims
     if nome == "prod" and dims != U.SEM:
-        raise U.ErroDeUnidade("o produtório infinito pede termos sem unidade")
+        raise U.ErroDeUnidade(diz("calculo.produtorio_infinito_pede_termos_sem", "o produtório infinito pede termos sem unidade"))
     k = sp.Symbol(indice, integer=True)
     from . import serie
     serie.conferir_termos(corpo, k, lambda no: _num(avaliar_grandeza(no, amb, {**locais, indice: U.pura(k)})).valor, lambda n: termo(sp.Integer(n)),
@@ -1814,7 +2014,7 @@ def _serie(no, amb: Ambiente, locais: dict, si: int, sf: int) -> U.Grandeza:
     b = mpmath.mpf(int(limites[1])) if limites[1].is_finite else mpmath.inf
 
     def f(x):
-        return _para_mp(termo(sp.Integer(int(x))).valor, "a série")
+        return _para_mp(termo(sp.Integer(int(x))).valor, diz("calculo.serie", "a série"))
     from . import serie
     if simbolico is None and dims == U.SEM:  # o fatorial do motor só aceita número; o da seta fica em letras
         from .simbolico import _Conversor, grandeza_para_sympy
@@ -1851,7 +2051,7 @@ def _serie(no, amb: Ambiente, locais: dict, si: int, sf: int) -> U.Grandeza:
                 if 0 < primeiros[-1] < mpmath.mpf(10) ** -200:  # 1/2^(2^k): o termo 100 nem cabe na memória
                     break
                 if primeiros[-1] > mpmath.mpf(10) ** 5000:  # 2^(2^k)
-                    raise ValueError("os termos crescem sem limite")
+                    raise ValueError(diz("calculo.termos_crescem_sem_limite", "os termos crescem sem limite"))
         e = mpmath.frexp(max(primeiros))[1] if primeiros and max(primeiros) else 0
 
         def g(x):
@@ -1869,7 +2069,7 @@ def _serie(no, amb: Ambiente, locais: dict, si: int, sf: int) -> U.Grandeza:
         if exato is not None and not ruim and mpmath.isfinite(valor):
             if serie.bate(exato, valor):
                 return U.Grandeza(compactar(exato), dims)
-            raise ErroDeCalculo("a forma fechada e a soma direta desta série deram valores diferentes: confira à mão")
+            raise ErroDeCalculo(diz("calculo.forma_fechada_soma_direta_desta", "a forma fechada e a soma direta desta série deram valores diferentes: confira à mão"))
         confirmar.ressalva(serie.SEM_PROVA)
     except (ValueError, ZeroDivisionError, ArithmeticError):
         ruim, valor = True, None
@@ -1877,7 +2077,7 @@ def _serie(no, amb: Ambiente, locais: dict, si: int, sf: int) -> U.Grandeza:
         confirmar.ressalva(serie.SEM_PROVA)
         return U.Grandeza(compactar(exato), dims)
     if ruim or valor is None or not mpmath.isfinite(valor):
-        raise ErroDeCalculo("a série não convergiu (ou converge devagar demais para o cálculo numérico)")
+        raise ErroDeCalculo(diz("calculo.nao_serie_convergiu_converge_devagar", "a série não convergiu (ou converge devagar demais para o cálculo numérico)"))
     return U.Grandeza(_de_mp(valor), dims)
 
 
@@ -1885,8 +2085,8 @@ def _serie(no, amb: Ambiente, locais: dict, si: int, sf: int) -> U.Grandeza:
 
 ORCAMENTO_NUMERICO = 25.0  # segundos de processador por derivada ou integral numérica (a de fora; as de dentro usam o mesmo)
 NA_PAREDE = 28.0  # e segundos de relógio: com o computador muito ocupado, a resposta ainda sai antes do prazo da linha (prazo.PRAZO_PADRAO)
-TEMPO_ESGOTADO = ("inconclusivo (tempo esgotado). O tempo de cálculo e conferência é de até {:g} s. Divida o "
-                  "intervalo em partes ou simplifique a expressão")
+TEMPO_ESGOTADO = Molde("calculo.inconclusivo_tempo_esgotado_tempo_calculo", "inconclusivo (tempo esgotado). O tempo de cálculo e conferência é de até {:g} s. Divida o "
+                  "intervalo em partes ou simplifique a expressão", "valor")
 _relogio = threading.local()  # o fim do orçamento da conta numérica em andamento, por linha de execução
 _releitura = threading.local()  # o fim do prazo da releitura sem arredondar, por linha de execução
 
@@ -1910,8 +2110,8 @@ def dps_numerico() -> int:
     return precisao() + DPS_NUMERICO - PRECISAO
 
 
-_USO = {"derivada": "derivada(expressão; x; x0)", "integral": "integral(expressão; x; a; b)",
-        "resolver": "resolver(f(x) = g(x); x; chute)"}
+_USO = {"derivada": diz("calculo.uso.derivada", "derivada(expressão; x; x0)"), "integral": diz("calculo.uso.integral", "integral(expressão; x; a; b)"),
+        "resolver": diz("calculo.uso.resolver", "resolver(f(x) = g(x); x; chute)")}
 
 
 def _dps() -> int:
@@ -1921,9 +2121,9 @@ def _dps() -> int:
 def _para_mp(valor, onde: str):
     v = sp.N(valor, _dps())
     if v.has(sp.zoo, sp.oo, -sp.oo, sp.nan):
-        raise ErroDeCalculo(f"{onde}: a expressão não tem valor finito num dos pontos")
+        raise ErroDeCalculo(diz("calculo.nao_expressao_valor_finito_num", f"{onde}: a expressão não tem valor finito num dos pontos", onde=onde))
     if not v.is_real:
-        raise ErroDeCalculo(f"{onde}: a expressão não dá número real num dos pontos")
+        raise ErroDeCalculo(diz("calculo.nao_expressao_numero_real_num", f"{onde}: a expressão não dá número real num dos pontos", onde=onde))
     return mpmath.mpf(sp.Float(v, _dps())._mpf_)
 
 
@@ -1950,13 +2150,13 @@ class _FuncaoNumerica:
         if self.origem:
             # no zero do eixo deslocado sobrava a fração exata, e (1/2)^(10^7) exato toma minutos
             valor = sp.Float(valor + self.origem, _dps()) if isinstance(valor, sp.Number) else valor + self.origem
-        q = _num(avaliar_grandeza(self.corpo, self.amb, {**self.locais, self.variavel: U.Grandeza(valor, self.dims_x)}))
+        q = _num(avaliar_grandeza(self.corpo, self.amb, {**self.locais, self.variavel: U.Grandeza(valor, self.dims_x, papel=U.VARIAVEL)}))
         if isinstance(q, M.Matriz):
-            raise ErroDeCalculo(f"{self.onde}: a expressão dá um vetor ou uma matriz, e aqui vale só número")
+            raise ErroDeCalculo(diz("calculo.expressao_vetor_matriz_aqui_vale", f"{self.onde}: a expressão dá um vetor ou uma matriz, e aqui vale só número", onde=self.onde))
         if self.dims is None:
             self.dims = q.dims
         elif q.dims != self.dims:
-            raise U.ErroDeUnidade(f"{self.onde}: a unidade da expressão muda de um ponto para outro")
+            raise U.ErroDeUnidade(diz("calculo.unidade_expressao_muda_ponto_outro", f"{self.onde}: a unidade da expressão muda de um ponto para outro", onde=self.onde))
         self.avisos |= q.avisos
         return q
 
@@ -2072,8 +2272,8 @@ def _ramo_regular(expr, h) -> bool:
             # Para h^(1+ε), se 10^(-60ε) > 0,1 o quociente não perde sequer uma casa
             # por passo. O arredondamento pode fazê-lo parecer parado em 1 (falso bico).
             if p.exp.is_Rational and 0 < p.exp - 1 < sp.Rational(1, _PASSO_EXATO) and p.base.subs(h, 0).is_zero:
-                raise _Inconclusivo("o resultado da derivada é inconclusivo neste ponto porque o quociente varia "
-                                    "devagar demais")
+                raise _Inconclusivo(diz("calculo.resultado_derivada_inconclusivo_neste_ponto", "o resultado da derivada é inconclusivo neste ponto porque o quociente varia "
+                                    "devagar demais"))
         if p.func in (sp.Abs, sp.sign) and p.args[0].subs(h, 0).is_zero is False:
             continue
         return False
@@ -2100,8 +2300,8 @@ def _tratar_oscilacao(expr, h):
                 return resto
             if (constante is False or linear is False) and fase.is_real and den.is_polynomial(h) \
                     and num.is_polynomial(h) and num.subs(h, 0).is_zero is False:
-                raise ErroDeCalculo("a derivada não existe neste ponto: o quociente oscila sem limite")
-        raise _Inconclusivo("o resultado da derivada é inconclusivo porque há oscilação perto do ponto")
+                raise ErroDeCalculo(diz("calculo.nao_derivada_existe_neste_ponto", "a derivada não existe neste ponto: o quociente oscila sem limite"))
+        raise _Inconclusivo(diz("calculo.resultado_derivada_inconclusivo_porque_ha", "o resultado da derivada é inconclusivo porque há oscilação perto do ponto"))
     return expr
 
 
@@ -2139,13 +2339,13 @@ def _derivada_exata(corpo, variavel: str, q0: U.Grandeza, amb, locais: dict):
         if not no_ponto.has(sp.Float) and all(_ramo_regular(p, h) for p in (dir_, esq)):
             continuos = [(p.subs(h, 0) - no_ponto).is_zero for p in (dir_, esq)]
             if False in continuos:
-                raise ErroDeCalculo("a derivada não existe neste ponto: a expressão salta nele")
+                raise ErroDeCalculo(diz("calculo.nao_derivada_existe_neste_ponto_2", "a derivada não existe neste ponto: a expressão salta nele"))
             direita = sp.diff(dir_, h).subs(h, 0)
             esquerda = -sp.diff(esq, h).subs(h, 0)
             iguais = (direita - esquerda).is_zero
             if iguais is False:
-                raise ErroDeCalculo("a derivada não existe neste ponto: pela esquerda e pela direita dá valores "
-                                    "diferentes")
+                raise ErroDeCalculo(diz("calculo.nao_derivada_existe_neste_ponto_3", "a derivada não existe neste ponto: pela esquerda e pela direita dá valores "
+                                    "diferentes"))
             if all(continuos) and iguais:
                 with mpmath.workdps(_digitos_exatos()):
                     return _para_mp(direita, "derivada")
@@ -2177,22 +2377,22 @@ def _derivada_exata(corpo, variavel: str, q0: U.Grandeza, amb, locais: dict):
         with mpmath.workdps(_digitos_exatos()):
             saltos = _limite_da_sequencia([valor(f(x0 + d) - f(x0 - d)) for d in deltas[:3]])
             if saltos != 0:
-                raise ErroDeCalculo("a derivada não existe neste ponto: a expressão salta ou fica vertical nele")
+                raise ErroDeCalculo(diz("calculo.nao_derivada_existe_neste_ponto_4", "a derivada não existe neste ponto: a expressão salta ou fica vertical nele"))
             lados = _limite_da_sequencia([valor(df_em(x0 + d) - df_em(x0 - d)) for d in deltas[:3]])
             quocientes = _limite_da_sequencia([valor((f(x0 + d) - 2 * f0 + f(x0 - d)) / d) for d in deltas[:3]])
             if lados != 0 or quocientes != 0:
                 if lados != 0 and quocientes != 0 and abs(lados - quocientes) <= _CONCORDA * abs(lados):
-                    raise ErroDeCalculo("a derivada não existe neste ponto: pela esquerda e pela direita dá valores "
-                                        "diferentes")
-                raise _Inconclusivo("a derivada não se confirmou neste ponto: a regra de derivação e a definição "
-                                    "não concordam dos dois lados, e o resultado é inconclusivo")
+                    raise ErroDeCalculo(diz("calculo.nao_derivada_existe_neste_ponto_3", "a derivada não existe neste ponto: pela esquerda e pela direita dá valores "
+                                        "diferentes"))
+                raise _Inconclusivo(diz("calculo.nao_derivada_confirmou_neste_ponto", "a derivada não se confirmou neste ponto: a regra de derivação e a definição "
+                                    "não concordam dos dois lados, e o resultado é inconclusivo"))
             pela_regra = _limite_da_sequencia([valor((df_em(x0 + d) + df_em(x0 - d)) / 2) for d in deltas[1:]])
             pela_definicao = _limite_da_sequencia([valor((f(x0 + d) - f(x0 - d)) / (2 * d)) for d in deltas[1:]])
             if pela_regra == pela_definicao or \
                     abs(pela_regra - pela_definicao) <= _CONCORDA * max(abs(pela_regra), abs(pela_definicao)):
                 return pela_regra
-        raise _Inconclusivo("a derivada não se confirmou neste ponto: a regra de derivação e a definição não "
-                            "concordam, e o resultado é inconclusivo")
+        raise _Inconclusivo(diz("calculo.nao_derivada_confirmou_neste_ponto_2", "a derivada não se confirmou neste ponto: a regra de derivação e a definição não "
+                            "concordam, e o resultado é inconclusivo"))
     except (ErroDeCalculo, _SemDecisao):
         raise
     except (U.ErroDeUnidade, ArithmeticError, ValueError, TypeError, AttributeError, NotImplementedError,
@@ -2246,8 +2446,8 @@ def _conferir_laterais(f, x0, d, simbolica):
         dps += falta
         if dps > _DPS_MAXIMO:
             break
-    raise _Inconclusivo("a derivada não se confirmou neste ponto: o arredondamento cobre a inclinação mesmo com mais "
-                        "algarismos, e o resultado é inconclusivo")
+    raise _Inconclusivo(diz("calculo.nao_derivada_confirmou_neste_ponto_3", "a derivada não se confirmou neste ponto: o arredondamento cobre a inclinação mesmo com mais "
+                        "algarismos, e o resultado é inconclusivo"))
 
 
 _TENTATIVAS_PRECISAO = 4
@@ -2316,8 +2516,8 @@ def _julgar_laterais(difs: list, medias: list, d, simbolica, dps: int):
             # passos de menos para julgar: só a forma simbólica, conferida com a diferença central, confirma
             if simbolica is not None and abs(simbolica - d) <= tol_simbolica + _RUIDO_DERIVADA:
                 return mpmath.mpf(0) if simbolica == 0 else d
-            raise _Inconclusivo("a derivada não se confirmou neste ponto: a expressão não vale perto dele dos dois "
-                                "lados, e o resultado é inconclusivo")
+            raise _Inconclusivo(diz("calculo.nao_derivada_confirmou_neste_ponto_4", "a derivada não se confirmou neste ponto: a expressão não vale perto dele dos dois "
+                                "lados, e o resultado é inconclusivo"))
         ultimos = difs[-4:]
         no_ruido = [abs(dd) <= 10 * ruido for dd, ruido in ultimos]
         # D some no ruído: nos dois últimos passos, ou no último depois de cair depressa (sin em 3,141592653589793)
@@ -2325,17 +2525,17 @@ def _julgar_laterais(difs: list, medias: list, d, simbolica, dps: int):
             abs(ultimos[k][0]) <= mpmath.mpf("0.97") * abs(ultimos[k - 1][0]) for k in (1, 2))
         if not (all(no_ruido[-2:]) or chegou):
             if any(no_ruido):
-                raise _Inconclusivo("a derivada não convergiu neste ponto: pela esquerda e pela direita o resultado é "
-                                    "inconclusivo")
+                raise _Inconclusivo(diz("calculo.nao_derivada_convergiu_neste_ponto", "a derivada não convergiu neste ponto: pela esquerda e pela direita o resultado é "
+                                    "inconclusivo"))
             razoes = [abs(ultimos[k][0] / ultimos[k - 1][0]) for k in range(1, 4)]
             if _bico_demonstrado(ultimos):
-                raise ErroDeCalculo("a derivada não existe neste ponto: pela esquerda e pela direita dá valores "
-                                    "diferentes")
+                raise ErroDeCalculo(diz("calculo.nao_derivada_existe_neste_ponto_3", "a derivada não existe neste ponto: pela esquerda e pela direita dá valores "
+                                    "diferentes"))
             if all(r >= mpmath.mpf("1.5") for r in razoes):
-                raise ErroDeCalculo("a derivada não existe neste ponto: a expressão salta ou fica vertical nele")
+                raise ErroDeCalculo(diz("calculo.nao_derivada_existe_neste_ponto_4", "a derivada não existe neste ponto: a expressão salta ou fica vertical nele"))
             if not all(r <= mpmath.mpf("0.97") for r in razoes):
-                raise _Inconclusivo("a derivada não convergiu neste ponto: pela esquerda e pela direita o resultado é "
-                                    "inconclusivo")
+                raise _Inconclusivo(diz("calculo.nao_derivada_convergiu_neste_ponto", "a derivada não convergiu neste ponto: pela esquerda e pela direita o resultado é "
+                                    "inconclusivo"))
         # as laterais batem: a média delas tem de chegar a um número, e esse número tem de ser confirmado
         m, incerteza, folga = _media_das_laterais(medias)
         tol = _FOLGA_EXIBIDA * max(abs(m), abs(d)) + 2 * incerteza
@@ -2343,18 +2543,18 @@ def _julgar_laterais(difs: list, medias: list, d, simbolica, dps: int):
             # a regra simbólica, conferida pelos dois cálculos numéricos (a sequência das médias e a diferença
             # central do mpmath), que podem estar ainda chegando ao limite, desde que depressa
             if folga > _FOLGA_SIMBOLICA:
-                raise _Inconclusivo("a derivada não convergiu neste ponto: o quociente chega devagar demais ao limite "
-                                    "e o resultado é inconclusivo")
+                raise _Inconclusivo(diz("calculo.nao_derivada_convergiu_neste_ponto_2", "a derivada não convergiu neste ponto: o quociente chega devagar demais ao limite "
+                                    "e o resultado é inconclusivo"))
             if abs(simbolica - m) <= tol + tol_simbolica and abs(simbolica - d) <= tol + tol_simbolica:
                 return mpmath.mpf(0) if simbolica == 0 else d
-            raise _Inconclusivo("a derivada não se confirmou neste ponto: a regra de derivação e o cálculo numérico "
-                                "não concordam, e o resultado é inconclusivo")
+            raise _Inconclusivo(diz("calculo.nao_derivada_confirmou_neste_ponto_5", "a derivada não se confirmou neste ponto: a regra de derivação e o cálculo numérico "
+                                "não concordam, e o resultado é inconclusivo"))
         # sem forma simbólica: dois cálculos numéricos independentes, a sequência das médias (já parada na precisão
         # exibida) e a diferença central do mpmath, têm de concordar (auditoria 5, C01)
         if folga <= _FOLGA_EXIBIDA and abs(d - m) <= tol:
             return mpmath.mpf(0) if max(abs(d), abs(m)) <= 2 * incerteza else d
-        raise _Inconclusivo("a derivada não convergiu neste ponto: o quociente chega devagar demais ao limite e o "
-                            "resultado é inconclusivo")
+        raise _Inconclusivo(diz("calculo.nao_derivada_convergiu_neste_ponto_2", "a derivada não convergiu neste ponto: o quociente chega devagar demais ao limite e o "
+                            "resultado é inconclusivo"))
 
 
 def _bico_demonstrado(ultimos: list) -> bool:
@@ -2387,16 +2587,18 @@ def _media_das_laterais(medias: list) -> tuple:
     ultimas = medias[-4:]
     valores = [abs(m) for m, _ in ultimas]
     if valores[0] > 0 and all(b >= mpmath.mpf("1.5") * a for a, b in zip(valores, valores[1:])):
-        raise ErroDeCalculo("a derivada não existe neste ponto: a inclinação fica infinita")
+        raise ErroDeCalculo(diz("calculo.nao_derivada_existe_neste_ponto_5", "a derivada não existe neste ponto: a inclinação fica infinita"))
     m = ultimas[-1][0]
-    ruido = 10 * max(r for _, r in ultimas)
+    # O ruído é o da média que se usa, a última. O dos passos largos não serve: em exp(exp(x)), no 50, a função muda de tamanho de um passo para o outro,
+    # o ruído do passo largo passava do próprio valor, e a derivada saía 0.
+    ruido = 10 * ultimas[-1][1]
     mudancas = [(abs(b - a), max(ra, rb)) for (a, ra), (b, rb) in zip(ultimas, ultimas[1:])]
     if any(d <= 10 * r for d, r in mudancas):
         return m, ruido + mudancas[-1][0], mpmath.mpf(0)  # a média parou no ruído da conta
     q = max(b / a for (a, _), (b, _) in zip(mudancas, mudancas[1:]))
     if q > mpmath.mpf("0.97"):
-        raise _Inconclusivo("a derivada não convergiu neste ponto: pela esquerda e pela direita o resultado é "
-                            "inconclusivo")
+        raise _Inconclusivo(diz("calculo.nao_derivada_convergiu_neste_ponto", "a derivada não convergiu neste ponto: pela esquerda e pela direita o resultado é "
+                            "inconclusivo"))
     resto = mudancas[-1][0] * q / (1 - q)
     escala = max(valores)
     return m, resto + ruido, resto / escala
@@ -2410,14 +2612,49 @@ _RUIDO_DERIVADA = mpmath.mpf(10) ** -(PRECISAO + 5)
 def _limite(no, amb, locais) -> U.Grandeza:
     q = _em_kelvin(_num(avaliar_grandeza(no, amb, locais)))
     if isinstance(q, M.Matriz):
-        raise ErroDeCalculo("o limite é um número, não um vetor nem uma matriz")
-    _para_mp(q.valor, "o limite")  # tem de ser número real e finito
+        raise ErroDeCalculo(diz("calculo.limite_numero_vetor_nem_matriz", "o limite é um número, não um vetor nem uma matriz"))
+    _para_mp(q.valor, diz("calculo.limite", "o limite"))  # tem de ser número real e finito
     return q
 
 
 DPS_DE_PARTIDA = 15  # a precisão padrão do mpmath: a conta numérica de fora parte dela, seja qual for a global
 _erro_integral = threading.local()  # quanto as duas contas da última integral diferiram, para confirmar.integral
 _partida = threading.local()  # se a conta numérica de fora já fixou a precisão, por linha de execução
+
+
+def _degraus_fixos(no, amb, locais):
+    """Fixar decisões racionais antes de a integral entrar na precisão de amostragem.
+
+    Só desce por operações aritméticas. Ramos, comparações e chamadas da
+    folha continuam decidindo quais argumentos usar no ponto de avaliação.
+    """
+    if len(no.args) != 4 or not isinstance(no.args[1], L.Nome):
+        return no
+    livres = set(locais) | {no.args[1].nome}
+
+    def ler(n):
+        if isinstance(n, L.Chamada) and n.nome not in amb.nomes and nome_oficial(n.nome) in confirmar.DEGRAUS:
+            if not _nomes_em(n, set()).isdisjoint(livres):
+                return n
+            q = confirmar.fixa(n, amb)
+            if isinstance(q, U.Grandeza) and q.sem_dimensao and not q.avisos and q.valor.is_Rational:
+                return L.Numero(str(q.valor), Fraction(int(q.valor.p), int(q.valor.q)))
+        if isinstance(n, L.Operacao) and n.op in ("+", "-", "*", "×", "/", "^"):
+            a, b = ler(n.esq), ler(n.dir)
+            if a is not n.esq or b is not n.dir:
+                return L.Operacao(n.op, a, b)
+        if isinstance(n, L.Parenteses):
+            v = ler(n.expr)
+            if v is not n.expr:
+                return L.Parenteses(v)
+        if isinstance(n, L.Oposto):
+            v = ler(n.arg)
+            if v is not n.arg:
+                return L.Oposto(v)
+        return n
+
+    corpo = ler(no.args[0])
+    return no if corpo is no.args[0] else L.Chamada(no.nome, (corpo, *no.args[1:]))
 
 
 def _numerica(no, amb: Ambiente, locais: dict) -> U.Grandeza:
@@ -2428,6 +2665,8 @@ def _numerica(no, amb: Ambiente, locais: dict) -> U.Grandeza:
         return _numerica_no_relogio(no, amb, locais)
     _partida.fixada = True
     try:
+        if no.nome == "integral":
+            no = _degraus_fixos(no, amb, locais)
         with mpmath.workdps(DPS_DE_PARTIDA):
             return _numerica_no_relogio(no, amb, locais)
     finally:
@@ -2453,8 +2692,8 @@ def _numerica_no_relogio(no, amb: Ambiente, locais: dict) -> U.Grandeza:
         raise _Inconclusivo(TEMPO_ESGOTADO.format(orcamento)) from None
     except ErroDeCalculo as motivo:
         from . import segunda
-        if no.nome == "derivada" and str(motivo).startswith("a derivada não existe neste ponto") and segunda._aninhada(no.args[0], amb):
-            raise _Inconclusivo("a derivada não se confirmou neste ponto, e o resultado é inconclusivo") from None  # em 1/sqrt(x − t) o ruído da área parece um salto
+        if no.nome == "derivada" and tem(motivo, *DERIVADA_NAO_EXISTE) and segunda._aninhada(no.args[0], amb):
+            raise _Inconclusivo(diz("calculo.nao_derivada_confirmou_neste_ponto_6", "a derivada não se confirmou neste ponto, e o resultado é inconclusivo")) from None  # em 1/sqrt(x − t) o ruído da área parece um salto
         raise
     finally:
         _relogio.fim = None
@@ -2627,7 +2866,7 @@ def _recusar_polo(corpo, variavel: str, dims_x: tuple, amb, locais: dict, a, b) 
             if (c - hi if lado > 0 else lo - c).is_infinite or _decidir_sinal(hi - c if lado > 0 else c - lo) > 0:
                 perdida = _area_perdida(expr, t, c, lado, casas)
                 if perdida is None:
-                    raise ErroDeCalculo(f"a integral não existe: a expressão cresce sem limite em {variavel} = {formatar(sp.N(c, PRECISAO))[0]}")
+                    raise ErroDeCalculo(diz("calculo.nao_integral_existe_expressao_cresce", f"a integral não existe: a expressão cresce sem limite em {variavel} = {(onde := formatar(sp.N(c, PRECISAO))[0])}", variavel=variavel, valor=onde))
                 if perdida < 0:
                     return  # não deu para medir: continua sem explicação
                 falta += perdida
@@ -2647,7 +2886,7 @@ def _recusar_polo(corpo, variavel: str, dims_x: tuple, amb, locais: dict, a, b) 
         else:
             expr = None
     except ErroDeCalculo as e:
-        if str(e).startswith("a integral não existe"):
+        if tem(e, *INTEGRAL_NAO_EXISTE):
             raise
         expr = None
     except falhas:
@@ -2674,7 +2913,7 @@ def _recusar_polo(corpo, variavel: str, dims_x: tuple, amb, locais: dict, a, b) 
                     return falta, False
         return falta, True
     except ErroDeCalculo as e:
-        if str(e).startswith("a integral não existe"):
+        if tem(e, *INTEGRAL_NAO_EXISTE):
             raise
         return falta, False
     except falhas:
@@ -2946,10 +3185,10 @@ def _numerica_sem_relogio(no, amb: Ambiente, locais: dict, degraus=None, visto=F
         return _resolver_sistema(no, amb, locais)
     aridade = {"derivada": 3, "integral": 4, "resolver": 3}[nome]
     if nome in ("derivada", "integral") and len(no.args) == 2:  # a forma simbólica, sem o ponto ou os limites
-        raise ErroDeCalculo(f"{nome} sem {'o ponto' if nome == 'derivada' else 'os limites'} é simbólica: use → "
-                            f"(Ctrl+.); para o número, {_USO[nome]}")
+        raise ErroDeCalculo(diz(f"calculo.simbolica.{nome}", f"{nome} sem {'o ponto' if nome == 'derivada' else 'os limites'} é simbólica: use → "
+                                f"(Ctrl+.); para o número, {_USO[nome]}"))
     if len(no.args) != aridade or not isinstance(no.args[1], L.Nome):
-        raise ErroDeCalculo(f"{nome} pede {_USO[nome]}")
+        raise ErroDeCalculo(diz("calculo.pede_uso", f"{nome} pede {_USO[nome]}", nome=nome, uso=_USO[nome]))
     variavel = no.args[1].nome
     if nome == "integral" and degraus is None and not visto and (getattr(_relogio, "reserva", None) or (no,))[0] is not no and (q := _uma_vez_so(no, amb, locais, variavel)) is not None:
         return q
@@ -2964,6 +3203,7 @@ def _numerica_sem_relogio(no, amb: Ambiente, locais: dict, degraus=None, visto=F
                 _relogio.reserva = letras[0], reserva[1]
             return _numerica_sem_relogio(*letras, locais)
     if nome == "derivada":
+        _recusar_na_borda(no, variavel, amb, locais)
         from . import segunda
         if (q := segunda.derivada(no, amb, locais)) is not None:
             return q
@@ -3004,8 +3244,8 @@ def _numerica_sem_relogio(no, amb: Ambiente, locais: dict, degraus=None, visto=F
                     return U.Grandeza(provada, dims, avisos=f.avisos)
                 if not derivar.sem_salto(f, q0):
                     raise
-                raise _Inconclusivo("a derivada não se confirmou neste ponto: o arredondamento das constantes cobre a diferença entre os dois lados, "
-                                    "e o resultado é inconclusivo") from None
+                raise _Inconclusivo(diz("calculo.nao_derivada_confirmou_neste_ponto_7", "a derivada não se confirmou neste ponto: o arredondamento das constantes cobre a diferença entre os dois lados, "
+                                    "e o resultado é inconclusivo")) from None
         dims = tuple(a - b for a, b in zip(f.dims, q0.dims))
         return U.Grandeza(_de_mp(d), dims, avisos=f.avisos)
     if nome == "integral" and degraus is None and not visto and D.nivel.get() is None:  # no nível, a conta já passou por aqui
@@ -3018,7 +3258,7 @@ def _numerica_sem_relogio(no, amb: Ambiente, locais: dict, degraus=None, visto=F
         if falta and D.grafico.get():  # no `=`, quem mede isso é a conferência com mais algarismos, que o ponto do gráfico não faz
             q = _numerica_sem_relogio(no, amb, locais, visto=True)
             if falta > mpmath.mpf("1e-7") * abs(_para_mp(q.valor, "integral")):
-                raise ErroDeCalculo("a expressão cresce depressa demais numa ponta para confirmar a integral")
+                raise ErroDeCalculo(diz("calculo.expressao_cresce_depressa_demais_numa", "a expressão cresce depressa demais numa ponta para confirmar a integral"))
             return q
     if nome == "integral" and degraus is None and (getattr(_relogio, "reserva", None) or (no,))[0] is not no and not (_infinito(no.args[2]) or _infinito(no.args[3])):
         try:
@@ -3066,7 +3306,7 @@ def _numerica_sem_relogio(no, amb: Ambiente, locais: dict, degraus=None, visto=F
         elif qa.dims != qb.dims and qb.sem_dimensao and qb.valor.is_zero:
             qb = U.Grandeza(qb.valor, qa.dims)
         if qa.dims != qb.dims:
-            raise U.ErroDeUnidade("os limites da integral têm unidades que não combinam")
+            raise U.ErroDeUnidade(diz("calculo.limites_integral_unidades_combinam", "os limites da integral têm unidades que não combinam"))
         f = _FuncaoNumerica(no.args[0], variavel, qa.dims, amb, locais, "integral")
         f.aberto = _abrir_funcoes(no.args[0], variavel, amb, locais)
         f.grandeza(sp.N((qa.valor + qb.valor) / 2, _dps()))
@@ -3076,7 +3316,7 @@ def _numerica_sem_relogio(no, amb: Ambiente, locais: dict, degraus=None, visto=F
             a, b = _para_mp(qa.valor, "integral"), _para_mp(qb.valor, "integral")
             largura = _para_mp(qb.valor - qa.valor, "integral")
             if abs(b - a - largura) > _FOLGA_EXIBIDA * abs(largura):
-                raise _Inconclusivo("a distância entre os limites perdeu precisão e o resultado é inconclusivo")
+                raise _Inconclusivo(diz("calculo.distancia_entre_limites_perdeu_precisao", "a distância entre os limites perdeu precisão e o resultado é inconclusivo"))
             f.caudas_longas = bool(degraus)
             f.limites = a, b
             f.escalada = degraus is not None
@@ -3103,8 +3343,8 @@ def _numerica_sem_relogio(no, amb: Ambiente, locais: dict, degraus=None, visto=F
                 valor, pontos = _integral_em_partes(f, a, b, valor) or (None, None)
                 em_partes = True
             if valor is None:
-                raise ErroDeCalculo("a integral não convergiu: confira se a expressão é finita entre os limites, "
-                                    "ou divida o intervalo em partes")
+                raise ErroDeCalculo(diz("calculo.nao_integral_convergiu_confira_expressao", "a integral não convergiu: confira se a expressão é finita entre os limites, "
+                                    "ou divida o intervalo em partes"))
             # só com ramo: o polo escrito direto na expressão é de _recusar_polo, que prova; aqui, 1/x³ a partir de 5·10⁻¹⁵ parece crescer sem limite, e a área existe
             if degraus is None and any(_eh_se(n) for n in _nos(f.aberto[0])) and _pode_explodir(f.aberto[0], variavel, f.aberto[1]):
                 _conferir_ao_lado(f, pontos)
@@ -3125,7 +3365,7 @@ def _numerica_sem_relogio(no, amb: Ambiente, locais: dict, degraus=None, visto=F
     # resolver
     equacao = no.args[0]
     if not (isinstance(equacao, L.Operacao) and equacao.op in ("=", "==")):
-        raise ErroDeCalculo(f"resolver pede uma equação: {_USO[nome]}")
+        raise ErroDeCalculo(diz("calculo.resolver_pede_equacao", f"resolver pede uma equação: {_USO[nome]}", nome=_USO[nome]))
     q0 = _limite(no.args[2], amb, locais)
     diferenca = L.Operacao("-", L.Parenteses(equacao.esq), L.Parenteses(equacao.dir))
     if _fracao(equacao.dir) == 0 and _tem_unidade(equacao.esq, variavel, q0, amb, locais):
@@ -3139,14 +3379,14 @@ def _numerica_sem_relogio(no, amb: Ambiente, locais: dict, degraus=None, visto=F
     with mpmath.workdps(dps_numerico()):
         raiz, aviso = R.achar(diferenca, variavel, f, _para_mp(q0.valor, "resolver"), amb, locais)
         if aviso:
-            confirmar.ressalva(aviso)
+            confirmar.ressalva(aviso, sempre=aviso == R.OUTRO_SINAL)
         return U.Grandeza(raiz if isinstance(raiz, sp.Expr) else _de_mp(raiz), q0.dims, avisos=f.avisos)
 
 
 def _tem_unidade(no, variavel: str, q0, amb, locais: dict) -> bool:
     for x in (q0.valor, q0.valor * sp.Rational(1025, 1024)):  # bem na raiz, a derivada pode se recusar
         try:
-            q = _num(avaliar_grandeza(no, amb, {**locais, variavel: U.Grandeza(x, q0.dims)}))
+            q = _num(avaliar_grandeza(no, amb, {**locais, variavel: U.Grandeza(x, q0.dims, papel=U.VARIAVEL)}))
             return isinstance(q, U.Grandeza) and not q.sem_dimensao and not q.absoluta
         except (ErroDeCalculo, Aviso, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError):
             continue
@@ -3269,8 +3509,8 @@ def _divisas_de_degrau(fg, t, lo, hi):
         if p.degree() == 1 and lo.is_finite and hi.is_finite:
             m, c = p.nth(1), p.nth(0)
             if abs(_para_mp(c, "integral")) * mpmath.eps >= _FOLGA_EXIBIDA:
-                raise _Inconclusivo("o resultado da integral é inconclusivo porque a parte inteira "
-                                    "pode encobrir os degraus")
+                raise _Inconclusivo(diz("calculo.resultado_integral_inconclusivo_porque_parte", "o resultado da integral é inconclusivo porque a parte inteira "
+                                    "pode encobrir os degraus"))
             inicio, fim = sorted((m * lo + c, m * hi + c))
             primeiro, ultimo = int(sp.floor(inicio)) + 1, int(sp.ceiling(fim)) - 1
             if ultimo - primeiro < _MAX_DIVISAS:
@@ -3279,8 +3519,8 @@ def _divisas_de_degrau(fg, t, lo, hi):
         raise
     except (ErroDeCalculo, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError, sp.PolynomialError):
         pass
-    raise _Inconclusivo("o resultado da integral é inconclusivo porque não foi possível separar os degraus. "
-                        "Divida o intervalo em partes")
+    raise _Inconclusivo(diz("calculo.resultado_integral_inconclusivo_porque_possivel", "o resultado da integral é inconclusivo porque não foi possível separar os degraus. "
+                        "Divida o intervalo em partes"))
 
 
 def _raizes_do_corte(expr, t):
@@ -3400,7 +3640,7 @@ def _divisas_de_ramos(corpo, variavel: str, dims_x: tuple, amb, locais: dict, a,
         _forma_rapida(fg, lo, hi)  # a busca pede centenas de pontos por trecho
         funcoes.append(fg)
     if len(cortes) > _MAX_DIVISAS:
-        raise _Inconclusivo("há trocas de ramo demais e o resultado é inconclusivo. Divida o intervalo em partes")
+        raise _Inconclusivo(diz("calculo.ha_trocas_ramo_demais_resultado", "há trocas de ramo demais e o resultado é inconclusivo. Divida o intervalo em partes"))
     if limites and bordas:
         # Comparar antes de arredondar. Dois cortes distintos podem cair no mesmo
         # número de máquina. Repetir a quadratura não recupera essa largura.
@@ -3410,7 +3650,7 @@ def _divisas_de_ramos(corpo, variavel: str, dims_x: tuple, amb, locais: dict, a,
                 continue
             escala = max(1, abs(_para_mp(e, "integral")), abs(_para_mp(d, "integral")))
             if _para_mp(d - e, "integral") <= mpmath.eps * escala / _FOLGA_EXIBIDA:
-                raise _Inconclusivo("o resultado da integral é inconclusivo porque os cortes estão próximos demais")
+                raise _Inconclusivo(diz("calculo.resultado_integral_inconclusivo_porque_cortes", "o resultado da integral é inconclusivo porque os cortes estão próximos demais"))
     if not funcoes:
         return sorted(cortes, reverse=a > b)
     if mpmath.isinf(lo) or mpmath.isinf(hi):
@@ -3453,12 +3693,12 @@ def _divisas_de_ramos(corpo, variavel: str, dims_x: tuple, amb, locais: dict, a,
                 break
             pontos = sorted(pontos + aceitos)
             if len(pontos) > _MAX_DIVISAS + 2:
-                raise _Inconclusivo("há trocas de ramo demais e o resultado é inconclusivo. Divida o intervalo em partes")
+                raise _Inconclusivo(diz("calculo.ha_trocas_ramo_demais_resultado", "há trocas de ramo demais e o resultado é inconclusivo. Divida o intervalo em partes"))
     except _Inconclusivo:
         raise
     except (ErroDeCalculo, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError):
-        raise _Inconclusivo("o resultado da integral é inconclusivo porque não foi possível conferir uma "
-                            "mudança de ramo") from None
+        raise _Inconclusivo(diz("calculo.resultado_integral_inconclusivo_porque_possivel_2", "o resultado da integral é inconclusivo porque não foi possível conferir uma "
+                            "mudança de ramo")) from None
     internos = pontos[1:-1]
     return internos if a < b else internos[::-1]
 
@@ -3529,8 +3769,8 @@ def _centros_de_picos(corpo, variavel: str, dims_x: tuple, amb, locais: dict, a,
     ordem = sorted(picos.items(), key=lambda par: par[1])  # do mais estreito ao mais largo
     estreitos = [c for c, e in ordem if lo < c < hi and e * _ESTREITO < hi - lo]
     if len(estreitos) > _MAX_CENTROS:
-        raise _Inconclusivo("a integral não se confirmou: há picos estreitos demais para conferir de uma vez, e o "
-                            "resultado é inconclusivo; divida o intervalo em partes")
+        raise _Inconclusivo(diz("calculo.nao_integral_confirmou_ha_picos", "a integral não se confirmou: há picos estreitos demais para conferir de uma vez, e o "
+                            "resultado é inconclusivo; divida o intervalo em partes"))
     escolhidos: list = []
 
     def por(p):
@@ -3727,6 +3967,39 @@ def _tem_ramo(no, amb, fundo=0) -> bool:
             elif isinstance(definida[1], _Funcao) and fundo < 20 and _tem_ramo(definida[1].expr, definida[1].ambiente, fundo + 1):
                 return True
     return False
+
+
+_ARCOS = {"asin", "acos", "asec", "acsc"}
+
+
+def _recusar_na_borda(no, variavel: str, amb, locais: dict) -> None:
+    """Dois pontos em que a regra de derivar dá um número que não é o da derivada: a borda do arco seno e do arco cosseno, onde a função só existe de um lado e a regra faz 0 vezes
+    infinito, e a potência de base zero dentro da integral, que vale 1 num ponto só e não muda a área."""
+    try:
+        aberto, amb_aberto = _abrir_funcoes(no.args[0], variavel, amb, locais, com_derivada=True)
+    except _SemFormaRapida:  # com uma integral ou um somatório dentro, olha-se o que está escrito
+        aberto, amb_aberto = no.args[0], amb
+    nos = list(_nos(aberto))
+    if any(isinstance(n, L.Chamada) and n.nome == "integral" and any(isinstance(p, L.Operacao) and p.op == "^" and _e_zero(p.esq) and not isinstance(p.dir, L.Numero) for p in _nos(n.args[:1]))
+           for n in nos):
+        raise ErroDeCalculo(diz("calculo.base_zero_na_integral", "a integral tem uma potência de base zero, e a derivada dela não se confirma. Tire essa potência da integral"))
+    arcos = [n for n in nos if isinstance(n, L.Chamada) and nome_oficial(n.nome) in _ARCOS and len(n.args) == 1 and L.Nome(variavel) in list(_nos(n.args[0]))]
+    if not arcos:
+        return
+    x0 = _limite(no.args[2], amb, locais)
+    for n in arcos:
+        try:
+            v = avaliar_grandeza(n.args[0], amb_aberto, {**locais, variavel: x0}).valor
+        except (Aviso, ErroDeCalculo, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError):
+            continue
+        if abs(v) == 1:
+            raise ErroDeCalculo(diz("calculo.derivada_na_borda", "o ponto está na borda do arco seno ou do arco cosseno, que só existe de um lado dele. Peça a derivada num ponto de dentro"))
+
+
+def _e_zero(no) -> bool:
+    while isinstance(no, L.Parenteses):
+        no = no.expr
+    return isinstance(no, L.Numero) and no.valor == 0
 
 
 def _abrir_funcoes(corpo, variavel: str, amb, locais: dict, com_derivada: bool = False) -> tuple:
@@ -4201,12 +4474,12 @@ def _confirmar_integral(f, pontos: list, valor) -> None:
             if max(abs(valor), abs(outro)) <= _ruido_da_area(f, pontos)[0]:
                 f.no_ruido = True
                 return
-    raise _Inconclusivo("o resultado da integral é inconclusivo porque as duas divisões do intervalo deram áreas "
-                        "diferentes. Divida o intervalo em partes")
+    raise _Inconclusivo(diz("calculo.resultado_integral_inconclusivo_porque_duas", "o resultado da integral é inconclusivo porque as duas divisões do intervalo deram áreas "
+                        "diferentes. Divida o intervalo em partes"))
 
 
-NAO_SE_DISTINGUE = ("inconclusivo: a área positiva e a negativa se anulam até onde a conta alcança, e não foi possível "
-                    "confirmar se o resultado é zero. Divida o intervalo onde a expressão muda de sinal")
+NAO_SE_DISTINGUE = (diz("calculo.inconclusivo_area_positiva_negativa_anulam", "inconclusivo: a área positiva e a negativa se anulam até onde a conta alcança, e não foi possível "
+                    "confirmar se o resultado é zero. Divida o intervalo onde a expressão muda de sinal"))
 
 
 def _ruido_da_area(f, pontos) -> tuple:
@@ -4404,6 +4677,86 @@ def _integral_em_partes(f, a, b, primeira):
     return valor, [a, *divisas, b]
 
 
+def _diagnosticar_cauda(no, amb, locais, qa, ib):
+    """Só declarar divergência quando a expressão escrita basta para prová-la."""
+    if ib != 1 or qa is None or locais or not qa.sem_dimensao:
+        return
+    from . import prova_trechos as P
+    n, x = P.simples(no.args[0]), no.args[1]
+    if isinstance(n, L.Oposto):
+        n = P.simples(n.arg)
+    if isinstance(n, L.Chamada) and n.nome not in amb.nomes and nome_oficial(n.nome) in ("sin", "cos") and len(n.args) == 1:
+        try:
+            _, m = P.afim(n.args[0], x.nome)
+        except (P.I.Fora, ArithmeticError):
+            return
+        if m:
+            raise ErroDeCalculo(diz("calculo.cauda_primitiva_oscila", "A primitiva oscila e não existe limite para a integral."))
+        return
+    if not isinstance(n, L.Operacao) or n.op != "/" or qa.valor.is_positive is not True:
+        return
+    num, den = P.simples(n.esq), P.simples(n.dir)
+    k = _fracao(num)
+    if isinstance(num, L.Nome) and num.nome != x.nome:
+        valor = amb.nomes.get(num.nome, (None, None))[1]
+        if isinstance(valor, U.Grandeza) and valor.valor.is_Rational and not valor.avisos:
+            k = valor.valor
+    if not k:
+        return
+    p = None
+    if den == x:
+        p = 1
+    elif isinstance(den, L.Operacao) and den.op == "^" and P.simples(den.esq) == x:
+        p = _fracao(den.dir)
+    elif (isinstance(den, L.Chamada) and den.nome not in amb.nomes and nome_oficial(den.nome) == "sqrt"
+          and len(den.args) == 1 and P.simples(den.args[0]) == x):
+        p = Fraction(1, 2)
+    if p is not None and p <= 1:
+        raise ErroDeCalculo(diz("calculo.cauda_potencia_diverge", "A integral diverge. O expoente do denominador é menor ou igual a 1."))
+    if isinstance(den, L.Operacao) and den.op in ("*", "×") and "ln" not in amb.nomes and qa.valor > 1:
+        a, b = P.simples(den.esq), P.simples(den.dir)
+        log = b if a == x else a if b == x else None
+        if isinstance(log, L.Chamada) and log.nome == "ln" and len(log.args) == 1 and P.simples(log.args[0]) == x:
+            raise ErroDeCalculo(diz("calculo.cauda_log_diverge", "A integral diverge. A primitiva contém ln(ln(x)), que cresce sem limite."))
+
+
+def _cauda_provada(no, amb, locais, qa, ib):
+    """Duas classes fechadas, com domínio na árvore original e segunda conta independente."""
+    if ib != 1 or qa is None or not qa.sem_dimensao or locais or qa.avisos:
+        return None
+    from . import prova_trechos as P
+    n, x = P.simples(no.args[0]), no.args[1].nome
+    if not isinstance(n, L.Operacao) or n.op != "/" or P.I._contar(n) > P.I.MAX_NOS:
+        return None
+    u, v = P.simples(n.esq), P.simples(n.dir)
+    if (qa.valor.is_zero and v == no.args[1] and isinstance(u, L.Chamada) and u.nome in ("sin", "sen")
+            and len(u.args) == 1 and u.nome not in amb.nomes and "π" not in amb.nomes):
+        try:
+            c, m = P.afim(u.args[0], x)
+        except (P.I.Fora, ArithmeticError):
+            return None
+        if c or not m:
+            return None
+        # Si(m*x) tem limite zero na origem. Na outra ponta, Dirichlet
+        # garante convergência e o limite é sign(m)*π/2. Confirmar somando ondas.
+        from . import condicoes
+        forma = L.ler_expressao("π/2" if m > 0 else "-π/2")
+        return condicoes._provada(no, forma, amb)
+    dados = P.cauda_logaritmica(n, x)
+    if dados is None or "ln" in amb.nomes or not qa.valor.is_Rational or qa.valor <= 1:
+        return None
+    k, p = dados
+    # u = 1/ln(x) transforma a integral em um polinômio em [0, 1/ln(a)].
+    # A forma exata só sai quando a quadratura do trecho finito a confirma.
+    h = 1/sp.log(qa.valor)
+    valor = sp.Rational(k.numerator, k.denominator)*h**(p-1)/(p-1)
+    with mpmath.workdps(dps_numerico()):
+        numerico = mpmath.quad(lambda u: u**(p-2), [0, _para_mp(h, "integral")])*k.numerator/k.denominator
+        if not confirmar._coincidem(valor, _de_mp(numerico)):
+            return None
+    return U.pura(valor)
+
+
 def _integral_infinita(no, amb: Ambiente, locais: dict, variavel: str, degraus=None) -> U.Grandeza:
     """integral com limite ±∞, pelo quad do mpmath (∫ de 0 a ∞ de e^(−x) = 1)."""
     ia, ib = _infinito(no.args[2]), _infinito(no.args[3])
@@ -4412,11 +4765,14 @@ def _integral_infinita(no, amb: Ambiente, locais: dict, variavel: str, degraus=N
     finito = qa or qb
     dims_x = finito.dims if finito is not None else U.SEM
     if ia == 1 or ib == -1:
-        raise ErroDeCalculo("na integral com ∞, o limite de baixo é −∞ ou um número e o de cima é um número ou ∞")
+        raise ErroDeCalculo(diz("calculo.integral_limite_baixo_numero_cima", "na integral com ∞, o limite de baixo é −∞ ou um número e o de cima é um número ou ∞"))
     f = _FuncaoNumerica(no.args[0], variavel, dims_x, amb, locais, "integral")
     f.aberto = _abrir_funcoes(no.args[0], variavel, amb, locais)
     ponto = qa.valor + 1 if qa is not None else (qb.valor - 1 if qb is not None else sp.Integer(0))
     f.grandeza(ponto)
+    _diagnosticar_cauda(no, amb, locais, qa, ib)
+    if (provada := _cauda_provada(no, amb, locais, qa, ib)) is not None:
+        return provada
     with mpmath.workdps(dps_numerico()):
         a = _para_mp(qa.valor, "integral") if qa is not None else -mpmath.inf
         b = _para_mp(qb.valor, "integral") if qb is not None else mpmath.inf
@@ -4437,8 +4793,7 @@ def _integral_infinita(no, amb: Ambiente, locais: dict, variavel: str, degraus=N
     return U.Grandeza(_de_mp(valor), tuple(x + y for x, y in zip(f.dims, dims_x)), avisos=f.avisos)
 
 
-NAO_CONVERGIU_NO_INFINITO = ("a integral até o infinito não convergiu: confira se a expressão vai a zero depressa "
-                             "o bastante")
+NAO_CONVERGIU_NO_INFINITO = (diz("calculo.integral_ate_infinito_convergiu_confira", "inconclusivo: não foi possível confirmar a convergência da integral até o infinito. Confira a cauda da função."))
 
 
 def _conferir_ao_lado(f, pontos: list) -> None:
@@ -4451,7 +4806,7 @@ def _conferir_ao_lado(f, pontos: list) -> None:
             except (ErroDeCalculo, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError):
                 continue
             if t[0] and all(b >= a * (1 - mpmath.mpf(10) ** -9) for a, b in zip(t, t[1:])):
-                raise ErroDeCalculo(f"a integral não existe: a expressão cresce sem limite em {f.variavel} = {formatar(_de_mp(corte))[0]}")
+                raise ErroDeCalculo(diz("calculo.nao_integral_existe_expressao_cresce", f"a integral não existe: a expressão cresce sem limite em {f.variavel} = {(onde := formatar(_de_mp(corte))[0])}", variavel=f.variavel, valor=onde))
 
 
 def _conferir_caudas(f, a, b, raio) -> None:
@@ -4490,9 +4845,9 @@ def _pontos_na_reta(corpo, variavel: str, dims_x: tuple, amb, locais: dict, a, b
 def _resolver_sistema(no, amb: Ambiente, locais: dict):
     """resolver([eq1 | eq2]; [x | y]; [x0 | y0]), pelo findroot do mpmath com várias variáveis. Cada incógnita
     sai na unidade do seu chute; uma expressão sem "=" vale "= 0"."""
-    uso = "resolver([equação 1 | equação 2]; [x | y]; [chute de x | chute de y])"
+    uso = diz("calculo.resolver_equacao_1_equacao_2", "resolver([equação 1 | equação 2]; [x | y]; [chute de x | chute de y])")
     if len(no.args) != 3:
-        raise ErroDeCalculo(f"resolver pede {uso}")
+        raise ErroDeCalculo(diz("calculo.resolver_pede", f"resolver pede {uso}", uso=uso))
     equacoes = [e for linha in no.args[0].linhas for e in linha]
     alvo = no.args[1]
     if isinstance(alvo, L.Nome):
@@ -4500,16 +4855,16 @@ def _resolver_sistema(no, amb: Ambiente, locais: dict):
     elif isinstance(alvo, L.MatrizLiteral) and all(isinstance(e, L.Nome) for linha in alvo.linhas for e in linha):
         nomes = [e.nome for linha in alvo.linhas for e in linha]
     else:
-        raise ErroDeCalculo(f"resolver: as incógnitas são nomes num vetor, {uso}")
+        raise ErroDeCalculo(diz("calculo.resolver_incognitas_nomes_num_vetor", f"resolver: as incógnitas são nomes num vetor, {uso}", uso=uso))
     if len(set(nomes)) != len(nomes):
-        raise ErroDeCalculo("resolver: incógnita repetida")
+        raise ErroDeCalculo(diz("calculo.resolver_incognita_repetida", "resolver: incógnita repetida"))
     chutes = _num(avaliar_grandeza(no.args[2], amb, locais))
     chutes = list(chutes.elementos()) if isinstance(chutes, M.Matriz) else [chutes]
     if not (len(equacoes) == len(nomes) == len(chutes)):
-        raise ErroDeCalculo(f"resolver: o número de equações ({len(equacoes)}), de incógnitas ({len(nomes)}) e de "
-                            f"chutes ({len(chutes)}) tem de ser o mesmo")
+        raise ErroDeCalculo(diz("calculo.resolver_numero_equacoes_incognitas_chutes", f"resolver: o número de equações ({len(equacoes)}), de incógnitas ({len(nomes)}) e de "
+                            f"chutes ({len(chutes)}) tem de ser o mesmo", n=len(equacoes), n2=len(nomes), n3=len(chutes)))
     for c in chutes:
-        _para_mp(_em_kelvin(c).valor, "o chute")
+        _para_mp(_em_kelvin(c).valor, diz("calculo.chute", "o chute"))
     dims_x = [_em_kelvin(c).dims for c in chutes]
     diferencas = [L.Operacao("-", L.Parenteses(e.esq), L.Parenteses(e.dir))
                   if isinstance(e, L.Operacao) and e.op in ("=", "==") else e for e in equacoes]
@@ -4517,16 +4872,16 @@ def _resolver_sistema(no, amb: Ambiente, locais: dict):
     avisos: set = set()
 
     def valores(xs) -> list:
-        dentro = {**locais, **{n: U.Grandeza(x, d) for n, x, d in zip(nomes, xs, dims_x)}}
+        dentro = {**locais, **{n: U.Grandeza(x, d, papel=U.VARIAVEL) for n, x, d in zip(nomes, xs, dims_x)}}
         saida = []
         for k, d in enumerate(diferencas):
             q = _num(avaliar_grandeza(d, amb, dentro))
             if isinstance(q, M.Matriz):
-                raise ErroDeCalculo("resolver: cada equação dá um número, não um vetor")
+                raise ErroDeCalculo(diz("calculo.resolver_cada_equacao_numero_vetor", "resolver: cada equação dá um número, não um vetor"))
             if dims_eq[k] is None:
                 dims_eq[k] = q.dims
             elif q.dims != dims_eq[k]:
-                raise U.ErroDeUnidade("resolver: a unidade de uma equação muda de um ponto para outro")
+                raise U.ErroDeUnidade(diz("calculo.resolver_unidade_equacao_muda_ponto", "resolver: a unidade de uma equação muda de um ponto para outro"))
             avisos.update(q.avisos)
             saida.append(q.valor)
         return saida
@@ -4536,13 +4891,26 @@ def _resolver_sistema(no, amb: Ambiente, locais: dict):
         return [_para_mp(v, "resolver") for v in valores([sp.Float(x, _dps()) for x in xs])]
     from . import raiz as R
     with mpmath.workdps(dps_numerico()):
-        raizes, aviso = R.achar_sistema(diferencas, nomes, F, [_para_mp(_em_kelvin(c).valor, "o chute") for c in chutes], amb, locais)
+        raizes, aviso = R.achar_sistema(diferencas, nomes, F, [_para_mp(_em_kelvin(c).valor, diz("calculo.chute", "o chute")) for c in chutes], amb, locais)
         if aviso:
             confirmar.ressalva(aviso)
         return M.criar([[U.Grandeza(_de_mp(x), d, avisos=frozenset(avisos))] for x, d in zip(raizes, dims_x)])
 
 
-RAIZES_SEM_PROVA = "raizes: não dá para saber se uma das raízes é real ou complexa."
+RAIZES_SEM_PROVA = diz("calculo.nao_raizes_saber_raizes_real", "raizes: não dá para saber se uma das raízes é real ou complexa.")
+
+
+def _raiz_em_comum(poli, base, x) -> bool:
+    """Uma raiz do polinômio zera a base que está elevada a 0? Sem como saber, sim: ali a conta escrita pode não existir."""
+    base = sp.expand(base)
+    if base == x:
+        return poli.eval(0) == 0  # x^0, como no somatório que monta o polinômio
+    if poli.has(sp.Float) or base.has(sp.Float):
+        return True
+    try:
+        return sp.gcd(poli, sp.Poly(base, x)).degree() > 0
+    except sp.PolynomialError:
+        return True
 
 
 def _raizes(no, amb: Ambiente, locais: dict):
@@ -4550,35 +4918,42 @@ def _raizes(no, amb: Ambiente, locais: dict):
     reais primeiro, da menor para a maior, depois as complexas pela parte real e pela imaginária. Exatas até o grau 4
     quando a forma é curta; senão, a 30 algarismos (nroots do SymPy)."""
     if len(no.args) != 2 or not isinstance(no.args[1], L.Nome):
-        raise ErroDeCalculo("raizes pede (polinômio; x): raizes(x^2 - 5 * x + 6; x)")
-    x = sp.Symbol("x_raizes")
+        raise ErroDeCalculo(diz("calculo.raizes_pede_polinomio_raizes_2", "raizes pede (polinômio; x): raizes(x^2 - 5 * x + 6; x)"))
+    x = _X_DAS_RAIZES
     nome = no.args[1].nome
     q, dims_x, erro_unidade = None, U.SEM, None
     for dims in _dims_candidatas(no.args[0], nome, amb, locais):  # falta 1.0: o x pode ter unidade
         try:
-            q = _num(avaliar_grandeza(no.args[0], amb, {**locais, nome: U.Grandeza(x, dims)}))
+            _relogio.bases_a_zero = bases = []  # (x - 3)^0*(x - 3) é o polinômio x - 3, mas em 3 a conta escrita tem 0^0
+            q = _num(avaliar_grandeza(no.args[0], amb, {**locais, nome: U.Grandeza(x, dims, papel=U.VARIAVEL)}))
         except U.ErroDeUnidade as e:
             erro_unidade = erro_unidade or e
             continue
+        except _NaoPolinomio:
+            raise ErroDeCalculo(diz("calculo.raizes_pede_polinomio", f"raizes pede um polinômio em {nome}", nome=nome)) from None
+        finally:
+            _relogio.bases_a_zero = None
         dims_x = dims
         break
     if q is None:
-        raise U.ErroDeUnidade(f"raizes: nenhuma unidade de {nome} deixa os termos do polinômio com a mesma unidade "
-                              f"({erro_unidade})")
+        raise U.ErroDeUnidade(diz("calculo.raizes_nenhuma_unidade_deixa_termos", f"raizes: nenhuma unidade de {nome} deixa os termos do polinômio com a mesma unidade "
+                              f"({erro_unidade})", nome=nome, erro_unidade=erro_unidade))
     if isinstance(q, M.Matriz):
-        raise ErroDeCalculo("raizes pede um polinômio, não um vetor")
+        raise ErroDeCalculo(diz("calculo.raizes_pede_polinomio_vetor", "raizes pede um polinômio, não um vetor"))
     expr = sp.expand(q.valor)
     if expr.free_symbols - {x}:
-        raise ErroDeCalculo("raizes: o polinômio tem nomes sem valor")
+        raise ErroDeCalculo(diz("calculo.raizes_polinomio_nomes_sem_valor", "raizes: o polinômio tem nomes sem valor"))
     try:
         poli = sp.Poly(expr, x)
     except sp.PolynomialError:
-        raise ErroDeCalculo(f"raizes pede um polinômio em {no.args[1].nome}") from None
+        raise ErroDeCalculo(diz("calculo.raizes_pede_polinomio", f"raizes pede um polinômio em {no.args[1].nome}", nome=no.args[1].nome)) from None
     grau = poli.degree()
     if grau < 1:
-        raise ErroDeCalculo("o polinômio tem grau 0: não há raízes")
+        raise ErroDeCalculo(diz("calculo.polinomio_grau_0_ha_raizes", "o polinômio tem grau 0: não há raízes"))
+    if any(_raiz_em_comum(poli, b, x) for b in bases):
+        raise ErroDeCalculo(diz("calculo.nao_0_0_valor_definido", "0^0 não tem valor definido"))
     if grau > 100:
-        raise ErroDeCalculo("raizes: polinômio de grau maior que 100")
+        raise ErroDeCalculo(diz("calculo.raizes_polinomio_grau_maior_100", "raizes: polinômio de grau maior que 100"))
     exatas = None
     if not expr.has(sp.Float) and grau <= 4:
         r = sp.roots(poli, multiple=True)
@@ -4640,7 +5015,7 @@ def _valor_posto(q: U.Grandeza, opcoes: dict):
     from .cli import valor_latex
     from .escrita import ValorPosto
     if _eh_matriz(q):
-        raise ErroDeCalculo("matriz não entra na substituição")
+        raise ErroDeCalculo(diz("calculo.nao_matriz_entra_substituicao", "matriz não entra na substituição"))
     valor, unidade = U.valor_na_unidade(q, None)
     re_, im_ = partes(valor)
     if not im_.is_zero:  # (3+4i) V, sempre entre parênteses
@@ -4715,16 +5090,33 @@ def _conferir_finito(q: U.Grandeza) -> U.Grandeza:
     if isinstance(q, T.Texto):
         return q
     if isinstance(q, M.Matriz):
+        for e in q.elementos():
+            _sem_texto(e, diz("calculo.vetor_matriz", "o vetor e a matriz"))
         return M.finito(q)
     if q.valor.has(sp.zoo, sp.oo, -sp.oo, sp.nan):
-        raise ErroDeCalculo("o resultado não é um número finito")
+        raise ErroDeCalculo(diz("calculo.nao_resultado_numero_finito", "o resultado não é um número finito"))
     if q.valor.has(sp.Float):
         for f in q.valor.atoms(sp.Float):
             _exigir_algarismos(f)
     return q
 
 
-def _tabela(r: "Resultado", q, textos: list, latexes: list, opcoes: dict, titulo: tuple | None) -> dict:
+def _unidade_da_faixa(q, amb) -> str | None:
+    """h := 40 [h]; 44 [h]..56 [h]: a coluna do h sai em horas, a unidade em que a pessoa escreveu a faixa. Com duas unidades na definição, ou nenhuma, a do SI."""
+    from .escrita import unidade_linear
+    if not isinstance(q, M.Matriz) or q.origem is None or (no := amb.exprs.get(q.origem[0])) is None:
+        return None
+    escritas = {unidade_linear(n.unidade.expr) for n in _nos(no) if isinstance(n, L.Medida)}
+    if len(escritas) != 1:
+        return None
+    try:
+        U.valor_na_unidade(_num(next(iter(q.origem[1].elementos()))), escrita := escritas.pop())
+    except (Aviso, ErroDeCalculo, U.ErroDeUnidade, ValueError):
+        return None  # a unidade se cancela na conta: x := (1..3)*2 [m]/(1 [m])
+    return escrita
+
+
+def _tabela(r: "Resultado", q, textos: list, latexes: list, opcoes: dict, titulo: tuple | None, da_faixa: str | None = None) -> dict:
     """a tabela da faixa. A primeira coluna é a variável da faixa de onde os valores vieram (quando é outra); a
     última, o resultado, com o nome definido ou a expressão perguntada no título."""
     from .matrizes import mostrar_matriz
@@ -4734,7 +5126,7 @@ def _tabela(r: "Resultado", q, textos: list, latexes: list, opcoes: dict, titulo
     if q.origem is not None and q.origem[0] != r.nome:
         nome, vetor = q.origem
         aux = Resultado("", "")
-        t, lt = mostrar_matriz(aux, vetor, None, opcoes, _letra_imaginaria())
+        t, lt = mostrar_matriz(aux, vetor, da_faixa, opcoes, _letra_imaginaria())
         colunas.append({"titulo": nome, "titulo_latex": _nome_latex(nome), "unidade": aux.unidade,
                         "valores": t, "valores_latex": lt})
     colunas.append({"titulo": titulo_texto, "titulo_latex": titulo_latex, "unidade": r.unidade, "valores": textos,
@@ -4743,7 +5135,7 @@ def _tabela(r: "Resultado", q, textos: list, latexes: list, opcoes: dict, titulo
 
 
 def _mostrar(r: "Resultado", q, unidade_pedida, opcoes: dict | None = None, forma: str | None = None,
-             titulo: tuple | None = None) -> None:
+             titulo: tuple | None = None, da_faixa: str | None = None) -> None:
     """Valor, unidade e avisos da conta (T1) no resultado da região, no formato de números da região. O tipo
     do valor (real, complexo ou matriz) e o LaTeX pronto também vão no resultado. `forma` (polar ou retangular) vem
     de polar(z) ou ret(z) na fórmula e vence a opção da região."""
@@ -4753,9 +5145,11 @@ def _mostrar(r: "Resultado", q, unidade_pedida, opcoes: dict | None = None, form
     pedida = unidade_linear(unidade_pedida.expr) if unidade_pedida is not None else None
     if isinstance(q, T.Texto):  # o texto como valor
         if pedida is not None:
-            raise U.ErroDeUnidade("texto não tem unidade")
+            raise U.ErroDeUnidade(diz("calculo.nao_texto_unidade", "texto não tem unidade"))
         from .escrita import texto_latex
         r.tipo_valor, r.valor, r.valor_latex = "texto", q.texto, texto_latex(q.texto)
+        if q.virgulas:
+            r.texto_com_ponto = [q.com_ponto(), texto_latex(q.com_ponto())]
         return
     if _eh_matriz(q):
         from .matrizes import mostrar_matriz
@@ -4764,14 +5158,16 @@ def _mostrar(r: "Resultado", q, unidade_pedida, opcoes: dict | None = None, form
             r.mais_menos = True
             r.valores_latex = latexes
         elif q.lista == "faixa":  # a tela desenha a tabela
-            r.tabela = _tabela(r, q, textos, latexes, opcoes, titulo)
+            r.tabela = _tabela(r, q, textos, latexes, opcoes, titulo, da_faixa)
         return
     valor, unidade = U.valor_na_unidade(q, pedida)
     re_, im_ = partes(valor)
     if not im_.is_zero:
         texto, latex, preciso = formatar_complexo(re_, im_, opcoes, forma, _letra_imaginaria())
         r.tipo_valor, r.valor, r.preciso, r.unidade = "complexo", texto, preciso, unidade or None
-        r.partes = [float(_aproximar_real(re_)), float(_aproximar_real(im_))]
+        r.partes = [em_float(_aproximar_real(re_)), em_float(_aproximar_real(im_))]
+        if None in r.partes:
+            r.partes = None
         r.valor_latex = latex_com_unidade(latex, unidade or None, envolver=" " in texto)
     else:
         r.valor, r.numero, unidade, escala = formatar_com_unidade(re_, unidade or None, opcoes.get("casas"),
@@ -4780,12 +5176,51 @@ def _mostrar(r: "Resultado", q, unidade_pedida, opcoes: dict | None = None, form
         r.unidade = unidade or None
         r.tipo_valor, r.valor_latex = "real", valor_latex(r.valor, r.unidade)
     if q.avisos:
-        r.aviso = "; ".join(sorted(q.avisos))
+        r.aviso = juntar("; ", sorted(q.avisos))
 
 
 def _letra_imaginaria() -> str:
     """i, ou j quando a fórmula usou o j (e não o i) como unidade imaginária."""
     return "j" if "j" in _usadas and "i" not in _usadas else "i"
+
+
+HZ_DE_RAD = diz("calculo.hz_de_rad", "Hz aqui é 1/s, sem o 2π. Se for velocidade angular, em rad/s, falta dividir por 2π; se já é frequência, está certo")
+
+
+def _hz_de_rad(no, q, amb) -> bool:
+    """A resposta foi pedida em Hz, e a conta tem a forma de uma velocidade angular: 2·π vezes alguma coisa, ou uma raiz sem número nenhum na frente, como √(k/m). Com outro número, como o
+    1/(2·L) da corda e o π/(2·L²) da viga, a fórmula já é de frequência, e nada se diz."""
+    from .escrita import unidade_linear
+    if "Hz" not in unidade_linear(no.unidade.expr) or _eh_matriz(q) or not isinstance(q.valor, sp.Basic) or q.valor.is_zero:
+        return False
+    numero, raiz = _numero_e_raiz(no.expr, amb)
+    return numero == 2 * sp.pi or (raiz and numero == 1)
+
+
+def _numero_e_raiz(no, amb, fundo: int = 0) -> tuple:
+    """(o produto dos números escritos na conta, com o π; há uma raiz entre os fatores?). Um nome vale o que a definição dele diz, menos o que é só um número: n := 4 é um dado."""
+    while isinstance(no, L.Parenteses):
+        no = no.expr
+    if isinstance(no, L.Numero):
+        return sp.Rational(no.valor.numerator, no.valor.denominator), False
+    if isinstance(no, L.Operacao) and no.op in ("*", "×", "/"):
+        (a, r), (b, t) = _numero_e_raiz(no.esq, amb, fundo), _numero_e_raiz(no.dir, amb, fundo)
+        return (a / b if no.op == "/" and b != 0 else a * b), r or t
+    if isinstance(no, L.Operacao) and no.op == "^":
+        meio = no.dir.expr if isinstance(no.dir, L.Parenteses) else no.dir
+        if isinstance(meio, L.Operacao) and meio.op == "/" or isinstance(meio, L.Numero) and meio.valor.denominator == 2:
+            return sp.S.One, True
+        base, _ = _numero_e_raiz(no.esq, amb, fundo)
+        return (base ** sp.Rational(no.dir.valor.numerator, no.dir.valor.denominator) if isinstance(no.dir, L.Numero) and base > 0 else sp.S.One), False
+    if isinstance(no, L.Chamada) and nome_oficial(no.nome) in ("sqrt", "raiz"):
+        return sp.S.One, True
+    if isinstance(no, L.Nome):
+        if no.nome == "π" and "π" not in amb.nomes:
+            return sp.pi, False
+        dele = amb.exprs.get(no.nome) if fundo < 8 else None
+        if dele is not None and not isinstance(dele, L.Numero):
+            return _numero_e_raiz(dele, amb, fundo + 1)
+    return sp.S.One, False
 
 
 def _eh_matriz(q) -> bool:
@@ -4860,7 +5295,7 @@ def _contexto_decimal(algarismos: int = 60):
 
 def _exigir_algarismos(v):
     if v.is_Float and v._prec < 2:
-        raise DominioIncerto("Não foi possível confirmar o valor com precisão. Simplifique a expressão.")
+        raise DominioIncerto(diz("calculo.nao_possivel_confirmar_valor_precisao", "Não foi possível confirmar o valor com precisão. Simplifique a expressão."))
 
 
 def _aproximar_real(v):
@@ -4877,7 +5312,7 @@ def _aproximar_real(v):
                 return sp.N(outra, PRECISAO)
     _exigir_algarismos(n)
     if n.is_real is not True:
-        raise DominioIncerto("Não foi possível confirmar a componente real. Confira a expressão.")
+        raise DominioIncerto(diz("calculo.nao_possivel_confirmar_componente_real", "Não foi possível confirmar a componente real. Confira a expressão."))
     return n
 
 
@@ -4892,11 +5327,11 @@ def _decimal_real(aproximado) -> Decimal:
     """A conversão decimal só recebe uma componente real finita."""
     _exigir_algarismos(aproximado)
     if aproximado.is_real is not True or aproximado.is_finite is not True:
-        raise DominioIncerto("Não foi possível confirmar a componente real. Confira a expressão.")
+        raise DominioIncerto(diz("calculo.nao_possivel_confirmar_componente_real", "Não foi possível confirmar a componente real. Confira a expressão."))
     try:
         return Decimal(str(aproximado))
     except InvalidOperation:
-        raise DominioIncerto("Não foi possível representar o número. Confira a expressão.") from None
+        raise DominioIncerto(diz("calculo.nao_possivel_representar_numero_confira", "Não foi possível representar o número. Confira a expressão.")) from None
 
 
 def _aparar(texto: str) -> str:
@@ -4940,12 +5375,12 @@ def formatar_com_unidade(valor, unidade: str | None, casas: int | None = None,
     if e and e in PREFIXOS_ENGENHARIA and prefixavel:
         prefixo = PREFIXOS_ENGENHARIA[e]
         escala = sp.Integer(10) ** e
-        numero = float(sp.N(valor / escala, 17))
+        numero = em_float(sp.N(valor / escala, 17))
         if unidade is None:
             return f"{_sem_menos_zero(mant)} {prefixo}".replace(".", ","), numero, None, escala
         return _sem_menos_zero(mant).replace(".", ","), numero, prefixo + unidade, escala
     texto = _sem_menos_zero(mant) + (f"e{e}" if e else "")
-    return texto.replace(".", ","), float(_aproximar_real(valor)), unidade, 1
+    return texto.replace(".", ","), em_float(_aproximar_real(valor)), unidade, 1
 
 
 _ULPS_DA_FORMA_SIMPLES = 16  # a forma simples (1/3, 107/40) só entra a até 16 unidades do último bit do número
@@ -4982,10 +5417,10 @@ def _procurar_forma_simples(mpf, prec):
 
 def _real_para_mostrar(valor):
     if isinstance(valor, sp.logic.boolalg.Boolean):
-        raise ErroDeCalculo("comparação só dentro de se(...)")
+        raise ErroDeCalculo(diz("calculo.comparacao_so_dentro", "comparação só dentro de se(...)"))
     valor = _forma_simples(valor) if isinstance(valor, sp.Float) else valor
     if not valor.is_number:
-        raise ErroDeCalculo("o resultado ainda tem nomes sem valor")
+        raise ErroDeCalculo(diz("calculo.resultado_ainda_nomes_sem_valor", "o resultado ainda tem nomes sem valor"))
     if valor.is_real is False:
         raise ErroDeCalculo(COMPLEXO)
     return valor
@@ -5003,7 +5438,7 @@ def formatar(valor, casas: int | None = None, notacao: str | None = None) -> tup
         with _contexto_decimal():
             mant, e = _mantissa(_decimal(valor), None if casas is None else max(casas, 0),
                                 3 if notacao == "engenharia" else 1)
-        return (_sem_menos_zero(mant) + (f"e{e}" if e else "")).replace(".", ","), float(_aproximar_real(valor))
+        return (_sem_menos_zero(mant) + (f"e{e}" if e else "")).replace(".", ","), em_float(_aproximar_real(valor))
     if notacao == "fixa" and casas is None:
         casas = CASAS_FIXA
     if notacao == "automatica" and casas is not None:
@@ -5014,10 +5449,11 @@ def formatar(valor, casas: int | None = None, notacao: str | None = None) -> tup
         texto, numero = formatar(valor, casas, "fixa")
         return _sem_menos_zero(_aparar(texto.replace(",", "."))).replace(".", ","), numero
     if isinstance(valor, sp.logic.boolalg.Boolean):
-        raise ErroDeCalculo("comparação só dentro de se(...)")
+        raise ErroDeCalculo(diz("calculo.comparacao_so_dentro", "comparação só dentro de se(...)"))
+    cortado = valor.has(sp.Float)
     valor = _forma_simples(valor) if isinstance(valor, sp.Float) else valor
     if not valor.is_number:
-        raise ErroDeCalculo("o resultado ainda tem nomes sem valor")
+        raise ErroDeCalculo(diz("calculo.resultado_ainda_nomes_sem_valor", "o resultado ainda tem nomes sem valor"))
     if casas is not None:
         if valor.is_real is False:
             raise ErroDeCalculo(COMPLEXO)
@@ -5026,7 +5462,7 @@ def formatar(valor, casas: int | None = None, notacao: str | None = None) -> tup
             d = Decimal(exato.p) / Decimal(exato.q)
             texto = format(d.quantize(Decimal(1).scaleb(-casas), rounding=ROUND_HALF_UP), "f") if casas >= 0 \
                 else str(int(exato))
-        return _sem_menos_zero(texto).replace(".", ","), float(exato)
+        return _sem_menos_zero(texto).replace(".", ","), em_float(exato) if exato else 0.0
     if valor.is_real is False:
         raise ErroDeCalculo(COMPLEXO)
     if valor.is_Integer and abs(valor) < 10**15:
@@ -5038,21 +5474,25 @@ def formatar(valor, casas: int | None = None, notacao: str | None = None) -> tup
             return "0", 0.0
         expoente = d.adjusted()
         quant = Decimal(1).scaleb(expoente - CASAS_SIGNIFICATIVAS + 1)
+        if CASAS_SIGNIFICATIVAS <= expoente < 15:  # 12345678901,5 virava 12345678900, e os zeros do fim pareciam exatos
+            if cortado and not valor.is_Rational and expoente >= confirmar.ALGARISMOS:
+                return _automatica_cientifica(valor, CASAS_SIGNIFICATIVAS - 1)  # a conferência garante 12 algarismos: a parte inteira inteira não caberia neles
+            quant = Decimal(1)
         d = d.quantize(quant, rounding=ROUND_HALF_UP).normalize()
         if -6 <= d.adjusted() < 15:
             texto = format(d, "f")
         else:
             texto = format(d, "E").replace("E+", "e").replace("E", "e")
-    return texto.replace(".", ","), float(aproximado)
+    return texto.replace(".", ","), em_float(aproximado)
 
 
-def _automatica_cientifica(valor, casas: int) -> tuple[str, float]:
+def _automatica_cientifica(valor, casas: int) -> tuple[str, float | None]:
     """Notação automática com casas: o número que sumiria (0,0001 com 2 casas) ou que é grande demais vai em
     científica, com as mesmas casas e sem zeros sobrando."""
     with _contexto_decimal():
         mant, e = _mantissa(_decimal(valor), max(casas, 0), 1)
     mant = _aparar(mant)
-    return (_sem_menos_zero(mant) + (f"e{e}" if e else "")).replace(".", ","), float(_aproximar_real(valor))
+    return (_sem_menos_zero(mant) + (f"e{e}" if e else "")).replace(".", ","), em_float(_aproximar_real(valor))
 
 
 @dataclass
@@ -5083,11 +5523,24 @@ class Resultado:
     selo: str | None = None  # apenas na saída, nunca gravado no memorial
     condicoes: list | None = None  # isolar: quando a fórmula vale, em texto ("m ≠ 0")
 
+    # as partes de `erro` e `aviso` com o código de cada mensagem, para a tela traduzir (mensagens.py)
+    erro_partes: list | None = None
+    aviso_partes: list | None = None
+    texto_com_ponto: list | None = None  # [valor, valor_latex] de texto(2,5; 2) para a tela que escreve 2.50
+    unidades_sob_fracao: list[int] | None = None  # posições entre as medidas escritas com colchetes, com numerador adimensional
+
     def como_dict(self) -> dict:
-        return {k: v for k, v in self.__dict__.items() if k not in ("selo", "condicoes") or v is not None}
+        opcionais = ("selo", "condicoes", "erro_partes", "aviso_partes", "texto_com_ponto", "unidades_sob_fracao")
+        saida = {k: v for k, v in self.__dict__.items() if k not in opcionais or v is not None}
+        for nome in ("erro", "aviso"):  # o resultado que veio pronto de outro processo já traz as partes; a mensagem trocada depois manda
+            texto, prontas = saida[nome], saida.pop(nome + "_partes", None)
+            partes = para_json(texto) or (prontas if prontas and em_texto(prontas) == texto else None)
+            if partes:
+                saida[nome + "_partes"] = partes
+        return saida
 
 
-DEMOROU = "cálculo demorou demais"
+DEMOROU = diz("calculo.calculo_demorou_demais", "cálculo demorou demais")
 
 # Opções da região, gravadas no .mcl em linhas "chave: valor" depois da fórmula; a folha tem as
 # mesmas no cabeçalho (docs/FORMATO.md). Vêm como texto do arquivo ou com tipo da janela.
@@ -5168,15 +5621,32 @@ def calcular_regioes(formulas: list[tuple[str, str]], demoradas: frozenset = fro
     As regiões em `demoradas` passaram do prazo numa rodada anterior (prazo.py): não calculam e, se definem um nome,
     quem o usar abaixo recebe aviso."""
     reuso.comecar()
+    _trocadas.clear()
     try:
         yield from _calcular_regioes(formulas, demoradas)
     finally:
         reuso.parar()
 
 
+def _medidas_em_ordem(no):
+    """Cada medida com colchetes ocupa uma posição, mesmo em ramos inativos. As barras internas não contam."""
+    if isinstance(no, L.Unidade):
+        return
+    if isinstance(no, L.Medida):
+        yield from _medidas_em_ordem(no.arg)
+        if not no.direta:
+            yield id(no)
+    elif isinstance(no, tuple):
+        for filho in no:
+            yield from _medidas_em_ordem(filho)
+    elif hasattr(no, "__dataclass_fields__"):
+        for campo in no.__dataclass_fields__:
+            yield from _medidas_em_ordem(getattr(no, campo))
+
+
 def _calcular_regioes(formulas, demoradas):
     amb = Ambiente()
-    origens = set()
+    origens = selos.Origens()
     confirmar.abrir()
     for item in formulas:
         id_, texto = item[0], item[1]
@@ -5202,7 +5672,7 @@ def _calcular_regioes(formulas, demoradas):
         try:
             no = L.ler_formula(texto)
         except L.ErroDeLeitura as e:
-            r.erro = str(e)
+            r.erro = frase(e)
             # `m := 2+` depois de `m := 5`: o m de cima não vale mais daqui para baixo
             if (quebrado := L.nome_definido(texto)) is not None:
                 amb.definir(quebrado, _Falhou(id_))
@@ -5211,7 +5681,7 @@ def _calcular_regioes(formulas, demoradas):
         falta = campos.conferir(no, item[3] if len(item) > 3 else None)
         if falta:  # o campo do aluno em branco, ou com um valor que não é o da opção escolhida
             r.tipo, r.nome, r.aviso = "definicao", no.nome, falta
-            r.nome_interno = amb.definir(no.nome, _Falhou(id_, motivo=f"{no.nome}: {falta}"))
+            r.nome_interno = amb.definir(no.nome, _Falhou(id_, motivo=diz("calculo.nome_e_motivo", f"{no.nome}: {falta}", nome=no.nome, motivo=falta)))
             selos.marcar(r, no, origens, amb.nomes, opcoes)
             yield r
             continue
@@ -5223,9 +5693,13 @@ def _calcular_regioes(formulas, demoradas):
             selos.marcar(r, no, origens, amb.nomes, opcoes)
             yield r
             continue
+        para_selo = []  # no máximo um resultado da trava, exclusivo desta região
         try:
+            # A conversão simbólica pode assumir que uma incógnita não tem unidade.
+            if "[" in texto and ("/" in texto or "÷" in texto) and not isinstance(no, L.Simbolica) and not getattr(no, "simbolica", False):
+                amb.medidas = dict.fromkeys(_medidas_em_ordem(no))
             if isinstance(no, (L.Definicao, L.DefinicaoDeFuncao)) and no.simbolica:
-                _definicao_simbolica(r, no, amb, id_, opcoes)
+                _definicao_simbolica(r, no, amb, id_, opcoes, para_selo)
             elif isinstance(no, L.Definicao):
                 r.tipo, r.nome = "definicao", no.nome
                 try:
@@ -5266,8 +5740,8 @@ def _calcular_regioes(formulas, demoradas):
                 r.tipo, r.nome = "funcao", no.nome
                 if any(isinstance(x, L.Chamada) and x.nome == no.nome for x in _nos(no.expr)):
                     r.nome_interno = amb.definir(no.nome, _Falhou(id_))
-                    raise ErroDeCalculo(f"{no.nome} chama a si mesma: recursão não vale (programação fica fora do "
-                                        "MC Livre)")
+                    raise ErroDeCalculo(diz("calculo.chama_si_mesma_recursao_vale", f"{no.nome} chama a si mesma: recursão não vale (programação fica fora do "
+                                        "MC Livre)", nome=no.nome))
                 # a função guarda os nomes como estavam aqui: o que for redefinido abaixo não muda ela
                 r.nome_interno = amb.definir(no.nome, _Funcao(no.params, no.expr, amb.copia()))
             elif isinstance(no, L.Pergunta):
@@ -5276,12 +5750,30 @@ def _calcular_regioes(formulas, demoradas):
                     r.nome = no.expr.nome
                     r.nome_interno = amb.nomes.get(no.expr.nome, (None,))[0]
                 q = _conferir_finito(avaliar_grandeza(no.expr, amb))
-                q = confirmar.regiao(no.expr, amb, q, lambda: avaliar_grandeza(no.expr, amb))
+                try:
+                    q = confirmar.regiao(no.expr, amb, q, lambda: avaliar_grandeza(no.expr, amb))
+                except DominioIncerto:
+                    casas = confirmar.casas_coincidentes(no.expr) if no.unidade is None else None
+                    if not casas:
+                        raise
+                    # Indicação visual, sem q numérico, valor preciso ou definição.
+                    r.valor = r.valor_latex = "0"
+                    raise Aviso(diz("confirmar.coincidencia_exibida", f"Os lados coincidem em {casas} algarismos. A igualdade não foi demonstrada. O zero é só para leitura.", casas=casas)) from None
                 r.latex_substituida = latex_substituida(no.expr, amb, opcoes)
                 r.substituir = bool(opcoes.get("substituir"))
                 from .escrita import expr_latex, expr_linear
                 _mostrar(r, q, no.unidade, opcoes, _forma_pedida(no.expr),
-                         None if r.nome else (expr_linear(no.expr), expr_latex(no.expr)))
+                         None if r.nome else (expr_linear(no.expr), expr_latex(no.expr)), _unidade_da_faixa(q, amb))
+                if no.unidade is not None and _hz_de_rad(no, q, amb):
+                    r.aviso = juntar("; ", [a for a in (r.aviso, HZ_DE_RAD) if a])
+                if r.unidade in ("Δ°C", "Δ°F"):
+                    elementos = q.elementos() if _eh_matriz(q) else (q,)
+                    if any(e.absoluta for e in elementos):
+                        escala = r.unidade[1:]
+                        aviso = diz("calculo.temperatura_como_diferenca",
+                                    f"[Δ{escala}] indica uma diferença. A conta partiu do zero absoluto. Para a temperatura, peça [{escala}]. "
+                                    f"Para a diferença em relação a 0 {escala}, use T - 0 [{escala}] = [Δ{escala}].", escala=escala)
+                        r.aviso = juntar("; ", filter(None, [r.aviso, aviso]))
             elif isinstance(no, L.Simbolica):  # o → mostra a expressão (tipo_valor "simbolico")
                 r.tipo = "pergunta"
                 if isinstance(no.expr, L.Nome):
@@ -5296,25 +5788,76 @@ def _calcular_regioes(formulas, demoradas):
                     conds: list = []
                     linear, r.valor_latex, r.dimensao = calcular_simbolico_completo(
                         no.expr, amb, decimal=opcoes.get("simbolico") == "decimal", casas=opcoes.get("casas"), condicoes=conds)
-                    r.aviso = condicoes.conferir(no.expr, L.ler_expressao(linear), conds, amb)
+                    exata = calcular_simbolico_completo(no.expr, amb)[0] if opcoes.get("simbolico") == "decimal" else linear  # 3,142 é o π mostrado, e não a resposta
+                    r.aviso = condicoes.conferir(no.expr, L.ler_expressao(exata), conds, amb, para_selo=para_selo)
                     r.valor, r.tipo_valor = linear, "simbolico"
                     _com_condicoes(r, conds, amb)
         except (Aviso, U.ErroDeUnidade) as e:
-            r.aviso = dicas.da_conta(str(e), no)
+            r.aviso = orientacao.conta(frase(e), no, amb) or dicas.da_conta(frase(e), no)
         except ErroDeCalculo as e:
-            r.erro = dicas.da_conta(str(e), no)
+            r.erro = orientacao.conta(frase(e), no, amb) or dicas.da_conta(frase(e), no)
         except Exception as e:  # noqa: BLE001 - nenhuma linha derruba as outras, qualquer que seja o erro
-            r.erro = MEMORIA if isinstance(e, MemoryError) else f"não consegui calcular ({type(e).__name__})"
+            grande = isinstance(e, (RecursionError, L.ErroDeLeitura)) and (isinstance(no, L.Simbolica) or getattr(no, "simbolica", False))
+            r.erro = MEMORIA if isinstance(e, MemoryError) else diz("simbolico.resultado_simbolico_ficou_grande_demais_2", "o resultado simbólico ficou grande demais") if grande else dicas.da_falha(no)
             if isinstance(no, (L.Definicao, L.DefinicaoDeFuncao, L.DefinicaoDeElemento)):
                 r.nome_interno = amb.definir(no.nome, _Falhou(id_))  # o valor de antes não passa calado
+        if amb.medidas:
+            if r.valor is not None and not r.erro:
+                r.unidades_sob_fracao = [i for i, marcado in enumerate(amb.medidas.values()) if marcado] or None
+            amb.medidas.clear()
         if _usadas:
             r.constantes = sorted(_usadas)
+        fixo = _nome_ja_numerico(no, amb)
+        if fixo:
+            texto_fixo = Molde("calculo.nome_ja_numerico", "{0} já é um número, calculado com o valor de {1} que está acima, e não muda com {1} nesta conta. Se {0} depende de {1}, defina a função: "
+                               "{0}({1}) := …, e use {0}({1})", "nome", "variavel").format(*fixo)
+            confirmar.ressalva(texto_fixo)
+            if isinstance(no, L.DefinicaoDeFuncao) and not r.erro and not r.aviso:
+                r.aviso = texto_fixo  # a função não tem valor na linha dela, e é dela que a conta de baixo fala
         confirmar.avisar(r, no)
         if not r.erro and (r.valor is not None or isinstance(no, (L.Definicao, L.DefinicaoDeFuncao))) and (lido := _leitura_do_e(no, set(amb.nomes) | set(getattr(no, "params", ())))) is not None:
-            r.aviso = "; ".join(filter(None, [r.aviso, lido]))
+            r.aviso = juntar("; ", filter(None, [r.aviso, lido]))
         curto.anotar(no, bool(r.erro))
-        selos.marcar(r, no, origens, amb.nomes, opcoes)
+        selos.marcar(r, no, origens, amb.nomes, opcoes, *para_selo)
+        orientacao.nota(r, no)
         yield r
+
+
+_COM_VARIAVEL = {"derivada": (0, 1), "integral": (0, 1), "lim": (0, 1), "sum": (3, 0), "prod": (3, 0)}  # onde ficam a expressão e a variável
+
+
+def _nome_ja_numerico(no, amb: Ambiente) -> tuple | None:
+    """`x := 2`, `y := x^2` e `derivada(y; x; x)`: y guarda 4, e a derivada de 4 é 0. (y, x), se a conta varia x e usa um nome que veio de x e já é número."""
+    def veio_de(nome: str, variavel: str) -> bool:
+        pilha, vistos = [nome], set()
+        while pilha:
+            expr = amb.exprs.get(pilha.pop())
+            soltos = [expr] if expr is not None else []
+            while soltos:
+                n = soltos.pop()
+                if isinstance(n, L.Chamada) and any(isinstance(a, L.Nome) and a.nome == variavel for a in n.args[:2]) and nome_oficial(n.nome) in {*_COM_VARIAVEL, "resolver", "raizes", "isolar"}:
+                    continue  # o x de resolver(cos(x) = x; x; 1) é da própria conta, e não o da folha
+                soltos += list(n) if isinstance(n, (tuple, list)) else [getattr(n, c.name) for c in dataclasses.fields(n)] if dataclasses.is_dataclass(n) else []
+                if isinstance(n, L.Nome) and n.nome not in vistos:
+                    if n.nome == variavel:
+                        return True
+                    vistos.add(n.nome)
+                    pilha.append(n.nome)
+        return False
+
+    for chamada in _nos(getattr(no, "expr", None)) if getattr(no, "expr", None) is not None else ():
+        if not isinstance(chamada, L.Chamada) or chamada.nome in amb.nomes or nome_oficial(chamada.nome) not in _COM_VARIAVEL:
+            continue
+        onde, qual = _COM_VARIAVEL[nome_oficial(chamada.nome)]
+        if len(chamada.args) <= max(onde, qual) or not isinstance(chamada.args[qual], L.Nome):
+            continue
+        variavel = chamada.args[qual].nome
+        if variavel not in amb.nomes:  # sem definição na folha, só pode ser constante: em a := sen(40°)·π e derivada(a*π^3; π; π), o π de a é o 3,14
+            continue
+        for n in _nos(chamada.args[onde]):
+            if isinstance(n, L.Nome) and n.nome != variavel and isinstance(amb.nomes.get(n.nome, (None, None))[1], (U.Grandeza, M.Matriz)) and veio_de(n.nome, variavel):
+                return n.nome, variavel
+    return None
 
 
 def _com_condicoes(r: "Resultado", condicoes: list, amb: Ambiente) -> None:
@@ -5326,7 +5869,7 @@ def _com_condicoes(r: "Resultado", condicoes: list, amb: Ambiente) -> None:
         r.valor_latex += ",\\quad\\text{se }" + ",\\ ".join(b for _a, b in vistas)
 
 
-def _definicao_simbolica(r: "Resultado", no, amb: Ambiente, id_: str, opcoes: dict | None = None) -> None:
+def _definicao_simbolica(r: "Resultado", no, amb: Ambiente, id_: str, opcoes: dict | None = None, para_selo=None) -> None:
     """etapa 4: `f := expr ->` e `f(x) := expr ->`. A região mostra a forma simbólica (como o → de uma pergunta) e o
     nome guarda essa forma: quando ela dá número com o que está acima, f vale o número; senão, f fica com a expressão,
     que vale no → de baixo (no =, aviso). Na função, os parâmetros ficam símbolos e o corpo é a forma simbólica."""
@@ -5337,7 +5880,7 @@ def _definicao_simbolica(r: "Resultado", no, amb: Ambiente, id_: str, opcoes: di
     r.tipo, r.nome = ("funcao" if funcao else "definicao"), no.nome
     if funcao and any(isinstance(x, L.Chamada) and x.nome == no.nome for x in _nos(no.expr)):
         r.nome_interno = amb.definir(no.nome, _Falhou(id_))
-        raise ErroDeCalculo(f"{no.nome} chama a si mesma: recursão não vale (programação fica fora do MC Livre)")
+        raise ErroDeCalculo(diz("calculo.chama_si_mesma_recursao_vale", f"{no.nome} chama a si mesma: recursão não vale (programação fica fora do MC Livre)", nome=no.nome))
     try:
         if isolando:
             isolar.mostrar(r, no.expr, amb, opcoes or {}, no.params if funcao else ())
@@ -5347,10 +5890,10 @@ def _definicao_simbolica(r: "Resultado", no, amb: Ambiente, id_: str, opcoes: di
             linear, latex, dimensao = calcular_simbolico_completo(no.expr, amb, livres=no.params if funcao else (), condicoes=conds)
         forma = L.ler_expressao(linear)
         if not isolando:
-            r.aviso = condicoes.conferir(no.expr, forma, conds, amb, no.params if funcao else ())
+            r.aviso = condicoes.conferir(no.expr, forma, conds, amb, no.params if funcao else (), para_selo=para_selo)
     except (Aviso, ErroDeCalculo, U.ErroDeUnidade, L.ErroDeLeitura) as e:
         r.nome_interno = amb.definir(no.nome, _Falhou(id_) if funcao else _Falhou(id_, no.expr, amb.copia()))
-        raise ErroDeCalculo(str(e)) if isinstance(e, L.ErroDeLeitura) else e
+        raise ErroDeCalculo(frase(e)) if isinstance(e, L.ErroDeLeitura) else e
     r.valor, r.valor_latex, r.tipo_valor, r.dimensao = linear, latex, "simbolico", dimensao
     if (opcoes or {}).get("simbolico") == "decimal" and not isolando:  # decisão 4: só a forma de mostrar; o nome guarda a exata
         try:
@@ -5368,7 +5911,7 @@ def _definicao_simbolica(r: "Resultado", no, amb: Ambiente, id_: str, opcoes: di
     try:
         q = condicoes.valor(no.expr, forma, conds, amb)
     except ErroDeCalculo as e:  # a fórmula aparece, e o nome fica sem número
-        r.aviso = r.aviso or str(e)
+        r.aviso = r.aviso or frase(e)
         r.nome_interno = amb.definir(no.nome, _Falhou(id_, forma, amb.copia(), False, conta, tuple(conds)))
         return
     except (Aviso, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError):
@@ -5387,16 +5930,16 @@ def _elemento_simbolico(r: "Resultado", no, amb: Ambiente, id_: str) -> None:
     try:
         indices = []
         for x in no.indices:
-            k = M._inteiro(_inteiro_de(x, amb, {}), "o índice")
+            k = M._inteiro(_inteiro_de(x, amb, {}), diz("calculo.indice", "o índice"))
             if k < 1:
-                raise ErroDeCalculo("o índice começa em 1")
+                raise ErroDeCalculo(diz("calculo.indice_comeca_1", "o índice começa em 1"))
             indices.append(k)
         conds: list = []
         linear, latex, forma = elemento_simbolico(no.nome, indices, no.expr, amb, condicoes=conds)
         r.aviso = condicoes.conferir(no.expr, L.ler_expressao(linear), conds, amb)
     except (Aviso, ErroDeCalculo, U.ErroDeUnidade, L.ErroDeLeitura) as e:
         r.nome_interno = amb.definir(no.nome, _Falhou(id_))
-        raise ErroDeCalculo(str(e)) if isinstance(e, L.ErroDeLeitura) else e
+        raise ErroDeCalculo(frase(e)) if isinstance(e, L.ErroDeLeitura) else e
     r.valor, r.valor_latex, r.tipo_valor = linear, latex, "simbolico"
     _com_condicoes(r, conds, amb)
     antes = amb.nomes.get(no.nome, (None, None))[1]
@@ -5405,7 +5948,7 @@ def _elemento_simbolico(r: "Resultado", no, amb: Ambiente, id_: str) -> None:
         condicoes.valor(no.expr, L.ler_expressao(linear), conds, amb)
         q = _conferir_finito(avaliar_grandeza(forma, amb))
     except ErroDeCalculo as e:  # a fórmula aparece, e o vetor fica sem número
-        r.aviso = r.aviso or str(e)
+        r.aviso = r.aviso or frase(e)
         r.nome_interno = amb.definir(no.nome, _Falhou(id_, forma, amb.copia(), False, None, tuple(conds)))
         return
     except (Aviso, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError):
@@ -5431,29 +5974,29 @@ def _atribuir_elemento(no, amb: Ambiente):
     leva a sua."""
     indices = []
     for x in no.indices:
-        k = M._inteiro(_inteiro_de(x, amb, {}), "o índice")
+        k = M._inteiro(_inteiro_de(x, amb, {}), diz("calculo.indice", "o índice"))
         if k < 1:
-            raise ErroDeCalculo("o índice começa em 1")
+            raise ErroDeCalculo(diz("calculo.indice_comeca_1", "o índice começa em 1"))
         indices.append(k)
-    valor = _num(_sem_texto(avaliar_grandeza(no.expr, amb), "o elemento de um vetor"))
+    valor = _num(_sem_texto(avaliar_grandeza(no.expr, amb), diz("calculo.elemento_vetor", "o elemento de um vetor")))
     if isinstance(valor, M.Matriz):
-        raise ErroDeCalculo("um elemento recebe um número, não um vetor nem uma matriz")
+        raise ErroDeCalculo(diz("calculo.elemento_recebe_numero_vetor_nem", "um elemento recebe um número, não um vetor nem uma matriz"))
     atual = amb.nomes.get(no.nome)
     base = None
     if atual is not None:
         if isinstance(atual[1], _Falhou):
-            raise Aviso(f"{no.nome} não pôde ser calculado (região {atual[1].regiao})")
+            raise Aviso(diz("calculo.nao_pode_calculado_regiao", f"{no.nome} não pôde ser calculado (região {atual[1].regiao})", nome=no.nome, regiao=atual[1].regiao))
         if isinstance(atual[1], _Funcao):
-            raise ErroDeCalculo(f"{no.nome} é uma função, não um vetor")
+            raise ErroDeCalculo(diz("calculo.nao_funcao_vetor", f"{no.nome} é uma função, não um vetor", nome=no.nome))
         if not isinstance(atual[1], M.Matriz):
-            raise ErroDeCalculo(f"{no.nome} é um número, não um vetor: para começar um vetor, use outro nome ou "
-                                f"{no.nome} := [...]")
+            raise ErroDeCalculo(diz("calculo.nao_numero_vetor_comecar_vetor", f"{no.nome} é um número, não um vetor: para começar um vetor, use outro nome ou "
+                                f"{no.nome} := [...]", nome=no.nome))
         base = amb.valor(no.nome)
     zero = U.pura(sp.Integer(0))
     if len(indices) == 1:
         k = indices[0]
         if base is not None and not base.vetor:
-            raise ErroDeCalculo(f"{no.nome} é uma matriz {base.tamanho}: use dois índices, {no.nome}_[linha; coluna]")
+            raise ErroDeCalculo(diz("calculo.matriz_use_dois_indices_linha", f"{no.nome} é uma matriz {base.tamanho}: use dois índices, {no.nome}_[linha; coluna]", nome=no.nome, tamanho=base.tamanho))
         if base is not None and base.m == 1 and base.n > 1:  # vetor linha cresce para o lado
             linha = list(base.linhas[0]) + [zero] * max(0, k - base.n)
             linha[k - 1] = valor
@@ -5468,7 +6011,7 @@ def _atribuir_elemento(no, amb: Ambiente):
         m, n = (base.m, base.n) if base is not None else (0, 0)
         m2, n2 = max(m, i), max(n, j)
         if m2 * n2 > M.MAX_ELEMENTOS:
-            raise ErroDeCalculo(f"matriz grande demais (mais de {M.MAX_ELEMENTOS} elementos)")
+            raise ErroDeCalculo(diz("calculo.matriz_grande_demais_elementos", f"matriz grande demais (mais de {M.MAX_ELEMENTOS} elementos)", MAX_ELEMENTOS=M.MAX_ELEMENTOS))
         linhas = [[base.linhas[a][b] if a < m and b < n else zero for b in range(n2)] for a in range(m2)]
         linhas[i - 1][j - 1] = valor
         nova = M.criar(linhas)
@@ -5479,10 +6022,10 @@ def _atribuir_elemento(no, amb: Ambiente):
 
 def _so_numero(q):
     if isinstance(q, T.Texto):
-        raise ErroDeCalculo("o gráfico não desenha texto")
+        raise ErroDeCalculo(diz("calculo.nao_grafico_desenha_texto", "o gráfico não desenha texto"))
     if isinstance(q, M.Matriz):  # vetor e faixa entram pela linha `pontos: vx; vy` ou pela variavel
-        raise Aviso("a curva deu um vetor: para desenhar vetores ou faixas, use pontos: vx; vy (ou a faixa como "
-                    "variavel, sem de e ate)")
+        raise Aviso(diz("calculo.curva_deu_vetor_desenhar_vetores", "a curva deu um vetor: para desenhar vetores ou faixas, use pontos: vx; vy (ou a faixa como "
+                    "variavel, sem de e ate)"))
     return q
 
 
@@ -5490,16 +6033,16 @@ def _matriz_de_funcao(no, amb: Ambiente, locais: dict):
     """matriz(m; n; f) monta a matriz m×n com o elemento ij = f(i; j); f é uma função de dois argumentos
     definida acima (i e j começam em 1)."""
     if len(no.args) != 3 or not isinstance(no.args[2], L.Nome):
-        raise ErroDeCalculo("matriz pede (linhas; colunas; f), com f uma função f(i; j) definida acima")
+        raise ErroDeCalculo(diz("calculo.matriz_pede_linhas_colunas_funcao", "matriz pede (linhas; colunas; f), com f uma função f(i; j) definida acima"))
     m = M._inteiro(_inteiro_de(no.args[0], amb, locais), "matriz(m; n; f)")
     n = M._inteiro(_inteiro_de(no.args[1], amb, locais), "matriz(m; n; f)")
     if m < 1 or n < 1 or m * n > M.MAX_ELEMENTOS:
-        raise ErroDeCalculo(f"matriz(m; n; f): m e n de 1 em diante, até {M.MAX_ELEMENTOS} elementos")
+        raise ErroDeCalculo(diz("calculo.matriz_1_diante_ate_elementos", f"matriz(m; n; f): m e n de 1 em diante, até {M.MAX_ELEMENTOS} elementos", MAX_ELEMENTOS=M.MAX_ELEMENTOS))
     nome = no.args[2].nome
     definida = amb.nomes.get(nome)
     if definida is None or not isinstance(definida[1], _Funcao) or len(definida[1].params) != 2:
-        raise ErroDeCalculo(f"matriz(m; n; f): {nome} tem de ser uma função de dois argumentos, f(i; j), "
-                            "definida acima")
+        raise ErroDeCalculo(diz("calculo.matriz_funcao_dois_argumentos_definida", f"matriz(m; n; f): {nome} tem de ser uma função de dois argumentos, f(i; j), "
+                            "definida acima", nome=nome))
     f = definida[1]
     return M.criar([[avaliar_grandeza(f.expr, f.ambiente, dict(zip(f.params, (U.pura(sp.Integer(i)),
                                                                               U.pura(sp.Integer(j))))))
@@ -5529,17 +6072,17 @@ def _regiao_grafico(r: "Resultado", texto: str, amb: "Ambiente", demorou: bool, 
         with D.durante(D.grafico):
             r.grafico = calcular_grafico(especificacao, avaliar, amb, buraco=(ErroDeCalculo,), opcoes=opcoes, avaliar_ponto=do_ponto,
                                          avaliar_bruto=lambda n, a, l: _sem_texto(_num(avaliar_grandeza(n, a, l)),
-                                                                                  "o gráfico"))
+                                                                                  diz("calculo.grafico", "o gráfico")))
         if r.grafico["avisos"]:
-            r.aviso = "; ".join(r.grafico["avisos"])
+            r.aviso = juntar("; ", r.grafico["avisos"])
         confirmar.avisar(r, especificacao)
         selos.marcar(r, especificacao, origens, amb.nomes, opcoes)
     except L.ErroDeLeitura as e:
-        r.erro = str(e)
+        r.erro = frase(e)
     except (Aviso, U.ErroDeUnidade) as e:
-        r.aviso = str(e)
+        r.aviso = frase(e)
     except ErroDeCalculo as e:
-        r.erro = str(e)
+        r.erro = frase(e)
     if _usadas:
         r.constantes = sorted(_usadas)
     return r
@@ -5553,6 +6096,11 @@ def calcular_formulas(formulas: list[tuple[str, str]], demoradas: frozenset = fr
 MESMA_ALTURA_MM = 2.5
 
 
+def outra_faixa(y: float, topo: float, limite: float = MESMA_ALTURA_MM) -> bool:
+    """O arquivo usa décimos. Em mm binários 64,6 menos 62,1 ficaria abaixo de 2,5."""
+    return y * 10 - topo * 10 >= limite * 10
+
+
 def ordem_de_calculo(regioes: list[dict], mesma_altura: float = MESMA_ALTURA_MM) -> list[dict]:
     """Ordem da folha: página, depois de cima para baixo pelo topo; na mesma altura (topos a menos de
     2,5 mm do primeiro da faixa), da esquerda para a direita. Cada região tem 'pagina' (opcional), 'y' e 'x' em mm.
@@ -5560,7 +6108,7 @@ def ordem_de_calculo(regioes: list[dict], mesma_altura: float = MESMA_ALTURA_MM)
     por_altura = sorted(regioes, key=lambda r: (r.get("pagina", 1), r["y"], r["x"]))
     saida, faixa = [], []
     for r in por_altura:
-        if faixa and (r.get("pagina", 1) != faixa[0].get("pagina", 1) or r["y"] - faixa[0]["y"] >= mesma_altura):
+        if faixa and (r.get("pagina", 1) != faixa[0].get("pagina", 1) or outra_faixa(r["y"], faixa[0]["y"], mesma_altura)):
             saida += sorted(faixa, key=lambda q: q["x"])
             faixa = []
         faixa.append(r)

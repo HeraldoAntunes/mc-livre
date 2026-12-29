@@ -18,21 +18,21 @@ pub struct Dados { pub png: Vec<u8>, pub dib: Vec<u8>, pub ppm: Option<(u32, u32
 
 /// PNG da página -> os dois formatos. Confere a assinatura e o tamanho; os ppp vêm do pHYs (unidade metro).
 pub fn preparar(png: Vec<u8>) -> Result<Dados, String> {
-    if png.len() > MAX_PNG { return Err("imagem grande demais".into()); }
-    if !png.starts_with(b"\x89PNG\r\n\x1a\n") { return Err("o que chegou não é um PNG".into()); }
+    if png.len() > MAX_PNG { return Err(crate::idioma::t("area_transferencia.imagem_grande_demais").into()); }
+    if !png.starts_with(b"\x89PNG\r\n\x1a\n") { return Err(crate::idioma::t("area_transferencia.nao_chegou_png").into()); }
     let limites = png::Limits { bytes: 1usize << 31 };
     let mut leitor = png::Decoder::new_with_limits(std::io::Cursor::new(&png[..]), limites)
-        .read_info().map_err(|e| format!("PNG inválido: {e}"))?;
+        .read_info().map_err(|e| crate::idioma::diz!("area_transferencia.png_invalido", e = e))?;
     let (w, h) = (leitor.info().width, leitor.info().height);
-    if w == 0 || h == 0 || u64::from(w) * u64::from(h) > MAX_PIXELS { return Err("imagem grande demais".into()); }
+    if w == 0 || h == 0 || u64::from(w) * u64::from(h) > MAX_PIXELS { return Err(crate::idioma::t("area_transferencia.imagem_grande_demais").into()); }
     let ppm = leitor.info().pixel_dims.filter(|d| d.unit == png::Unit::Meter).map(|d| (d.xppu, d.yppu));
-    let mut buf = vec![0u8; leitor.output_buffer_size().ok_or("imagem grande demais")?];
-    let quadro = leitor.next_frame(&mut buf).map_err(|e| format!("PNG inválido: {e}"))?;
-    if quadro.bit_depth != png::BitDepth::Eight { return Err("PNG fora do esperado (profundidade)".into()); }
+    let mut buf = vec![0u8; leitor.output_buffer_size().ok_or(crate::idioma::t("area_transferencia.imagem_grande_demais"))?];
+    let quadro = leitor.next_frame(&mut buf).map_err(|e| crate::idioma::diz!("area_transferencia.png_invalido", e = e))?;
+    if quadro.bit_depth != png::BitDepth::Eight { return Err(crate::idioma::t("area_transferencia.png_fora_esperado_profundidade").into()); }
     let canais = match quadro.color_type {
         png::ColorType::Rgba => 4,
         png::ColorType::Rgb => 3,
-        _ => return Err("PNG fora do esperado (cor)".into()),
+        _ => return Err(crate::idioma::t("area_transferencia.png_fora_esperado_cor").into()),
     };
     let (wu, hu) = (w as usize, h as usize);
     let mut dib = Vec::with_capacity(40 + wu * hu * 4);
@@ -92,15 +92,15 @@ mod sistema {
             if unsafe { OpenClipboard(hwnd) } != 0 { return Ok(()); }
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
-        Err("a área de transferência está ocupada por outro programa; tente de novo".into())
+        Err(crate::idioma::t("area_transferencia.area_transferencia_ocupada_outro_programa").into())
     }
 
     fn global_com(bytes: &[u8]) -> Result<isize, String> {
         unsafe {
             let h = GlobalAlloc(GMEM_MOVEABLE, bytes.len());
-            if h == 0 { return Err("sem memória para a imagem".into()); }
+            if h == 0 { return Err(crate::idioma::t("area_transferencia.sem_memoria_imagem").into()); }
             let p = GlobalLock(h);
-            if p.is_null() { GlobalFree(h); return Err("sem memória para a imagem".into()); }
+            if p.is_null() { GlobalFree(h); return Err(crate::idioma::t("area_transferencia.sem_memoria_imagem").into()); }
             std::ptr::copy_nonoverlapping(bytes.as_ptr(), p, bytes.len());
             GlobalUnlock(h);
             Ok(h)
@@ -110,7 +110,7 @@ mod sistema {
     /// Grava o PNG e o DIB. `hwnd` é a janela da folha (com dono nulo, o Windows recusa o SetClipboardData).
     pub fn gravar(hwnd: isize, d: &super::Dados) -> Result<(), String> {
         let png = formato_png();
-        if png == 0 { return Err("o Windows não registrou o formato PNG".into()); }
+        if png == 0 { return Err(crate::idioma::t("area_transferencia.nao_windows_registrou_formato_png").into()); }
         let hp = global_com(&d.png)?;
         let hd = match global_com(&d.dib) { Ok(h) => h, Err(e) => { unsafe { GlobalFree(hp) }; return Err(e); } };
         if let Err(e) = abrir(hwnd) { unsafe { GlobalFree(hp); GlobalFree(hd); } return Err(e); }
@@ -123,7 +123,7 @@ mod sistema {
             CloseClipboard();
             (a != 0, b != 0)
         };
-        if !r.0 { return Err("o Windows não aceitou a imagem na área de transferência".into()); }
+        if !r.0 { return Err(crate::idioma::t("area_transferencia.nao_windows_aceitou_imagem_area").into()); }
         Ok(())
     }
 

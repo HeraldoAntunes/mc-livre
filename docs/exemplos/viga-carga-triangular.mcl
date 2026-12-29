@@ -45,7 +45,7 @@ R = [kN]
 M(x) := R_[1] * x - (q_0 * x^3) / (6 * L)
 :::
 
-::: grafico {id=g1 x=19 y=107 w=127 h=84,7}
+::: grafico {id=g1 x=19 y=110 w=127 h=84,7}
 variavel: x
 de: 0 [m]
 ate: L

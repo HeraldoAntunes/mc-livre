@@ -22,6 +22,7 @@ from dataclasses import dataclass, field, replace
 import mpmath
 import sympy as sp
 
+from .mensagens import diz, juntar, tem
 from . import calculo as C
 from . import unidades as U
 
@@ -75,19 +76,19 @@ def criar(linhas) -> Matriz:
     """Monta a matriz, conferindo o tamanho e que cada elemento é um número (com ou sem unidade)."""
     linhas = tuple(tuple(linha) for linha in linhas)
     if not linhas or not linhas[0]:
-        raise erro("matriz vazia")
+        raise erro(diz("matrizes.matriz_vazia", "matriz vazia"))
     if any(len(x) != len(linhas[0]) for x in linhas):
-        raise erro("matriz com linhas de tamanhos diferentes")
+        raise erro(diz("matrizes.matriz_linhas_tamanhos_diferentes", "matriz com linhas de tamanhos diferentes"))
     total = len(linhas) * len(linhas[0])
     if total > MAX_ELEMENTOS and (min(len(linhas), len(linhas[0])) > 1 or total > MAX_VETOR):
         limite = MAX_VETOR if min(len(linhas), len(linhas[0])) == 1 else MAX_ELEMENTOS
-        raise erro(f"{'vetor' if limite == MAX_VETOR else 'matriz'} grande demais (mais de {limite} elementos)")
+        raise erro(diz("matrizes.grande_demais." + ("vetor" if limite == MAX_VETOR else "matriz"), f"{'vetor' if limite == MAX_VETOR else 'matriz'} grande demais (mais de {limite} elementos)", limite=limite))
     saida = []
     for linha in linhas:
         nova = []
         for e in linha:
             if isinstance(e, Matriz):
-                raise erro("matriz dentro de matriz não existe: para juntar matrizes, use aumentar ou empilhar")
+                raise erro(diz("matrizes.matriz_dentro_matriz_existe_juntar", "matriz dentro de matriz não existe: para juntar matrizes, use aumentar ou empilhar"))
             nova.append(C._num(e))
         saida.append(tuple(nova))
     return Matriz(tuple(saida))
@@ -146,10 +147,10 @@ def operar(op: str, a, b):
     ma, mb = isinstance(a, Matriz), isinstance(b, Matriz)
     if op in ("+", "-"):
         if not (ma and mb):
-            raise erro(f"{'soma' if op == '+' else 'subtração'} de matriz com número não existe: use matrizes do "
-                       "mesmo tamanho")
+            raise erro(diz("matrizes.com_numero." + ("soma" if op == "+" else "subtracao"), f"{'soma' if op == '+' else 'subtração'} de matriz com número não existe: use matrizes do "
+                           "mesmo tamanho"))
         if (a.m, a.n) != (b.m, b.n):
-            raise erro(f"matrizes de tamanhos diferentes: {a.tamanho} {'+' if op == '+' else '−'} {b.tamanho}")
+            raise erro(diz("matrizes.tamanhos_diferentes", f"matrizes de tamanhos diferentes: {a.tamanho} {'+' if op == '+' else '−'} {b.tamanho}", tamanho=a.tamanho, sinal="+" if op == "+" else "−", tamanho2=b.tamanho))
         da, db = _dims_comuns(a), _dims_comuns(b)
         if da is not None and da == db:
             va, vb = valores(a), valores(b)
@@ -162,19 +163,19 @@ def operar(op: str, a, b):
         if a.vetor and b.vetor and (a.m, a.n) == (b.m, b.n) and a.m * a.n > 1:
             return _escalar(a, b)  # v·w de dois vetores iguais em forma: produto escalar
         if a.n != b.m:
-            raise erro(f"produto de matrizes {a.tamanho} · {b.tamanho}: o número de colunas da primeira ({a.n}) tem "
-                       f"de ser igual ao de linhas da segunda ({b.m})")
+            raise erro(diz("matrizes.produto_matrizes_numero_colunas_primeira", f"produto de matrizes {a.tamanho} · {b.tamanho}: o número de colunas da primeira ({a.n}) tem "
+                       f"de ser igual ao de linhas da segunda ({b.m})", tamanho=a.tamanho, tamanho2=b.tamanho, n=a.n, m=b.m))
         produto = _produto(a, b)
         return produto.linhas[0][0] if produto.m == produto.n == 1 else produto
     if op == "/":
         if mb:
-            raise erro("divisão por matriz não existe: use a inversa, A^-1")
+            raise erro(diz("matrizes.divisao_matriz_existe_use_inversa", "divisão por matriz não existe: use a inversa, A^-1"))
         if not isinstance(b, Matriz) and _zero(b):
-            raise erro("divisão por zero")
+            raise erro(diz("matrizes.divisao_zero", "divisão por zero"))
         return mapear(a, lambda e: _compactar(e / b))
     if op == "×":
         return _vetorial(a, b)
-    raise erro("conta que não existe para matriz")
+    raise erro(diz("matrizes.nao_conta_existe_matriz", "conta que não existe para matriz"))
 
 
 def _escalar(a: Matriz, b: Matriz) -> U.Grandeza:
@@ -204,8 +205,8 @@ def _produto(a: Matriz, b: Matriz) -> Matriz:
 
 def _vetorial(a: Matriz, b: Matriz) -> Matriz:
     if not (a.vetor and b.vetor and a.m * a.n == 3 and b.m * b.n == 3):
-        raise erro(f"× é o produto vetorial e pede dois vetores de 3 elementos (aqui, {a.tamanho} × {b.tamanho}); "
-                   "para o produto de matrizes, use ·")
+        raise erro(diz("matrizes.produto_vetorial_pede_dois_vetores", f"× é o produto vetorial e pede dois vetores de 3 elementos (aqui, {a.tamanho} × {b.tamanho}); "
+                   "para o produto de matrizes, use ·", tamanho=a.tamanho, tamanho2=b.tamanho))
     u, v = list(a.elementos()), list(b.elementos())
     comp = [somar(u[1] * v[2], u[2] * v[1], "-"), somar(u[2] * v[0], u[0] * v[2], "-"),
             somar(u[0] * v[1], u[1] * v[0], "-")]
@@ -223,21 +224,21 @@ def transposta(M: Matriz) -> Matriz:
 def identidade(n) -> Matriz:
     n = _inteiro(n, "identidade(n)")
     if n < 1 or n * n > MAX_ELEMENTOS:
-        raise erro(f"identidade(n): n de 1 a {int(MAX_ELEMENTOS ** 0.5)}")
+        raise erro(diz("matrizes.identidade_1", f"identidade(n): n de 1 a {int(MAX_ELEMENTOS ** 0.5)}", MAX_ELEMENTOS=int(MAX_ELEMENTOS ** 0.5)))
     return de_valores(sp.eye(n))
 
 
 def potencia(M: Matriz, expoente: U.Grandeza) -> Matriz:
     if isinstance(expoente, Matriz) or not expoente.sem_dimensao:
-        raise erro("o expoente de uma matriz é um número inteiro sem unidade (ou T, para a transposta)")
+        raise erro(diz("matrizes.expoente_matriz_numero_inteiro_sem", "o expoente de uma matriz é um número inteiro sem unidade (ou T, para a transposta)"))
     k = C._como_inteiro(expoente.valor)
     if k is None:
-        raise erro("matriz só se eleva a número inteiro (ou ^T, para a transposta)")
+        raise erro(diz("matrizes.matriz_so_eleva_numero_inteiro", "matriz só se eleva a número inteiro (ou ^T, para a transposta)"))
     if M.m != M.n:
-        raise erro(f"potência de matriz pede matriz quadrada (esta é {M.tamanho})")
+        raise erro(diz("matrizes.potencia_matriz_pede_matriz_quadrada", f"potência de matriz pede matriz quadrada (esta é {M.tamanho})", tamanho=M.tamanho))
     k = int(k)
     if abs(k) > MAX_POTENCIA:
-        raise erro(f"expoente grande demais para matriz (até {MAX_POTENCIA})")
+        raise erro(diz("matrizes.expoente_grande_demais_matriz_ate", f"expoente grande demais para matriz (até {MAX_POTENCIA})", MAX_POTENCIA=MAX_POTENCIA))
     if k == 0:
         return identidade(sp.Integer(M.n))
     base = inversa(M) if k < 0 else M
@@ -256,14 +257,14 @@ def potencia(M: Matriz, expoente: U.Grandeza) -> Matriz:
 
 def _quadrada(M: Matriz, nome: str) -> None:
     if M.m != M.n:
-        raise erro(f"{nome} pede matriz quadrada (esta é {M.tamanho})")
+        raise erro(diz("matrizes.pede_matriz_quadrada", f"{nome} pede matriz quadrada (esta é {M.tamanho})", nome=nome, tamanho=M.tamanho))
 
 
 def _estrutura(M: Matriz, nome: str) -> tuple:
     """Dimensões por linha (r) e por coluna (c) com elemento ij na unidade r_i + c_j (o zero vale qualquer uma).
     É o que faz o determinante e a inversa terem unidade."""
     if any(e.absoluta for e in M.elementos()):
-        raise U.ErroDeUnidade(f"{nome}: temperatura em °C ou °F na matriz; use K")
+        raise U.ErroDeUnidade(diz("matrizes.temperatura_matriz_use", f"{nome}: temperatura em °C ou °F na matriz; use K", nome=nome))
     comum = _dims_comuns(M)
     if comum is not None:
         return [comum] * M.m, [U.SEM] * M.n
@@ -284,14 +285,14 @@ def _estrutura(M: Matriz, nome: str) -> tuple:
                         c[j] = esperado
                         fila.append(("c", j))
                     elif c[j] != esperado:
-                        raise U.ErroDeUnidade(f"{nome}: as unidades da matriz não se arrumam por linha e coluna")
+                        raise U.ErroDeUnidade(diz("matrizes.unidades_matriz_arrumam_linha_coluna", f"{nome}: as unidades da matriz não se arrumam por linha e coluna", nome=nome))
                 elif lado == "c" and j == k:
                     esperado = U._soma(d, menos(c[j]))
                     if r[i] is None:
                         r[i] = esperado
                         fila.append(("l", i))
                     elif r[i] != esperado:
-                        raise U.ErroDeUnidade(f"{nome}: as unidades da matriz não se arrumam por linha e coluna")
+                        raise U.ErroDeUnidade(diz("matrizes.unidades_matriz_arrumam_linha_coluna", f"{nome}: as unidades da matriz não se arrumam por linha e coluna", nome=nome))
     return r, [x if x is not None else U.SEM for x in c]
 
 
@@ -364,17 +365,17 @@ def _exato_todos(A: sp.Matrix) -> bool:
     return all(_exato(v) for v in A)
 
 
-SEM_SABER_INVERSA = "não dá para saber se a matriz tem inversa: o determinante não se distingue de zero"
+SEM_SABER_INVERSA = diz("matrizes.nao_saber_matriz_inversa_determinante", "não dá para saber se a matriz tem inversa: o determinante não se distingue de zero")
 
 
 def inversa(M: Matriz) -> Matriz:
-    _quadrada(M, "a inversa")
-    r, c = _estrutura(M, "a inversa")
+    _quadrada(M, diz("matrizes.inversa", "a inversa"))
+    r, c = _estrutura(M, diz("matrizes.inversa", "a inversa"))
     A = valores(M)
     if _caminho_exato(A):
         d = A.det(method="bareiss")
         if (d if _exato_todos(A) else sp.simplify(d)) == 0:
-            raise erro("matriz singular (det = 0): não tem inversa")
+            raise erro(diz("matrizes.matriz_singular_det_0_inversa", "matriz singular (det = 0): não tem inversa"))
         if not _exato_todos(A):
             from . import escala
             if escala.posto(A)[0] < A.rows:
@@ -386,7 +387,7 @@ def inversa(M: Matriz) -> Matriz:
         from . import escala
         cheia, provado = escala.posto(A)
         if cheia < A.rows:
-            raise erro("matriz singular (det = 0): não tem inversa" if provado else SEM_SABER_INVERSA)
+            raise erro(diz("matrizes.matriz_singular_det_0_inversa", "matriz singular (det = 0): não tem inversa") if provado else SEM_SABER_INVERSA)
         with mpmath.workdps(C.dps_numerico()):
             Amp = _para_mp(A)
             Bmp = escala.inversa(Amp)
@@ -396,7 +397,7 @@ def inversa(M: Matriz) -> Matriz:
                    for j in range(M.n)] for i in range(M.m)])
 
 
-POSTO_SEM_PROVA = "posto: um valor muito pequeno contou como zero, sem prova de que é zero."
+POSTO_SEM_PROVA = diz("matrizes.posto_valor_muito_pequeno_contou", "posto: um valor muito pequeno contou como zero, sem prova de que é zero.")
 
 
 def posto(M: Matriz) -> U.Grandeza:
@@ -417,13 +418,13 @@ def _unidade_dos_autovalores(M: Matriz) -> tuple:
     elemento fora da diagonal que não é zero dá u_i − u_j + L = d_ij; os u se acham andando pela matriz, e L sai da
     diagonal ou do primeiro caminho que fecha uma volta. Senão, erro claro."""
     if any(e.absoluta for e in M.elementos()):
-        raise U.ErroDeUnidade("autovalores: temperatura em °C ou °F na matriz; use K")
+        raise U.ErroDeUnidade(diz("matrizes.autovalores_temperatura_matriz_use", "autovalores: temperatura em °C ou °F na matriz; use K"))
     n = M.n
     menos = lambda a, b: tuple(x - y for x, y in zip(a, b))  # noqa: E731
     mais = lambda a, b: tuple(x + y for x, y in zip(a, b))  # noqa: E731
     vezes = lambda k, a: tuple(k * x for x in a)  # noqa: E731
-    explicar = ("autovalores: as unidades da matriz não dão autovalor com unidade definida (a diagonal precisa de uma "
-                "unidade só, e cada elemento ij, da unidade da diagonal vezes u_i / u_j)")
+    explicar = (diz("matrizes.autovalores_unidades_matriz_dao_autovalor", "autovalores: as unidades da matriz não dão autovalor com unidade definida (a diagonal precisa de uma "
+                "unidade só, e cada elemento ij, da unidade da diagonal vezes u_i / u_j)"))
     L_ = None
     for i in range(n):
         e = M.linhas[i][i]
@@ -510,7 +511,7 @@ def norma(M: Matriz) -> U.Grandeza:
     """Norma euclidiana do vetor (e de Frobenius da matriz): raiz da soma dos quadrados dos módulos."""
     dims = _dims_comuns(M)
     if dims is None:
-        raise U.ErroDeUnidade("norma: os elementos precisam ter a mesma unidade")
+        raise U.ErroDeUnidade(diz("matrizes.norma_elementos_precisam_ter_mesma", "norma: os elementos precisam ter a mesma unidade"))
     return U.Grandeza(C.compactar(sp.sqrt(sum(sp.Abs(e.valor) ** 2 for e in M.elementos()))), dims, avisos=M.avisos)
 
 
@@ -523,61 +524,61 @@ def _como_matriz(x) -> Matriz:
 def aumentar(*partes) -> Matriz:
     ms = [_como_matriz(p) for p in partes]
     if any(p.m != ms[0].m for p in ms):
-        raise erro("aumentar junta lado a lado: as matrizes precisam ter o mesmo número de linhas ("
-                   + ", ".join(p.tamanho for p in ms) + ")")
+        raise erro(diz("matrizes.aumentar_junta_lado_lado_matrizes", "aumentar junta lado a lado: as matrizes precisam ter o mesmo número de linhas ("
+                   + ", ".join(p.tamanho for p in ms) + ")", ms=', '.join((p.tamanho for p in ms))))
     return criar([sum((p.linhas[i] for p in ms), ()) for i in range(ms[0].m)])
 
 
 def empilhar(*partes) -> Matriz:
     ms = [_como_matriz(p) for p in partes]
     if any(p.n != ms[0].n for p in ms):
-        raise erro("empilhar junta uma embaixo da outra: as matrizes precisam ter o mesmo número de colunas ("
-                   + ", ".join(p.tamanho for p in ms) + ")")
+        raise erro(diz("matrizes.empilhar_junta_embaixo_outra_matrizes", "empilhar junta uma embaixo da outra: as matrizes precisam ter o mesmo número de colunas ("
+                   + ", ".join(p.tamanho for p in ms) + ")", ms=', '.join((p.tamanho for p in ms))))
     return criar([linha for p in ms for linha in p.linhas])
 
 
 def _inteiro(q, onde: str) -> int:
     if isinstance(q, Matriz):
-        raise erro(f"{onde}: pede um número inteiro, não uma matriz")
+        raise erro(diz("matrizes.pede_numero_inteiro_matriz", f"{onde}: pede um número inteiro, não uma matriz", onde=onde))
     valor = q.valor if isinstance(q, U.Grandeza) else q
     if isinstance(q, U.Grandeza) and not q.sem_dimensao:
-        raise U.ErroDeUnidade(f"{onde}: pede um número inteiro sem unidade")
+        raise U.ErroDeUnidade(diz("matrizes.pede_numero_inteiro_sem_unidade", f"{onde}: pede um número inteiro sem unidade", onde=onde))
     k = C._como_inteiro(valor) if isinstance(valor, sp.Expr) else None
     if k is None:
-        raise erro(f"{onde}: pede um número inteiro")
+        raise erro(diz("matrizes.pede_numero_inteiro", f"{onde}: pede um número inteiro", onde=onde))
     return int(k)
 
 
 def submatriz(M, i1, i2, j1, j2) -> Matriz:
     if not isinstance(M, Matriz):
-        raise erro("submatriz(M; linha1; linha2; coluna1; coluna2) pede uma matriz")
+        raise erro(diz("matrizes.submatriz_linha1_linha2_coluna1_coluna2", "submatriz(M; linha1; linha2; coluna1; coluna2) pede uma matriz"))
     a, b = _inteiro(i1, "submatriz"), _inteiro(i2, "submatriz")
     c, d = _inteiro(j1, "submatriz"), _inteiro(j2, "submatriz")
     if not (1 <= a <= b <= M.m and 1 <= c <= d <= M.n):
-        raise erro(f"submatriz fora da faixa: a matriz é {M.tamanho} (linhas de 1 a {M.m}, colunas de 1 a {M.n}, "
-                   "com a primeira antes da última)")
+        raise erro(diz("matrizes.submatriz_fora_faixa_matriz_linhas", f"submatriz fora da faixa: a matriz é {M.tamanho} (linhas de 1 a {M.m}, colunas de 1 a {M.n}, "
+                   "com a primeira antes da última)", tamanho=M.tamanho, m=M.m, n=M.n))
     return criar([M.linhas[i][c - 1:d] for i in range(a - 1, b)])
 
 
 def indice(base, args: list):
     """v[i] e M[i; j], a partir de 1."""
     if not isinstance(base, Matriz):
-        raise erro("o índice [ ] só vale para vetor ou matriz")
+        raise erro(diz("matrizes.indice_so_vale_vetor_matriz", "o índice [ ] só vale para vetor ou matriz"))
     if len(args) == 1:
         if not base.vetor:
-            raise erro(f"esta matriz é {base.tamanho}: use dois índices, M[linha; coluna]")
-        k = _inteiro(args[0], "o índice")
+            raise erro(diz("matrizes.matriz_use_dois_indices_linha", f"esta matriz é {base.tamanho}: use dois índices, M[linha; coluna]", tamanho=base.tamanho))
+        k = _inteiro(args[0], diz("matrizes.indice", "o índice"))
         tamanho = base.m * base.n
         if not 1 <= k <= tamanho:
-            raise erro(f"índice fora da faixa: o vetor tem {tamanho} elemento(s) (de 1 a {tamanho})")
+            raise erro(diz("matrizes.indice_fora_faixa_vetor_elemento", f"índice fora da faixa: o vetor tem {tamanho} elemento(s) (de 1 a {tamanho})", tamanho=tamanho))
         return list(base.elementos())[k - 1]
     if len(args) == 2:
-        i, j = _inteiro(args[0], "o índice"), _inteiro(args[1], "o índice")
+        i, j = _inteiro(args[0], diz("matrizes.indice", "o índice")), _inteiro(args[1], diz("matrizes.indice", "o índice"))
         if not (1 <= i <= base.m and 1 <= j <= base.n):
-            raise erro(f"índice fora da faixa: a matriz é {base.tamanho} (linha de 1 a {base.m}, coluna de 1 a "
-                       f"{base.n})")
+            raise erro(diz("matrizes.indice_fora_faixa_matriz_linha", f"índice fora da faixa: a matriz é {base.tamanho} (linha de 1 a {base.m}, coluna de 1 a "
+                       f"{base.n})", tamanho=base.tamanho, m=base.m, n=base.n))
         return base.linhas[i - 1][j - 1]
-    raise erro("o índice tem uma posição (vetor) ou duas (linha; coluna)")
+    raise erro(diz("matrizes.indice_posicao_vetor_duas_linha", "o índice tem uma posição (vetor) ou duas (linha; coluna)"))
 
 
 # ---------- funções prontas de matriz ----------
@@ -586,19 +587,19 @@ def resolver_linear(A, b) -> Matriz:
     """resolverlin(A; b), o x de A·x = b, exato com racionais (a inversa de A vezes b, com as unidades da
     inversa). Um b em linha vale como coluna."""
     if not isinstance(A, Matriz):
-        raise erro("resolverlin(A; b): A é a matriz quadrada do sistema")
+        raise erro(diz("matrizes.resolverlin_matriz_quadrada_sistema", "resolverlin(A; b): A é a matriz quadrada do sistema"))
     if not isinstance(b, Matriz):
         b = criar([[b]])
     if b.m == 1 and b.n == A.m and A.m > 1:
         b = transposta(b)
     _quadrada(A, "resolverlin")
     if b.m != A.m:
-        raise erro(f"resolverlin: A tem {A.m} linhas e b tem {b.m}; precisam ser iguais")
+        raise erro(diz("matrizes.resolverlin_linhas_precisam_iguais", f"resolverlin: A tem {A.m} linhas e b tem {b.m}; precisam ser iguais", m=A.m, m2=b.m))
     try:
         inv = inversa(A)
     except C.ErroDeCalculo as e:
-        if "singular" in str(e):
-            raise erro("resolverlin: o sistema não tem solução única (det(A) = 0)") from None
+        if tem(e, "matrizes.matriz_singular_det_0_inversa"):
+            raise erro(diz("matrizes.nao_resolverlin_sistema_solucao_unica", "resolverlin: o sistema não tem solução única (det(A) = 0)")) from None
         raise
     x = operar("*", inv, b)
     return x if isinstance(x, Matriz) else criar([[x]])
@@ -606,7 +607,7 @@ def resolver_linear(A, b) -> Matriz:
 
 def _so_matriz(nome: str, x) -> Matriz:
     if not isinstance(x, Matriz):
-        raise erro(f"{nome} pede um vetor ou uma matriz")
+        raise erro(diz("matrizes.pede_vetor_matriz", f"{nome} pede um vetor ou uma matriz", nome=nome))
     return x
 
 
@@ -633,9 +634,9 @@ def chamar(nome: str, args: list):
     aridade, fn = FUNCOES[nome]
     if aridade == "n":
         if not args:
-            raise erro(f"{nome} pede ao menos um argumento")
+            raise erro(diz("matrizes.pede_menos_argumento", f"{nome} pede ao menos um argumento", nome=nome))
     elif len(args) != aridade:
-        raise erro(f"{nome} pede {aridade} argumento(s)")
+        raise erro(diz("matrizes.pede_argumento", f"{nome} pede {aridade} argumento(s)", nome=nome, aridade=aridade))
     return fn(*args)
 
 
@@ -644,7 +645,7 @@ def chamar(nome: str, args: list):
 def finito(M: Matriz) -> Matriz:
     for e in M.elementos():
         if e.valor.has(sp.zoo, sp.oo, -sp.oo, sp.nan):
-            raise erro("a matriz tem um elemento que não é um número finito")
+            raise erro(diz("matrizes.matriz_elemento_numero_finito", "a matriz tem um elemento que não é um número finito"))
     return M
 
 
@@ -694,5 +695,5 @@ def mostrar_matriz(r, M: Matriz, pedida: str | None, opcoes: dict, letra: str) -
     if comum:
         r.valor_latex += "\\," + unidade_latex(ler_unidade(comum))
     if M.avisos:
-        r.aviso = "; ".join(sorted(M.avisos))
+        r.aviso = juntar("; ", sorted(M.avisos))
     return textos, latexes

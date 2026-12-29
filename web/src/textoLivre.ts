@@ -7,6 +7,8 @@
 // espaço também vira texto. Sem := e sem =, o motor não calcula nem avisa (mc_motor.calculo.sem_pedido).
 // Funções puras; testes em testes/texto-livre.test.mjs.
 
+import { mesmaOrdemDoMotor, type Folha } from './folha/modelo.ts';
+
 const ESPACO = '(?:\\\\:|\\\\,|\\\\;|\\\\ |~)'; // os espaços do editor: \:  \,  \;  \  e ~
 const PALAVRA_E_ESPACO = new RegExp(String.raw`^(\p{L}{2,})${ESPACO}$`, 'u');
 const SO_PALAVRAS = new RegExp(String.raw`^[\p{L}\p{N}]+(?:${ESPACO}+[\p{L}\p{N}]+)+${ESPACO}*$`, 'u');
@@ -27,7 +29,7 @@ export function textoDaFormula(latex: string): string | null {
   const s = latex.trim();
   if (!SO_PALAVRAS.test(s)) return null;
   const palavras = s.split(SEPARADOR).filter(Boolean);
-  if (!palavras.some((p) => /\p{L}{2,}/u.test(p)) || (palavras.length === 2 && FUNCOES.has(palavras[0]) && !/^\p{L}{5,}$/u.test(palavras[1]))) return null;
+  if (!palavras.some((p) => /\p{L}{2,}/u.test(p)) || (palavras.length === 2 && FUNCOES.has(palavras[0]) && !/^\p{L}{5,}$/u.test(palavras[1])) || /^\d+$/.test(palavras[0]) && FUNCOES.has(palavras[1])) return null; // 2 raiz(9)
   return palavras.join(' ');
 }
 
@@ -38,4 +40,13 @@ export function converterTextosAntigos<R extends { tipo: string; conteudo: strin
     const t = textoDaFormula(r.conteudo);
     return t ? { ...r, tipo: 'texto', conteudo: t } : r;
   });
+}
+
+/** Uma antiga fórmula de palavras ainda delimitava a faixa de leitura. Se a
+ *  conversão para texto alterar as contas comuns, conserve a folha original. */
+export function converterNaAbertura(f: Folha): Folha {
+  const regioes = converterTextosAntigos(f.regioes);
+  if (regioes.every((r, i) => r === f.regioes[i])) return f;
+  const nova = { ...f, regioes };
+  return mesmaOrdemDoMotor(f, nova) ? nova : f;
 }

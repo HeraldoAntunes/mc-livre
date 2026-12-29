@@ -11,6 +11,7 @@
 // - Estilo da interface: Clássica ou Profissional, independente do nível e das barras compactas; a Aula é
 //   temporária e mora em folha/aula.ts. Só a escolha do usuário se grava (Exibir → Estilo da interface).
 // As escolhas são lembradas. Testes: testes/nivel.test.mjs e testes/tres-interfaces.test.mjs.
+import { t } from './textos.ts';
 import type { Menu, ItemMenu, EstiloDeEdicao } from './menus';
 import type { Grupo } from './paleta';
 
@@ -29,7 +30,7 @@ export const ESCONDIDOS_NO_BASICO = {
   /** tipos de traço no painel do gráfico (EditorGrafico.svelte) */
   tiposDeTraco: ['superficie', 'curva3d'],
   /** menus inteiros */
-  menus: ['IA'],
+  menus: [t('menu.nome.ia')],
   /** itens de menu */
   itens: ['inserir_secao', 'trancar_secao', 'campo_aluno', 'so_campos', 'matriz', 'simbolico', 'simplificar', 'derivada', 'integral', 'resolver', 'isolar',
     'desligar_regiao', 'mostrar_substituicao'],
@@ -100,7 +101,7 @@ export function aplicarInterface(nivel: NivelInterface, compactas: boolean,
 export type EstiloInterface = EstiloDeEdicao;
 export const CHAVE_ESTILO = 'mclivre.estilo';
 export const ESTILOS: readonly EstiloInterface[] = ['classica', 'profissional'];
-export const NOME_DO_ESTILO: Readonly<Record<EstiloInterface, string>> = { classica: 'Clássica', profissional: 'Profissional' };
+export const NOME_DO_ESTILO: Readonly<Record<EstiloInterface, string>> = { classica: t('estilo.classica'), profissional: t('estilo.profissional') };
 /** O comando de Exibir → Estilo da interface de cada estilo (menus.ts). */
 export const COMANDO_DO_ESTILO: Readonly<Record<EstiloInterface, string>> = { classica: 'estilo_classica', profissional: 'estilo_profissional' };
 

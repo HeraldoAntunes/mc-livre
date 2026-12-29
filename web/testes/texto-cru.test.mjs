@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MIT
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cru, textoCru } from '../src/folha/textoCru.ts';
+import { cru, textoCru, conteudoVazio, aplicarNoTexto } from '../src/folha/textoCru.ts';
 import { partes } from '../src/folha/campos.ts';
 import { textoDaFormula } from '../src/textoLivre.ts';
 
@@ -26,4 +26,18 @@ test('a fórmula comum não é texto, e o texto não é campo do aluno nem frase
   for (const f of ['x:=2', '2\\cdot x=', '\\text{abc}', '']) assert.equal(textoCru(f), null);
   assert.equal(partes(cru('m := 2x')), null);
   assert.equal(textoDaFormula(cru('duas palavras')), null);
+});
+
+test('o campo de letras apagado inteiro é região vazia, e as teclas guardadas entram no texto', () => {
+  assert.ok(conteudoVazio('') && conteudoVazio('  ') && conteudoVazio(cru('')) && conteudoVazio(cru('  ')));
+  assert.ok(!conteudoVazio(cru('2x =')) && !conteudoVazio('x'));
+  const t = (passos, de = '2x =') => aplicarNoTexto(de, passos);
+  const antes = t([{ comando: 'selectAll' }]);
+  assert.deepEqual(aplicarNoTexto(antes.texto, ['8','7'], antes.cursor, antes.inicio), t([{ comando: 'selectAll' },'8','7']));
+  assert.deepEqual(aplicarNoTexto(antes.texto, [{ comando: 'deleteForward' }], antes.cursor, antes.inicio), { texto: '', cursor: 0 });
+  assert.deepEqual(t([{ comando: 'selectAll' }, { comando: 'deleteBackward' }]), { texto: '', cursor: 0 });
+  assert.deepEqual(t(['1', { comando: 'deleteBackward' }, { comando: 'deleteBackward' }]), { texto: '2x ', cursor: 3 });
+  assert.deepEqual(t([{ comando: 'moveToMathfieldStart' }, { comando: 'moveToNextChar' }, '*']), { texto: '2*x =', cursor: 2 });
+  assert.deepEqual(t([{ comando: 'selectAll' }, { colar: 'a\nb' }]), { texto: 'a b', cursor: 3 });
+  assert.deepEqual(t([{ comando: 'undo' }]), { texto: '2x =', cursor: 4 });
 });

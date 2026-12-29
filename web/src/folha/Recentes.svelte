@@ -6,33 +6,34 @@ Arquivo → Recentes. Os últimos 10 memoriais abertos ou salvos (lista em arqui
   abre; o × tira da lista (o arquivo não é apagado).
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
   import type { Recente } from "./arquivo";
 
   let { lista, abrir, esquecer, fechar }: {
     lista: Recente[]; abrir: (nome: string) => void; esquecer: (nome: string) => void; fechar: () => void;
   } = $props();
-  const quando = (q: string) => { const d = new Date(q); return isNaN(+d) ? "" : d.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }); };
+  const quando = (q: string) => { const d = new Date(q); return isNaN(+d) ? "" : d.toLocaleString(t.idioma, { dateStyle: "short", timeStyle: "short" }); };
 </script>
 
 <svelte:window onkeydown={(e) => { if (e.key === "Escape") fechar(); }} />
 
 <div class="fundo" role="presentation" onclick={fechar}>
-  <div class="caixa" role="dialog" tabindex="-1" aria-label="Recentes"
+  <div class="caixa" role="dialog" tabindex="-1" aria-label={t('recentes.recentes')}
     onclick={(e) => e.stopPropagation()} onkeydown={() => {}}>
-    <h2>Recentes</h2>
+    <h2>{t('recentes.recentes')}</h2>
     {#if !lista.length}
-      <p class="nota">Nenhum memorial aberto ou salvo ainda.</p>
+      <p class="nota">{t('recentes.nenhum_memorial_aberto_salvo_ainda')}</p>
     {:else}
       <ul>
         {#each lista as r (r.nome)}
           <li>
             <button class="abrir" onclick={() => abrir(r.nome)}>{r.nome}<span class="quando">{quando(r.quando)}</span></button>
-            <button class="tirar" title="Tirar da lista (o arquivo fica)" aria-label={`Tirar ${r.nome} da lista`} onclick={() => esquecer(r.nome)}>×</button>
+            <button class="tirar" title={t('recentes.tirar_lista_arquivo_fica')} aria-label={t('recentes.tirar_lista', { nome: r.nome })} onclick={() => esquecer(r.nome)}>×</button>
           </li>
         {/each}
       </ul>
     {/if}
-    <div class="acoes"><button onclick={fechar}>Fechar</button></div>
+    <div class="acoes"><button onclick={fechar}>{t('recentes.fechar')}</button></div>
   </div>
 </div>
 

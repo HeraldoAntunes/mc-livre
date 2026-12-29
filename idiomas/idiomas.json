@@ -1,0 +1,11 @@
+{
+ "_sobre": "Os idiomas da tela. 'decimal' e 'argumento' são os sinais que a tela mostra; o arquivo .mcl usa sempre a vírgula decimal e o ponto e vírgula. 'publicado': aparece em Exibir > Idioma no programa publicado. 'experimental': a palavra que o menu põe ao lado do nome, na própria língua; a tela avisa que a tradução não passou por falante nativo. 'exceto': nomes do Windows de mesma língua que não abrem nela (o chinês daqui é o simplificado). 'sem_revisao': falta um leitor fluente. 'data': as opções do Intl.DateTimeFormat para o campo {data}, e a ordem das partes quando não é a do costume.",
+ "padrao": "pt-BR",
+ "idiomas": {
+  "pt-BR": { "nome": "Português (Brasil)", "decimal": ",", "argumento": ";", "publicado": true, "sem_revisao": false, "data": { "locale": "pt-BR", "day": "2-digit", "month": "2-digit", "year": "numeric" } },
+  "en": { "nome": "English", "decimal": ".", "argumento": ",", "publicado": true, "sem_revisao": true, "data": { "locale": "en-US", "ordem": ["day", "month", "year"], "day": "numeric", "month": "short", "year": "numeric" } },
+  "es": { "nome": "Español", "experimental": "experimental", "decimal": ",", "argumento": ";", "publicado": true, "sem_revisao": true, "data": { "locale": "es", "day": "2-digit", "month": "2-digit", "year": "numeric" } },
+  "zh": { "nome": "中文", "experimental": "实验性", "exceto": ["zh-Hant", "zh-TW", "zh-HK", "zh-MO"], "decimal": ".", "argumento": ",", "publicado": true, "sem_revisao": true, "data": { "locale": "zh-CN", "day": "numeric", "month": "long", "year": "numeric" } },
+  "ru": { "nome": "Русский", "experimental": "экспериментально", "decimal": ",", "argumento": ";", "publicado": true, "sem_revisao": true, "data": { "locale": "ru", "day": "2-digit", "month": "2-digit", "year": "numeric" } }
+ }
+}

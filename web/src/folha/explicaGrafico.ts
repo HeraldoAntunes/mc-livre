@@ -5,6 +5,9 @@
 // Por que uma parte do gráfico ficou vazia. Lê o que o motor já manda com a curva (os pontos sem valor, os que a escala não mostra e onde o
 // domínio acaba) e diz em palavras. Só afirma a causa quando ela é certa pela própria expressão; no resto, diz onde não há valor.
 // Funções puras; testes em testes/explica-grafico.test.mjs.
+import { t, tMotor } from '../textos.ts';
+import { calculadoEscrito } from '../naTela.ts';
+import { doMotor } from '../mensagens.ts';
 import type { DadosGrafico, Serie } from './desenhoGrafico.ts';
 
 /** Um pedaço do eixo x sem curva: de `de` a `ate`, na unidade do eixo, e o texto, já em linhas curtas. */
@@ -17,15 +20,18 @@ export interface Explicacao {
   cortes: string[];
 }
 
+/** No catálogo, o \n separa as linhas que o desenho escreve uma embaixo da outra. */
+const linhas = (texto: string) => texto.split('\n');
+
 export function numeroCurto(v: number): string {
   const a = Math.abs(v);
   const t = v === 0 ? '0' : a >= 1e5 || a < 1e-3 ? v.toExponential(2).replace(/\.?0+e/, 'e').replace('e+', 'e') : String(Number(v.toPrecision(3)));
-  return t.replace('.', ',').replace(/-/g, '−');
+  return calculadoEscrito(t.replace('.', ',')).replace(/-/g, '−');
 }
 
 const CAUSAS: [RegExp, string][] = [
-  [/^(sqrt|raiz)$/, 'raiz de número negativo'], [/^(ln|log|log10|log2)$/, 'logaritmo só de número maior que zero'],
-  [/^(asin|acos|arcsen|arcsin|arccos)$/, 'arco seno e arco cosseno só de −1 a 1'],
+  [/^(sqrt|raiz)$/, t('grafico.causa.raiz_numero_negativo')], [/^(ln|log|log10|log2)$/, t('grafico.causa.logaritmo_so_numero_maior_zero')],
+  [/^(asin|acos|arcsen|arcsin|arccos)$/, t('grafico.causa.arco_seno_arco_cosseno_so')],
 ];
 const SEMPRE_VALEM = /^(sin|cos|sen|exp|abs|sinh|cosh|senh|atan|arctan|arctg)$/;
 
@@ -58,7 +64,7 @@ function beiradas(s: Serie): number[] {
 function motivoDoMotor(s: Serie, a: number, b: number): string | null {
   const primeiro = s.motivos?.[a];
   for (let k = a; k <= b; k++) if (!s.motivos?.[k] || s.motivos[k] !== primeiro) return null;
-  return primeiro ?? null;
+  return primeiro ? doMotor(primeiro) : null;
 }
 
 function vaziosDa(s: Serie, d: DadosGrafico, soComMotivo = false): Vazio[] {
@@ -74,14 +80,14 @@ function vaziosDa(s: Serie, d: DadosGrafico, soComMotivo = false): Vazio[] {
       if (fora_ < 0 || fora_ >= xs.length) return [xs[dentro], numeroCurto(xs[dentro])];
       const [p, q] = [Math.min(xs[fora_], xs[dentro]), Math.max(xs[fora_], xs[dentro])], folga = (q - p) * 1e-9;
       const exata = bordas.find((v) => v >= p - folga && v <= q + folga);
-      return exata !== undefined ? [exata, numeroCurto(Math.abs(exata) < folga ? 0 : exata)] : [xs[dentro], `perto de ${numeroCurto(xs[dentro])}`];
+      return exata !== undefined ? [exata, numeroCurto(Math.abs(exata) < folga ? 0 : exata)] : [xs[dentro], t('grafico.vazio.perto_de', { x: numeroCurto(xs[dentro]) })];
     };
     const motivo = motivoDoMotor(s, a, b);
     if ((b > a || xs.length === 1) && (motivo || !soComMotivo)) { // um ponto só é um polo, que a própria curva mostra
       const pontas = [beira(a - 1, a), beira(b + 1, b)].sort((p, q) => p[0] - q[0]);
-      saida.push({ de: pontas[0][0], ate: pontas[1][0], linhas: fora.has(a)
-        ? ['a escala log só mostra', 'número maior que zero']
-        : ['sem valor', `de ${pontas[0][1]} a ${pontas[1][1]}${u}`, ...(motivo ?? causa ? [(motivo ?? causa)!] : [])] });
+      saida.push({ de: pontas[0][0], ate: pontas[1][0], linhas: linhas(fora.has(a) ? t('grafico.vazio.escala_log')
+        : motivo ?? causa ? t('grafico.vazio.sem_valor_causa', { de: pontas[0][1], ate: pontas[1][1] + u, causa: (motivo ?? causa)! })
+        : t('grafico.vazio.sem_valor', { de: pontas[0][1], ate: pontas[1][1] + u })) });
     }
     a = b;
   }
@@ -95,20 +101,21 @@ export function explicar(d: DadosGrafico & { avisos?: string[] }, quadro: { x0: 
   const { x0, x1, y0, y1 } = quadro, incerto = d.series.some((s) => s.tracado?.incerto); // aí o motor não decidiu, e já avisa
   const visivel = (s: Serie, k: number) => valido(s, k) && s.x[k]! >= x0 && s.x[k]! <= x1 && s.y[k]! >= y0 && s.y[k]! <= y1;
   const conta = (f: (s: Serie, k: number) => boolean) => d.series.reduce((n, s) => n + s.x.filter((_, k) => f(s, k)).length, 0);
-  if (!d.series.length) return { ...nada, tudo: ['Nenhuma curva para desenhar.', ...(d.avisos?.length ? ['Veja o aviso embaixo do gráfico.'] : [])] };
+  if (!d.series.length) return { ...nada, tudo: linhas(d.avisos?.length ? t('grafico.tudo.nenhuma_curva_aviso') : t('grafico.tudo.nenhuma_curva')) };
   if (!conta(valido)) {
-    if (d.series.some((s) => s.tracado?.fora_escala?.length)) return { ...nada, tudo: ['Nada para ver: a escala log só mostra', 'número maior que zero.'] };
+    if (d.series.some((s) => s.tracado?.fora_escala?.length)) return { ...nada, tudo: linhas(t('grafico.tudo.escala_log')) };
     const causas = new Set(d.series.map((s) => causaCerta(s.nome, s.tracado?.parametro ?? d.nome_x ?? 'x')));
     const causa = causas.size === 1 ? [...causas][0] : null;
-    if (incerto) return { ...nada, tudo: ['O programa não achou valor em nenhum', 'ponto deste intervalo.'] };
-    return { ...nada, tudo: ['A conta não tem valor real em nenhum', 'ponto deste intervalo' + (causa ? ':' : '.'), ...(causa ? [causa + '.'] : [])] };
+    if (incerto) return { ...nada, tudo: linhas(t('grafico.tudo.nao_achou')) };
+    if (d.series.every((s) => s.x.length && s.x.every((_, k) => s.motivos?.[k] && doMotor(s.motivos[k]) === tMotor('grafico.passou_do_desenho')))) return { ...nada, tudo: linhas(t('grafico.tudo.passou')) };
+    return { ...nada, tudo: linhas(causa ? t('grafico.tudo.sem_valor_real_causa', { causa }) : t('grafico.tudo.sem_valor_real')) };
   }
-  const limites = ([['x_min', 'x mín.'], ['x_max', 'x máx.'], ['y_min', 'y mín.'], ['y_max', 'y máx.']] as const)
+  const limites = ([['x_min', t('grafico.causa.min')], ['x_max', t('grafico.causa.max')], ['y_min', t('grafico.causa.min_2')], ['y_max', t('grafico.causa.max_2')]] as const)
     .filter(([k]) => typeof d[k] === 'number' && d[k] === { x_min: x0, x_max: x1, y_min: y0, y_max: y1 }[k]);
   if (!conta(visivel) && limites.length) { // a curva pode atravessar o quadro entre duas amostras: só diz se elas ficam todas do mesmo lado
     const lados = [(s: Serie, k: number) => s.x[k]! < x0, (s: Serie, k: number) => s.x[k]! > x1, (s: Serie, k: number) => s.y[k]! < y0, (s: Serie, k: number) => s.y[k]! > y1];
     if (lados.some((f) => d.series.every((s) => s.x.every((_, k) => !valido(s, k) || f(s, k)))))
-      return { ...nada, tudo: ['A curva está fora do quadro.', `Confira ${limites.map(([, n]) => n).join(', ')}`, 'no painel do gráfico.'] };
+      return { ...nada, tudo: linhas(t('grafico.tudo.fora_do_quadro', { limites: limites.map(([, n]) => n).join(', ') })) };
   }
   const cortes: string[] = [];
   for (const [k, nome] of limites) {

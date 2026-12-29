@@ -7,6 +7,7 @@
   registro do agente. Desligado de fábrica; o agente nunca muda nada daqui.
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
   import { textoDoErro } from "../erroSistema";
   import Icone from "../Icone.svelte";
   import {
@@ -47,21 +48,21 @@
   async function gravar() {
     try {
       cfg = await gravarConfigIa(permitido, nivel, pasta);
-      aviso = cfg.permitido ? `Gravado: agentes ligados no nível ${cfg.nivel}.` : "Gravado: agentes desligados.";
+      aviso = cfg.permitido ? t('ia.gravado_agentes_ligados_nivel', { nivel: cfg.nivel }) : t('ia.gravado_agentes_desligados');
     } catch (e) { erro(e); }
   }
 
   async function escolher() {
     try {
       const p = await escolherPasta(pasta);
-      if (p) { pasta = p; aviso = "Pasta escolhida. Clique em Gravar para valer."; }
+      if (p) { pasta = p; aviso = t('ia.pasta_escolhida_clique_gravar_valer'); }
     } catch (e) { erro(e); }
   }
 
   async function desfazer(arquivo: string, copia: string, hora: string) {
     try {
       await desfazerMudanca(arquivo, copia);
-      aviso = `${arquivo} voltou para a cópia de ${hora}. A versão anterior ficou no histórico.`;
+      aviso = t('ia.voltou_copia_versao_anterior_ficou', { arquivo, hora });
       desfeito(arquivo);
       await carregar();
     } catch (e) { erro(e); }
@@ -71,55 +72,55 @@
 </script>
 
 <div class="fundo" role="presentation" onclick={fechar}>
-  <div class="painel" role="dialog" aria-label="Agentes de IA" tabindex="-1" onclick={(e) => e.stopPropagation()}
+  <div class="painel" role="dialog" aria-label={t('ia.agentes_ia')} tabindex="-1" onclick={(e) => e.stopPropagation()}
     onkeydown={(e) => { if (e.key === "Escape") fechar(); }}>
     <header>
-      <Icone nome="agente" tamanho={22} /> <b>Agentes de IA</b>
+      <Icone nome="agente" tamanho={22} /> <b>{t('ia.agentes_ia')}</b>
       <span class="abas">
-        <button class:ativa={aba === "config"} onclick={() => (aba = "config")}>Permissões</button>
-        <button class:ativa={aba === "mudancas"} onclick={() => (aba = "mudancas")}><Icone nome="mudancas-agente" /> Mudanças do agente</button>
-        <button class:ativa={aba === "registro"} onclick={() => (aba = "registro")}>Registro</button>
+        <button class:ativa={aba === "config"} onclick={() => (aba = "config")}>{t('ia.permissoes')}</button>
+        <button class:ativa={aba === "mudancas"} onclick={() => (aba = "mudancas")}><Icone nome="mudancas-agente" /> {t('ia.mudancas_agente')}</button>
+        <button class:ativa={aba === "registro"} onclick={() => (aba = "registro")}>{t('ia.registro')}</button>
       </span>
-      <button class="fechar" onclick={fechar} aria-label="Fechar">×</button>
+      <button class="fechar" onclick={fechar} aria-label={t('ia.fechar')}>×</button>
     </header>
 
     {#if aba === "config"}
-      <label class="linha"><input type="checkbox" bind:checked={permitido} /> Permitir agentes de IA
-        <small>(desligado de fábrica)</small></label>
-      <label class="linha">Nível de permissão
+      <label class="linha"><input type="checkbox" bind:checked={permitido} /> {t('ia.permitir_agentes_ia')}
+        <small>{t('ia.desligado_fabrica')}</small></label>
+      <label class="linha">{t('ia.nivel_permissao')}
         <select bind:value={nivel}>
           {#each cfg?.niveis ?? [] as n (n.nivel)}
-            <option value={n.nivel}>{n.nivel}. {n.nome}{n.pronto ? "" : " (ainda não funciona)"}</option>
+            <option value={n.nivel}>{n.nivel}. {n.nome}{n.pronto ? "" : ` ${t('ia.nao_ainda_funciona')}`}</option>
           {/each}
         </select>
       </label>
-      <div class="linha coluna">Pasta dos memoriais (o agente só enxerga esta pasta)
+      <div class="linha coluna">{t('ia.pasta_memoriais_agente_so_enxerga')}
         <span class="pasta">
-          <input type="text" value={pasta} readonly placeholder="nenhuma pasta escolhida" aria-label="Pasta dos memoriais" />
-          <button onclick={escolher}>Escolher pasta…</button>
+          <input type="text" value={pasta} readonly placeholder={t('ia.nenhuma_pasta_escolhida')} aria-label={t('ia.pasta_memoriais')} />
+          <button onclick={escolher}>{t('ia.escolher_pasta')}</button>
         </span>
-        <small>A caixa do Windows abre para você escolher. Pasta de rede não é aceita.</small>
+        <small>{t('ia.caixa_windows_abre_voce_escolher')}</small>
       </div>
-      <p><button onclick={gravar}>Gravar</button></p>
+      <p><button onclick={gravar}>{t('ia.gravar')}</button></p>
     {:else if aba === "mudancas"}
       <label class="linha"><input type="checkbox" bind:checked={soEste} disabled={!arquivoAberto} />
-        Só este memorial{arquivoAberto ? ` (${arquivoAberto})` : ""}</label>
+        {arquivoAberto ? t('ia.so_este_nome', { arquivo: arquivoAberto }) : t('ia.so_este')}</label>
       {#if mudancas}
         {#if !mudancas.memoriais.length}
-          <p>O agente não mudou {soEste && arquivoAberto ? "este memorial" : "nenhum memorial"} da pasta.</p>
+          <p>{soEste && arquivoAberto ? t('ia.sem_mudanca_neste') : t('ia.sem_mudanca_nenhum')}</p>
         {/if}
         {#each mudancas.memoriais as m (m.arquivo)}
           <section>
-            <h3>{m.arquivo}{m.existe ? "" : " (não está mais na pasta)"}</h3>
+            <h3>{m.arquivo}{m.existe ? "" : ` ${t('ia.nao_pasta')}`}</h3>
             <ul>
               {#each mudancas.registro.filter((r) => r.arquivo === m.arquivo).slice(0, 20) as r}
                 <li>{r.hora}: {oQueFez(r.ferramenta)}{r.ids.length ? ` (${r.ids.join(", ")})` : ""}</li>
               {/each}
             </ul>
             {#if m.copias.length}
-              <p class="desfazer">Voltar para a cópia de antes:</p>
+              <p class="desfazer">{t('ia.voltar_copia_antes')}</p>
               {#each m.copias as c (c.copia)}
-                <button onclick={() => desfazer(m.arquivo, c.copia, c.hora)}><Icone nome="desfazer" /> Desfazer até {c.hora}</button>
+                <button onclick={() => desfazer(m.arquivo, c.copia, c.hora)}><Icone nome="desfazer" /> {t('ia.desfazer_ate', { hora: c.hora })}</button>
               {/each}
             {/if}
           </section>
@@ -127,14 +128,14 @@
       {/if}
     {:else}
       <table>
-        <thead><tr><th>Hora</th><th>O que fez</th><th>Memorial</th><th>Blocos</th></tr></thead>
+        <thead><tr><th>{t('ia.hora')}</th><th>{t('ia.fez')}</th><th>{t('ia.memorial')}</th><th>{t('ia.blocos')}</th></tr></thead>
         <tbody>
           {#each registro as r}
             <tr><td>{r.hora}</td><td>{oQueFez(r.ferramenta)}</td><td>{r.arquivo}</td><td>{r.ids.join(", ")}</td></tr>
           {/each}
         </tbody>
       </table>
-      {#if !registro.length}<p>O registro está vazio.</p>{/if}
+      {#if !registro.length}<p>{t('ia.registro_vazio')}</p>{/if}
     {/if}
     {#if aviso}<p class="aviso" role="status">{aviso}</p>{/if}
   </div>

@@ -9,15 +9,17 @@
 // O relógio da cópia de recuperação é o de verdade (ESPERA_RECUPERACAO_MS).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { stripTypeScriptTypes } from 'node:module';
 import { Historico } from '../src/folha/historico.ts';
 import { respeitarQuebras, mesmaFolha } from '../src/folha/modelo.ts';
-import { converterTextosAntigos } from '../src/textoLivre.ts';
+import { converterNaAbertura } from '../src/textoLivre.ts';
 import { folhaNova } from '../src/folha/numeros.ts';
 import { arquivoParaFolha, folhaParaArquivo } from '../src/folha/arquivo.ts';
 import { lerDa as lerReal, gravarNa as gravarReal } from '../src/folha/caixaArquivo.ts';
 import { novoDocId, marcaSomenteLeitura, Recuperacao, ESPERA_RECUPERACAO_MS } from '../src/folha/documento.ts';
+// as funções da Folha.svelte rodam aqui sem a tela: não há campo aberto a confirmar (confirmar.ts)
+globalThis.confirmarEdicao = () => {};
 
 const fonteSvelte = readFileSync(new URL('../src/folha/Folha.svelte', import.meta.url), 'utf8');
 
@@ -77,7 +79,7 @@ function tela() {
     descartar: async (d) => { delete copias[d]; },
   }, () => {});
   const hist = new Historico(folhaNova(), mesmaFolha);
-  const deps = { hist, rec, disco, trava, Historico, respeitarQuebras, mesmaFolha, converterTextosAntigos, folhaNova,
+  const deps = { hist, rec, disco, trava, Historico, respeitarQuebras, mesmaFolha, converterNaAbertura, folhaNova,
     arquivoParaFolha, folhaParaArquivo, lerReal, gravarReal, novoDocId, marcaSomenteLeitura, ESPERA_RECUPERACAO_MS };
   const t = new Function(...Object.keys(deps), stripTypeScriptTypes(`function ensaio() {${corpoDoEnsaio}\n}`) + '\nreturn ensaio();')(...Object.values(deps));
   const titulo = (nome) => JSON.parse(disco[nome]).titulo;

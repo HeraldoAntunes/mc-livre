@@ -18,11 +18,12 @@ from functools import lru_cache
 
 import mpmath
 import sympy as sp
+from .mensagens import diz
 
 N_MAXIMOS = (40, 120, 400, 1200)
 PRAZO = 3.0  # segundos da soma direta; sem ela, vale o cálculo de sempre, com aviso
 FOLGA = "1e-14"  # o maior erro que se aceita, relativo à soma
-SEM_PROVA = "série: valor achado por aproximação, sem limite provado para o resto. Confira à mão."
+SEM_PROVA = diz("serie.serie_valor_achado_aproximacao_sem", "série: valor achado por aproximação, sem limite provado para o resto. Confira à mão.")
 
 
 class SemMajorante(Exception):
@@ -410,7 +411,7 @@ def regular(f, inicio: int, sentido: int) -> bool:
     return True
 
 
-NAO_CONVERGE = "a série não converge (vai ao infinito ou não tem valor)"
+NAO_CONVERGE = diz("serie.nao_serie_converge_vai_infinito", "a série não converge (vai ao infinito ou não tem valor)")
 
 
 def nao_vai_a_zero(f, inicio: int, sentido: int) -> bool:
@@ -598,7 +599,7 @@ def aproximar(g, de, ate, produto: bool, extrapola: bool = True, logo: bool = Fa
         if k >= corte + 40 and max(ultimos) > maior * mpmath.mpf("1e-8"):
             break
         if time.monotonic() > fim:
-            raise ValueError("a soma direta não terminou no prazo")
+            raise ValueError(diz("serie.nao_soma_direta_terminou_prazo", "a soma direta não terminou no prazo"))
         t = g(k)
         total = total * t if produto else total + t
         t = abs(t - 1) if produto else abs(t)
@@ -613,7 +614,7 @@ def aproximar(g, de, ate, produto: bool, extrapola: bool = True, logo: bool = Fa
     else:
         parado = total, corte + 400  # caem depressa: aqui o resto já não conta
     if not extrapola:
-        raise ValueError("o termo oscila, e a extrapolação não serve")
+        raise ValueError(diz("serie.termo_oscila_extrapolacao_serve", "o termo oscila, e a extrapolação não serve"))
     total, corte = parado
     resto_ = (mpmath.nprod if produto else mpmath.nsum)(g, [corte, mpmath.inf])
     return total * resto_ if produto else total + resto_
@@ -694,11 +695,11 @@ def conferir_termos(corpo, k, ler, f, de, ate, mostra: str) -> None:
             if n in primeiros and isinstance(v, sp.Rational) and max(int(v.p).bit_length(), int(v.q).bit_length()) > 50_000:  # 1/2^(2^k)
                 return
         except ErroDeCalculo as e:
-            raise ErroDeCalculo(f"a série não tem valor: no termo {mostra} = {str(n).replace('-', '−')}, {e}") from None
+            raise ErroDeCalculo(diz("serie.nao_serie_valor_termo", f"a série não tem valor: no termo {mostra} = {str(n).replace('-', '−')}, {e}", mostra=mostra, replace=str(n).replace('-', '−'), e=e)) from None
 
 
-NAO_SE_DISTINGUE = ("inconclusivo: os dois lados da soma se anulam até onde a conta alcança, e não foi possível confirmar se o resultado é zero. "
-                    "Some cada lado em separado")
+NAO_SE_DISTINGUE = (diz("serie.inconclusivo_dois_lados_soma_anulam", "inconclusivo: os dois lados da soma se anulam até onde a conta alcança, e não foi possível confirmar se o resultado é zero. "
+                    "Some cada lado em separado"))
 
 
 def provar(expr, k, lados: list, f, produto: bool, nula=None, algarismos: int = 30):

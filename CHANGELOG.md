@@ -3,6 +3,254 @@
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e numeração em
 [Versionamento Semântico](https://semver.org/lang/pt-BR/). Escrito para quem usa o programa.
 
+## [1.1.0]
+
+Mudanças em relação à versão 1.0.0.
+
+### Cálculos, unidades e digitação
+
+- O módulo de uma tensão ou potência complexa agora é calculado pelas componentes real e imaginária. Em sistemas trifásicos equilibrados, o MC verifica o cancelamento pelas diferenças de fase.
+- Tab completa a unidade dentro de um único par de colchetes. Os símbolos válidos mantêm maiúsculas e minúsculas, inclusive quando a lista chega depois da última letra.
+- A unidade `[ano]` vale 365 dias exatos, ou 31.536.000 segundos. O nome `ano` continua disponível para variáveis. Para converter uma taxa anual em diária, use `[mm/ano]` e peça o resultado em `[mm/d]`.
+- Ao importar uma tabela, o MC reconhece expoentes em taxas como `m³/ano`, preserva os índices das variáveis e mantém o título original na legenda.
+- A avaliação do sinal em razões trigonométricas foi corrigida perto de zeros e polos.
+- O MC avisa ao pedir uma temperatura absoluta em unidades de diferença, como Δ°C ou Δ°F.
+- O aviso de unidade no denominador ou na raiz reconhece números em notação científica, como `2e3` e `2E-3`.
+- O MC avisa quando uma unidade digitada fica junto de um número no denominador com numerador adimensional ou dentro de uma raiz. A mensagem de expoente com unidade ensina a sair com a seta. O desenho e o valor continuam os mesmos.
+- A barra depois da seta divide a fração que acabou de ser fechada.
+- Abrir a matriz fecha a lista de sugestões. Um Esc cancela o quadro e devolve a digitação à fórmula.
+
+### Cálculo no campo de letras
+
+- O campo de letras agora tem a mesma leitura na janela, no cálculo pelo arquivo e no agente. Com uma fração numérica seguida de unidade, a unidade vale para a fração inteira. Durante os testes, a linha de comando podia usar a unidade só no divisor. A escrita linear já gravada no corpo de uma fórmula antiga mantém a sua regra.
+- O cálculo e a gravação usam a mesma interpretação da fórmula que está no campo, mesmo antes de sair dele.
+
+### Ordem de cálculo
+
+- A janela, a linha de comando e o agente usam a mesma regra de ordem para caixas vazias, texto com fórmulas, gráficos e expressões armazenadas em LaTeX. Antes, uma caixa vazia podia fazer a mesma conta ter dois resultados.
+- Em folhas antigas, duas regiões fora da grade com os topos a exatos 2,5 mm de distância podiam ser tratadas como se estivessem na mesma linha em algumas alturas. Na versão 1.1 elas ficam em linhas distintas, como prevê o formato. Se uma variável foi redefinida perto de uma conta, confira o valor ao reabrir.
+
+### Seções e mudanças de idioma
+
+- Criar ou recolher uma seção podia trocar o resultado de uma conta perto de texto ou imagem. O MC agora confere a ordem das contas antes de aceitar o deslocamento automático, inclusive ao reabrir a folha. O mesmo cuidado vale para alterações pelo agente.
+- Na interface Profissional, a mudança entre Salvo, Calculando e Alterações pendentes deixou de deslocar a folha em russo.
+
+### Instalação e atualização
+
+- O instalador aguarda até meio segundo por renomeação quando o Windows recusa a troca de um arquivo por acesso ou uso. Se o bloqueio continuar, feche o MC e os arquivos abertos da instalação e tente de novo.
+- Se a atualização parar no meio, o MC avisa antes de abrir a folha. Execute novamente o instalador para concluir a troca. Se o atalho estiver indisponível, abra o instalador diretamente pelo pacote extraído.
+- Uma instalação nova que falha já não informa que restaurou uma versão anterior.
+
+### Edição ao mudar de linha
+
+- **Digitação ao mudar de linha.** O MC entrega as teclas à fórmula em edição antes de passar para a próxima.
+  Em algumas folhas, ao escrever `b:=2`, apertar `Enter`, digitar `c:=37` e clicar logo em outra linha, o 3 podia
+  passar para a linha de cima. O mesmo cuidado vale para acentos, AltGr, colagem e seleção no campo de letras.
+- **Tab e atalhos de matriz.** Se o editor ainda estiver abrindo, o `Tab` entre duas fórmulas leva a digitação
+  para a próxima fórmula. Dentro da matriz, `Shift+Delete` e `Shift+Backspace` mantêm a função de remover
+  a linha e a coluna, respectivamente.
+- **Matriz e seção.** Ao cancelar a criação de uma matriz, a digitação volta à fórmula. Antes de recolher uma
+  seção, o MC aguarda as teclas pendentes. Antes, o último algarismo podia ficar fora da conta e do arquivo.
+- **Folhas de versões anteriores.** Se editou uma fórmula logo depois de fechar uma caixa ou mudar de linha,
+  confira os valores digitados. O arquivo só guarda os caracteres que chegaram à fórmula.
+
+### O que rever nas folhas feitas na 1.0.0
+
+A 1.0.0 podia dar um número errado, sem aviso, nestes casos. Cada um foi conferido nela. Abra a folha na 1.1 e recalcule; o que está abaixo diz onde olhar.
+
+| O que procurar na folha | O que a 1.0.0 dava | O certo |
+|---|---|---|
+| `[m]`, `[h]`, `[g]`, `[t]`, `[mV]` ou `b_W` onde devia haver uma letra ou uma divisão | o `Enter` trocava `m·g·h` por `m·g·[h]`, e a sugestão trocava `m/V` por `m [mV]` | escreva a letra de novo; a 1.1 não adivinha o que você quis |
+| um nome que recebe valor em mais de um lugar, com contas lado a lado, quebra de página ou seção | a conta que crescia, ou a seção criada, podia mudar a ordem, e valia outro valor do nome | confira se a definição certa está antes da conta |
+| `max`, `min`, `hypot`, `mdc` ou `mmc` com uma faixa e outro valor | com `x := 1000; 2000..6000`, `0,2*max(0; x - 3000)` dava 600 e mais nada | 0, 0, 0, 200, 400 e 600 |
+| `max(x)`, `media(x)` ou `sum(x)` dentro de um `se` | com `x := 1..4`, `se(x > max(x)/2; 1; 0)` dava 1 em todos | 0, 0, 1 e 1 |
+| `max(x)` ou `media(x)` numa curva de gráfico | `x/max(x)` era a reta em 1 | guarde `M := max(x)` e desenhe `x/M` |
+| `floor`, `ceil`, `round`, `trunc` ou `mod` dentro de `lim`, `derivada` ou `resolver` | `derivada(t^2; t; floor(abs(3+4i)))` dava 8 | 10 |
+| `lim` num ponto com unidade | `lim(ln(t); t; 2 [m])` dava 0,693 | recusado |
+| `raizes` de uma conta com x embaixo da fração | `raizes((x-13)^2*(x-7)/(x-13); x)` dava também 13 | recusado; simplifique antes |
+| a seta `→` com `max`, `min`, °C ou expoente 1/3, 1/5... | `max([3 \| 7 \| 5]) →` dava a lista; `(x+1)^(1/3) →` dava `root(x+1; 3)`, outra conta quando x + 1 é negativo | 7; `(x + 1)^(1 / 3)` |
+| `mdc` ou `mmc` de um número negativo sozinho | `mdc(-12)` dava -12 | 12 |
+
+### Adicionado
+- **Separador de milhar nos resultados,** a partir de 1000: `1.234,5` em português, `1,234.5` em inglês e chinês, `1 234,5` em espanhol e russo. Em Exibir → Números, você escolhe vírgula ou ponto decimal, e liga ou
+  desliga o milhar. O que você digita, o que copia e o arquivo continuam sem ele, e nenhuma conta muda.
+- **O programa também em inglês**, em Exibir → Idioma. Espanhol, chinês simplificado e russo entram como **experimentais**: a tradução foi feita com IA, sem revisão de falante nativo, e a tela avisa. A folha é a mesma em qualquer língua: o arquivo não muda, e a conta também não. Em inglês, o número leva ponto, a vírgula separa os argumentos e as funções têm nome em inglês (`mean`, `if`, `round`). Na primeira vez, vale o idioma do Windows. A tela de abertura, as caixas do Windows, o instalador e o guia também mudam.
+- **Planilha do Excel (.xlsx)** na Tabela de dados: abra o arquivo, escolha a planilha e a faixa de células, como `B3:D20`, e confira antes de pôr na folha. Linha ou coluna
+  escondida, fórmula, data e célula mesclada saem com aviso. Nada sai do computador.
+- **Colar uma conta na fórmula**: o texto comum vira a mesma conta, com `10⁻³`, `√(16)`, `·` e o traço do PDF. O que tem duas leituras, como `2 1/2` e `12 50`, é recusado.
+  Também `3,0·108`, quando o PDF perdeu o expoente de 10⁸, e `(120,00) + 20`, com o negativo da planilha: a mensagem mostra as duas escritas. `2*10-5` e `(0,10)*x` valem como sempre.
+  O número logo depois do expoente não entra mais nele: `10² 500` virava 10^2500. Também são recusados `√16 500`, `1/2 500` e `½ 500`. Colados, `1/1 000` e `√(16 500)` valem.
+- **Colar do Word com sobrescrito:** `2*10³` entrava como 2*103, e `5² + 1` dava 53. O número no alto vira expoente, e o de baixo, índice. O que não se sabe ler, como `30º` escrito com um o no alto, é recusado.
+- **Texto colado que o programa recusou**, como uma data, continua recusado depois de salvar e reabrir a folha.
+- **Vírgula colada em três algarismos, em inglês e em chinês:** ali a vírgula separa, e `max(1,000, 2)` tem duas leituras. O programa recusa e mostra as duas: `1000`, ou `1, 000` com espaço.
+  Solto, `1,234.50` tem uma leitura só, e entra como 1234.50; `1,234` sozinho continua recusado.
+  Com o ponto como decimal, `max(1,5;2)` também: o `;` separa, e a vírgula entre algarismos pode ser a decimal. O programa mostra as duas: `1.5`, ou `1, 5` com espaço. O `;` digitado continua `;` na tela.
+  O `number()` de um texto calculado avisa: dentro do texto, a vírgula é sempre decimal.
+- **Eixo em °C ou °F** no gráfico de uma curva em função da temperatura.
+- **Aviso de onda rápida**: quando faltam pontos para desenhar a onda, o gráfico avisa e diz quantos usar.
+
+### Corrigido
+- **Correção importante: o `Enter` trocava a letra digitada por uma unidade ou constante,** sem aviso, também na 1.0.0. Com a lista de sugestões aberta, `E := m*g*h` e Enter virava m·g·[h], com h de hora, e `f(m) := 2*m`
+  virava 2·[m]. Agora o `Enter` termina a fórmula com o que você digitou. `Tab` ou um clique insere a sugestão. **O que conferir nas suas folhas:** procure `[m]`, `[h]`, `[g]`, `[t]` ou uma constante, como `b_W`, onde devia haver uma letra.
+  A sugestão também apagava a fração: `r := m/V` virava `m [mV]`, e o expoente e a raiz sofriam o mesmo. Agora ela só troca a palavra em que o cursor está. Procure também uma unidade solta, como `[mV]`, onde devia haver uma divisão.
+- **A tabela da faixa cabe na página.** A que não cabe ao lado da conta vai para baixo dela: a coluna dos resultados ficava fora da folha, sem aviso, em contas compridas como a do imposto. A que chega no pé da
+  página passa inteira para a seguinte, e a que é maior que uma página rola na tela e sai em pedaços no PDF. Antes, linhas ficavam atrás do rodapé.
+- **O traço do ponto de inserção** fica exatamente onde o número vai aparecer. O clique vale a linha apontada, também ao lado de matriz e em folha antiga, e as setas pulam o que está escrito.
+- **Digitar antes de a linha abrir:** se o editor demorar a ficar pronto, com o computador ocupado, as teclas esperam, entram na ordem e aparecem na tela. Antes, depois de meio segundo, as seguintes se perdiam.
+- **`u[1]+u[2]` digitado direto:** o `]` fecha o índice e volta para a linha. Antes, o resto da conta entrava no índice, e ela era recusada.
+- **Copiar um resultado com unidade** e colar numa conta leva a unidade entre colchetes: `1234,5 [m]`. Antes, o `m` colado era lido como um nome sem valor. Fora do programa, o texto copiado não muda.
+- **Temperatura calculada em kelvin e pedida em °C:** a mensagem mostra a saída: `T - 0 [°C] = [Δ°C]`. Se for uma diferença, peça em `[Δ°C]`.
+- **Resposta comprida em letras**, como a do `isolar` com várias soluções, sai em linhas quando não cabe na página: uma solução por linha, e a condição por último.
+- **A coluna da faixa na tabela** sai na unidade em que a faixa foi escrita: `h := 40 [h]; 44 [h]..56 [h]` aparece em horas, e não em segundos.
+- **Curva com `max(x)`, `media(x)` ou `sum(x)`:** em cada ponto da curva só existe um valor de x, e `x/max(x)` saía sempre 1, enquanto a tabela dava certo. Agora a curva é recusada, e a mensagem mostra a saída:
+  `M := max(x)` acima do gráfico, e `x/M` na curva. `max(x; 2)` continua valendo.
+- **`raizes` de `(x-3)^0*(x-3)`** respondia 3, onde a conta escrita tem 0^0. Agora é recusado, como o x no denominador.
+- **Raiz de índice ímpar com letra, na seta:** `(x + 1)^(1/3) →` virava `root(x + 1; 3)`, que é outra conta quando x + 1 é negativo. Agora a potência sai como potência, e a raiz como raiz.
+- **Correção importante: a folha podia mudar a ordem das contas sozinha, e a conta saía errada sem aviso.** Quando um resultado, uma fração ou uma mensagem crescia, a região ao lado descia e
+  podia ficar depois da conta que a usava: com `d := 1` no alto e `d := 4` mais abaixo, ao lado de um campo, `m * d` de 5 kg dava 5 kg no lugar de 20 kg. Acontecia também na 1.0.0, só de abrir a
+  folha. Agora o que cresce empurra as de baixo sem trocar a ordem; só quem arrasta, cria ou apaga uma região muda a ordem.
+  **O que conferir nas suas folhas:** se um mesmo nome recebe valor em mais de um lugar, veja se a definição que vale continua acima, ou à esquerda na mesma linha, da conta que a usa. A folha que
+  já foi salva com a ordem trocada continua assim, porque o programa não tem como saber qual era a certa: arraste a definição de volta para o lugar.
+- **Correção importante: a seta `→` podia mostrar um número errado, sem aviso,** nestes casos, que acontecem também na 1.0.0. Com `=`, essas contas sempre saíram certas.
+  `max([3 | 7 | 5]) →` devolvia a lista inteira, e `max(M) - min(M) →` dava zeros. `20 [°C] - 10 [°C] →` dava 10 °C, quando a diferença é 10 K, e `2*(20 [°C]) →` dava 40 °C.
+  `(-8)^(1/3) →` dava uma resposta que valia -2. `sum(k; 1; [3 | 4]; k) →` aceitava uma lista no lugar do limite, e `max(-7; 3 [m]) →` comparava número com metro. Agora `max`, `min`, `hypot` e a raiz saem certos, e os outros são recusados.
+  Além disso, quando a resposta da seta é um número, o programa faz também a conta do `=` e compara: se as duas diferem, a linha recusa; se a do `=` não chega ao fim, sai o aviso de valor não conferido.
+  **O que conferir nas suas folhas:** as contas com `→` que usam uma dessas formas.
+- **Correção importante: o `lim` com `=` perdia a unidade do ponto,** também na 1.0.0: `lim(ln(t); t; 2 [m])` dava 0,693. Agora é recusado, como `ln(2 [m])`. `lim(t^2; t; 2 [m])` continua dando 4 m².
+- **Correção importante: `se` com faixa e `max(x)`, `media(x)` ou `sum(x)` dentro** dava número errado, sem aviso, também na 1.0.0. Com `x := 1..4`, `se(x > max(x)/2; 1; 0)` dava 1 em todos, porque o
+  maior era procurado só no x da vez. Agora dá 0, 0, 1 e 1. **O que conferir nas suas folhas:** um `se` com faixa que tenha uma dessas funções dentro.
+- **`se` com `e`, `ou` e `não` e uma faixa:** `se(x > 0 e x < 1,5; 1; 0)` era recusado, e agora vale para cada x.
+- **`moda`** dizia que nenhum valor se repete quando um deles vinha de uma integral numérica igual a outro da lista. Agora avisa que não dá para confirmar.
+- **Uma conta por cima da outra:** quando um resultado alargava e alcançava a vizinha um pouco mais alta, as duas ficavam sobrepostas. Agora a que vem depois na leitura desce.
+- **`text(2.5 [m], 2)` em inglês e chinês** mostra "2.50 m", com ponto. Em português, espanhol e russo, continua com vírgula. A conta e o arquivo não mudam com o idioma.
+- **Seção fechada e aberta de novo:** cada região volta exatamente para onde estava.
+- **Título e rótulos compridos no gráfico** encolhem para caber, e o aviso longo de uma fórmula quebra na margem da folha.
+- **Correção importante: `floor`, `ceil`, `round`, `trunc` e `mod` dentro de um `lim`** podiam sair errados, sem aviso, também na 1.0.0: `lim(t^2; t; floor(ln(8)/ln(2)))` dava 4, e o certo é 9.
+- **`raizes` com x no denominador:** `raizes((x-13)^2*(x-7)/(x-13); x)` dava também o 13, onde a conta não existe. Agora é recusado, porque não é um polinômio.
+- **Gráfico que ficava vazio sem dizer por quê:** se o programa falha num ponto da curva, agora sai um aviso.
+- **Mudança em `max`, `min`, `hypot`, `mdc` e `mmc` com faixa:** com `x := -1..3`, `max(0; x)` agora dá um valor para cada x (0, 0, 1, 2 e 3), como o gráfico já fazia. Antes dava um número só, 3. Com `x := 3 ± 1`, dá os dois valores.
+  `max(x)` sozinho continua dando o maior, e com vetor ou matriz nada muda.
+  **O que conferir nas suas folhas:** as contas em que uma dessas funções recebe uma faixa junto com outro valor. Se você queria o maior de todos, escreva `max(max(x); 0)`.
+- **Duas regiões da mesma linha, uma por cima da outra,** podiam se empurrar sem parar e jogar a folha para milhares de páginas.
+- **Seção fechada e aberta de novo** deixava por cima do título a conta que estava ao lado da última linha dela. Agora a conta fica logo abaixo do título e volta ao lugar ao abrir.
+- **Correção importante: quebra de página no meio de uma linha com alturas um pouco diferentes** separava a linha e trocava a ordem das contas, e o resultado saía errado sem aviso: uma conta que dava 5
+  passava a dar 20. Agora a quebra leva a linha inteira. Em folha com quebra de página, confira se a definição de cada nome continua antes da conta que a usa.
+- **Correção importante: criar uma seção podia trocar a ordem das contas.** Quando uma região alta passava para a página seguinte, a conta que estava na mesma linha ficava para trás e usava o valor
+  antigo do nome, sem aviso. Também acontecia com uma seção criada no meio de outra: agora a de antes acaba ali, e o que vinha depois fica fora dela. E uma região mais alta que a página, abaixo de uma seção, ia parar na página 10.000: agora passa no máximo uma página, e a folha salva assim abre sem as páginas vazias.
+- **Contas um pouco desalinhadas** (1 ou 2 mm, como depois de alinhar pelo centro ou de mover com Shift e seta) podiam trocar de ordem entre si, sem aviso, quando outra era criada, apagada ou movida ao lado delas. Vale também
+  para o agente de IA.
+- **Conta no meio de uma seção:** arrastada, colada ou criada junto do título, no meio de uma seção trancada ou onde a seção continua na outra página, ela aparecia num lugar e era calculada em outro.
+  Agora entra na seção; quando não pode entrar, a folha não muda e a mensagem diz o que fazer. Criar uma seção com regiões que não são seguidas também é recusado.
+- **A tecla `^` no teclado brasileiro:** `2^a` digitado corrido gravava `2â`, outro nome, sem aviso. Numa fórmula, depois de um número, uma letra sozinha, um parêntese ou uma unidade, o circunflexo é o
+  expoente; depois de duas letras, é o acento da palavra, como em `distância`. Se depois de `c^a` vier outra letra, vira `câmara` na hora. `^^a`, ou `^`, espaço e `a`, é sempre o expoente. O primeiro toque já abre o expoente e mostra o quadradinho onde se vai escrever, e apertar duas vezes não abre outro. A folha salva com um expoente dentro de um vazio, `2^{^{a}}`, abre como `2^a`.
+  Nos textos e nos títulos, nada muda. O `ó` digitado numa fórmula virava ∅, e `código` não servia de nome; `secância` também não.
+- **O lugar de escrever aparece:** o quadradinho vazio do expoente, do índice, da fração, da raiz e dos limites fica destacado enquanto o cursor está nele. Apagar desfaz o expoente ou o índice inteiro, e sair dele vazio não
+  deixa resto. No papel e no PDF ele não sai.
+- **Espaço em volta dos sinais:** `1 / 2`, `(x + 1) / 2`, `x ^ 2`, `3 ! / 2` e `sqrt( 9 + 16 )` valem o mesmo que sem ele. O espaço não sai da fração nem do expoente: quem sai é a seta.
+- **Número colado depois de uma fração, um expoente ou uma raiz,** como `1/2`, seta, `500`, é recusado e pede o sinal: dava 250, sem aviso.
+- **A distância entre dois pontos,** `sqrt((5-2)^2+(6-2)^2)`, e toda conta que começa com parêntese dentro da raiz: a raiz engolia o segundo parêntese, e a linha era recusada.
+- **A lista de sugestões fecha com o `Enter`.** Digitando depressa, ela podia ficar aberta sobre a linha de baixo, e o clique ali punha `tan()` na conta de cima.
+- **Algarismo, espaço, algarismo, digitado, é recusado:** `5/1 000` e `1 000` pedem `1000`, e `2 3` pede o sinal. O espaço não separa milhar, e `5/1 000` podia dar outro número. Colar `1 000` de um texto e abrir uma folha antiga continuam como estavam.
+- **Conta presa na fração:** `x:=1/2+1/3` digitado corrido grava 1/(2+1/3), e a linha agora avisa com o trecho que ficou lá embaixo. O mesmo em `y:=12/3/2`, que é 12/(3/2). O aviso sai com qualquer jeito de terminar a linha, também com `Tab` e `Enter`. E quando um `)` fecha a conta com alguma coisa presa lá dentro, como em `sqrt(3^2+4^2)`, que vira √(3^(2+4²)). O aviso fica enquanto a conta continuar presa: com o que se escreve depois, como em `(k^2+9)/5`, quando o programa desenha `abs` e `root`, ao trocar de idioma, ao fechar e abrir a seção e na linha recortada ou copiada. Em `d:=5 m`, com `m` definido, a tela diz que usou a variável e como se escreve a unidade.
+- **O Esc dentro de um expoente** só sai dele, e o que se digita depois não some. A linha apagada volta com um `Ctrl+Z`. O botão Raiz não puxa mais o número que estava antes. `4 [N.m]` é lido como N·m.
+- **Dicas discretas,** que não mudam a conta: `area total:=5` virou texto (use `area_total`); `sen(30)` está em radiano (em grau, `sen(30°)`); e a linha sem `=` que o programa não lê, como `3+`, ganha um sublinhado
+  pontilhado, com o motivo ao passar o mouse. Nada disso sai no papel.
+- **Com o Windows no tema escuro,** o trecho em edição ficava quase ilegível.
+- **Comparações escritas como na planilha ou em outra linguagem:** `se(x = 5; 1; 0)`, `=<`, `&&`, `||` e `1 < x < 9` diziam que faltava um parêntese. Agora a mensagem mostra a sua conta já corrigida, como
+  `se(x == 5; 1; 0)`. O que cada conta aceita não mudou.
+- **"Abrir com" do Windows:** o programa chamado com uma folha abria vazio, sem dizer nada. Agora abre a folha, ou diz por que não deu.
+- **Unidade digitada direto,** `[m^2/s]`: a recusa explica que a barra entrou no expoente e como sair dele com a seta.
+- **Sobre, Atalhos e Licenças** fecham com o `Esc`, e o `Ctrl+O` não abre mais outra folha por trás deles.
+- **Desinstalar** não deixa mais a pasta do programa vazia. A que tiver um arquivo seu fica.
+- **A grade desligada** continua desligada ao abrir de novo; e, depois de Recuperar, o Salvar sugere o nome do arquivo.
+- **Agente de IA e seções:** o bloco posto depois de uma conta de dentro de uma seção ficava à vista no meio dela, mas era calculado depois dela inteira, e a conta de baixo usava o valor antigo. Agora ele
+  entra na seção. O que o agente empurra não troca mais a ordem das contas, e leva junto título de seção, gráfico e imagem. O que não dá para pôr sem trocar a ordem é recusado, com o motivo.
+- **Tabela de dados:** o título com a unidade como nos livros, `h (W·m⁻²·K⁻¹)` ou `v (m·s⁻¹)`, é lido.
+- **Gráfico em inglês e chinês:** `sum(k; 1; 100; x^k)` aparece com espaço depois da vírgula, e `1,100` não volta mais como dúvida de milhar.
+- **O texto de situação** não empurra mais a folha quando aparece, some ou quebra a linha.
+- **"Região que cresce empurra as de baixo"**, desligada em Configurar página, agora é guardada no arquivo.
+- **A recusa no campo do aluno** não muda mais o tamanho nem o lugar das regiões.
+- **Conta colada com outro resultado**: `200*10% + 5` dava 2000 e `6,02·10^23` dava 1806.
+- **Unidade com espaço**: `[W/(m K)]` era lido com milikelvin. Agora o espaço é produto. `[W/m K]`, sem parênteses, tem duas leituras e é recusado.
+- **`1 1/2` montado no editor** valia 1 vezes 1/2. Agora o programa pede o sinal.
+- **Diferença de temperatura comparada com um valor em °C**: `T1 - T2 > 50 [°C]` respondia errado. Agora pede `[Δ°C]` ou `[K]`.
+- **Hz e rad/s**, quando a unidade foi escrita, não se convertem mais um no outro sem o 2π: a mensagem mostra a conta.
+- **Número acima de 10 bilhões** aparecia com zeros no lugar dos últimos algarismos.
+- **Número acima de 1,8·10³⁰⁸**, como `200!` ou `10^400`, deixava a folha inteira sem resultado. Agora sai o valor dele, e as outras linhas também. No gráfico, o ponto que passa desse
+  tamanho fica de fora, com aviso.
+- **Motor que não abre ou que fecha no meio da conta**: a tela dizia só "erro interno". Agora diz se o computador está ocupado ou se pode faltar memória, e tenta abrir de novo sozinho.
+- **Salvar, fechar ou imprimir com o cursor num campo** do painel do gráfico, no cabeçalho, no rodapé, na legenda, no título da seção ou na fórmula de um texto perdia o que se tinha digitado,
+  sem aviso. No cabeçalho, o Ctrl+S nem funcionava, e o PDF saía sem a faixa inteira. Agora entra tudo, e o cursor fica onde estava.
+- **Potência de dez colada de PDF** com qualquer coeficiente: `12·10-6*2*50` dava -480, `4π·10-7` dava 118,66 e `200·109 [Pa]`, 21800 Pa. Agora são recusados com as duas leituras, como já
+  acontecia com `3,0·108`. Vale também para o sinal de menos do PDF no campo de letras. Conta digitada e folha gravada não mudam.
+- **Última linha da tabela com desvio, variância, coeficiente de variação, máximo, mínimo, erro, incerteza, amplitude, resultado, saldo ou n**, também abreviada (`DP`, `CV`, `Σ`, `x̄`, `Tot.`), vira pergunta, como a de total.
+- **Planilha com formato de número feito para travar**: 2 kB prendiam a tela por 15 segundos.
+- **Texto recusado, com a tela em inglês ou chinês**: a mensagem de `3.0·108` ensinava `0*10^8`, e o arquivo guardava `3{,}0·108`. Agora ensina `3.0*10^8`, e o arquivo é igual em qualquer língua.
+  `1.234,5`, colado ali, mostra a escrita certa, 1234.5. O aviso do campo por preencher e o nome da linha do gráfico com erro também saem na língua da tela.
+- **Gráfico numa faixa que o computador não mede**, de `-10^308` a `10^308` ou de `10^20` a `10^20 + 10`: saía um ponto num eixo inventado. Agora recusa e diz por quê.
+- **Lista do campo do aluno** com unidade que não existe: o quadro avisa na hora, e não quando o aluno escolhe a opção.
+- **Sinal que entra pelo teclado chinês, ou de uma vez,** sumia calado da fórmula: `3．5*2` dava 70 e `10－3`, 103. Agora vira o sinal do teclado, e o que o editor não conhece aparece recusado.
+- **Contas que saíam erradas, com o selo "não conferido" ou sem aviso**: com a seta, a integral de uma onda grande somada a uma pequena perdia a pequena (`4000,0002` no lugar de `4000,0004`); a derivada
+  de `acos(x)^2` em 1 dava 0; e a de uma integral com potência de base zero dava 1. A primeira sai certa, e as outras duas agora recusam. `45°30` era 45° vezes 30, e agora pergunta.
+- **Aviso no lugar do silêncio**: `soma(0; 0,5..2)`, em que faltam os parênteses da faixa, e o resultado pedido em Hz de uma conta com a forma de uma velocidade angular (`2*π*f`, `sqrt(k/m)`).
+- **Tabela com vírgula no fim de cada linha** (`1,5,`): virava duas colunas. Agora pergunta de quem é a vírgula.
+- **Campo de letras**: com o cursor nele, `3/4 [in]` mostrava 29,53 1/m e só ao sair virava 0,01905 m. Agora o valor é o mesmo nos dois momentos.
+- **Gráfico de folha antiga**: ao mexer numa linha com `[W/m*K]`, a unidade passa a ser W/(m·K), como nos livros, e a tela avisa, com a escrita da leitura de antes.
+- **Escrita do caderno colada**, como `sen²(30°)`, `log₂(8)`, `³√8` e `|−5|`: a mensagem mostra a escrita daqui, com o número da pessoa: `(sen(30°))^2`, `log(8; 2)`, `root(8; 3)` e `abs(-5)`. Ao tirar o `=` de uma fórmula da planilha, ela avisa que lá `-2^2` vale 4, e aqui, -4.
+- **Tabela comprida no PDF e na impressão:** quando começava abaixo do meio da página, impedia o PDF ("a fórmula não cabe"), e ao partir a primeira parte saía encolhida. Agora ela continua na página seguinte, com todas as partes do mesmo tamanho.
+- **Derivada num ponto, em inglês e chinês:** com "mostrar a substituição", o número embaixo da barra saía com vírgula. Agora sai com ponto, como no resto da folha.
+- **Legenda do gráfico em chinês:** a caixa agora tem a largura do nome.
+- **Mensagens fora do português** citavam funções, cores e traços com o nome em português. Agora saem com o nome que se digita em cada língua. `variancia([1])` aconselhava uma função que não existe; o certo é `variancap`.
+- **Recusas que mostravam nome interno**, como `(Derivative)` ou `(RuntimeError)`, agora dizem a saída. Também ensinam o `%` colado sozinho, o `=2+3*4` da planilha, o `2πr` sem o sinal e a
+  letra que vem do PDF ou do Word.
+- **Unidade que o programa não conhece, no quadro da tabela**, como `s-1`, só dava erro depois de inserida. Agora o quadro diz antes.
+- **Salvar com o cursor ainda no texto que o programa recusou**: o arquivo guardava a conta de antes da correção. Vale também para a cópia de recuperação.
+- **Dica do `atan2`** na paleta, em português: dizia (x; y), e a ordem certa é `atan2(y; x)`.
+- **Gráfico com temperatura em °C** saía com o eixo escrito K.
+- **Campo do aluno**: `2*3` num campo em °C dava 552,3 K, e `2+3` num campo em kg dava erro. Agora valem 6 °C e 5 kg.
+- **Tabela colada**: erro de digitação (`14, 5` e `12..5`), ano no título (2020, 2021), `T (C)` e `t (S)` viram pergunta. O fator no título, como em `I (A) x10^-3`, sai com aviso.
+- **Unidade com duas barras**: `5 [J/kg/K]` digitado valia J·K/kg, sem aviso. Agora `J/kg/K`, digitado ou colado, é J/(kg·K), e `J/kg/s*K` é J/(kg·s·K).
+- **Unidade com barra e produto na tabela**: o título `k (W/m·K)`, colado, do CSV ou do .xlsx, entrava como (W/m)·K, sem aviso. Agora é W/(m·K), como na fórmula. O mesmo vale para a
+  unidade escrita no quadro, na lista de opções do campo, nas linhas do gráfico e no texto recusado que se corrige à mão.
+- **`A (m2)`, `V (cm3)` e `a (m/s2)`** no título da tabela são m², cm³ e m/s².
+- **A linha de total, média ou desvio** no fim da tabela vira pergunta em qualquer língua da tela: `Sum`, `Average`, `Total geral`, `Massa total`, `合计`, `Итого`. Antes, `Sum` entrava nos dados.
+- **Planilha feita para travar o programa**, com uma célula enorme ou a mesma mescla repetida milhares de vezes, não prende mais a tela.
+- As teclas `²` e `³` fecham o expoente: a barra digitada depois divide a potência inteira.
+- **A linha seguinte não nasce mais por cima do resultado.** Quem dava Enter e esperava via a linha nova entrar por cima de uma matriz,
+  de uma tabela ou de uma fração alta que tinha acabado de chegar. Folha já gravada continua como estava.
+- **O `=` depois de `x^2y` e de `1/2x`** não calcula mais x^(2y) e 1/(2x) sem avisar: a linha recusa e lembra a seta. O `=` depois do fatorial sai do expoente e da fração: `5!/3!=` dá 20.
+- **Expoente decimal na unidade**: `50 [MPa*m^0,5]` era recusado, até numa folha já gravada.
+- **Tabela colada com a unidade nas células**, em mais de uma coluna: a unidade vai para a coluna. `1ºC` e `2ºC` podem ser turmas, e o quadro pergunta.
+- **Integral, soma e módulo escritos por extenso** ganham o desenho ao sair da linha, e a folha não muda de altura ao reabrir.
+- O texto que o programa não lê, apagado inteiro, não deixa mais uma região vazia. As teclas digitadas depressa ao abrir esse texto não se perdem.
+- A lista do `Ctrl+Espaço`, pedida antes de o programa terminar de abrir, não aparece mais no meio da digitação.
+- **Abertura em branco**: se a folha não aparecer em 25 segundos, o programa carrega a página de novo uma vez e, se não adiantar, avisa.
+- Instalador: o aviso de programa aberto cita o botão pelo nome certo, Repetir. Desinstalar em silêncio com o programa aberto espera até um minuto e devolve erro, em vez de sucesso. A pasta em nome curto do Windows é reconhecida.
+- O Sobre mostra o DOI, com o link. O quadro de versão nova recebe o foco e diz o que baixar na cópia portátil.
+- Os exemplos da viga e do circuito abrem com tudo no lugar.
+
+### Alterado
+- **Avisos novos**, sem mudar o valor: `°C` com `K` de tamanho de temperatura; W, var e VA somados direto; R² quando todos os y são iguais; derivada ou integral de um nome que já
+  é número, que também perde o selo de conferido.
+- **Folha já gravada, no gráfico:** o eixo com valores em °C passa a dizer °C, com os mesmos números. Se o mesmo eixo mistura °C com K ou com °F, tudo vai para K, e os pontos podem
+  mudar de lugar: antes ficavam no lugar errado.
+- **Folha já gravada, na conta:** as contas dos itens acima que davam número errado passam a mostrar a mensagem no lugar do número: Hz com rad/s, diferença de
+  temperatura comparada com um valor em °C e `1 1/2`. `[W/(m K)]`, escrito com espaço no arquivo, passa a valer m·K, e não milikelvin. Número com mais de 10 algarismos na parte inteira sai inteiro.
+- **`1 [h] 30 [min]`**, sem sinal entre as duas medidas, era lido como multiplicação, e agora é recusado: escreva `1 [h] + 30 [min]`. A 1.0.0 gravou essa conta com o sinal de vezes,
+  `1 [h] * 30 [min]`: a folha já gravada abre assim, com o mesmo produto de antes. Confira.
+- **`2.10^3`** já gravado continua valendo 9,261, que é 2,10 ao cubo. Digitado de novo, é recusado, e a mensagem mostra as duas leituras: `2*10^3` (vezes) ou `2,10^3` (decimal).
+- **`N/m^3/2`** digitado na unidade valia N/m^(3/2) e agora é recusado, com mensagem: para o expoente 3/2, escreva `N/m^(3/2)`. Folha já gravada não muda.
+- **Atenção, confira nas folhas da 1.0.0:** quem digitou `[m K]` e salvou tem `[mK]`, milikelvin, e quem digitou `[J/kg/K]` tem `[J/(kg/K)]`. A tabela que entrou com o título
+  `k (W/m·K)` ou `c (J/kg·K)` tem `[W/m*K]` e `[J/kg*K]`, com o K em cima. O programa não tem como saber o que se
+  queria, e essas contas continuam com o valor de antes.
+
+### Segurança
+- Bibliotecas atualizadas: Svelte 5.55.7, que vai no programa, e Vite 7.3.8, esbuild 0.28.2 e pytest 9.0.3, usados só para montar e testar.
+
+### Limites conhecidos
+
+- Veja nos limites da versão o caso em que o resto da divisão por um número muito grande pode sair errado sem aviso. Consulte os [exemplos e as alternativas](docs/LIMITES-CONHECIDOS-1.1.md).
+
 ## [1.0.0] · pré-lançamento
 
 ### Adicionado

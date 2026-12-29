@@ -66,6 +66,27 @@ let pendente = false;
 let esperando = false;
 const vistas = new WeakMap<object, PapelDaTecla>();
 
+// O keydown da tecla morta só diz `Dead`: não diz qual é o acento. O navegador conta o que cada tecla escreve sem o Shift, e isso basta para saber qual delas é o circunflexo; o que já se viu sair dela vale mais.
+let disposicao: { get(code: string): string | undefined } | null = null;
+const aprendidas = new Map<string, boolean>();
+let ultimaMorta: string | null = null;
+let sobra = false;
+export function conhecerTeclado(mapa: { get(code: string): string | undefined } | null): void { disposicao = mapa; aprendidas.clear(); }
+const teclado = (globalThis.navigator as any)?.keyboard, lerTeclado = () => teclado?.getLayoutMap?.().then(conhecerTeclado, () => {});
+lerTeclado();
+teclado?.addEventListener?.('layoutchange', lerTeclado);
+
+const daTecla = (e: Tecla): string => `${e.code}|${Boolean(e.shiftKey)}|${comAltGr(e)}`;
+/** A tecla morta que acabou de descer é o circunflexo? ABNT2 e Portugal: Shift com a do til; Espanha: Shift com a do acento grave; Alemanha e França: a própria tecla; americano internacional: Shift+6. */
+export function morreEmCircunflexo(e: Tecla): boolean {
+  const visto = aprendidas.get(daTecla(e));
+  if (visto !== undefined) return visto;
+  const base = disposicao?.get(e.code ?? '');
+  if (!base || comAltGr(e)) return false;
+  if (base === '^') return !e.shiftKey;
+  return Boolean(e.shiftKey) && (base === '6' || e.code !== 'Backquote' && (base === '~' || base === '`'));
+}
+
 export function papelDaTecla(e: Tecla): PapelDaTecla {
   const visto = vistas.get(e);
   if (visto) return visto;
@@ -78,9 +99,10 @@ function calcular(e: Tecla): PapelDaTecla {
   // o Shift do segundo caractere, e a composição de outro sistema, não gastam o acento
   if (e.isComposing || ['Shift', 'Control', 'Alt', 'AltGraph', 'CapsLock', 'Meta', 'Process', 'Unidentified'].includes(e.key)) return 'normal';
   const antes = pendente;
-  esperando = false;
-  if (e.key === 'Dead' && !antes) { pendente = true; return 'morta'; }
+  esperando = sobra = false;
+  if (e.key === 'Dead' && !antes) { pendente = true; ultimaMorta = daTecla(e); return 'morta'; }
   pendente = false;
+  sobra = antes && e.key !== 'Dead' && !umCaractere(e);
   if (!antes || !(e.key === 'Dead' || umCaractere(e)) || (e.ctrlKey || e.metaKey) && !comAltGr(e)) return 'normal';
   esperando = true;
   return 'depois-da-morta';
@@ -88,8 +110,14 @@ function calcular(e: Tecla): PapelDaTecla {
 
 /** O texto de um `keypress` que veio depois de uma tecla morta, ou null (a tecla já foi tratada no `keydown`). */
 export function caractereDepoisDaMorta(e: { charCode: number }): string | null {
-  return esperando && e.charCode >= 32 ? String.fromCodePoint(e.charCode) : null;
+  if (!esperando || e.charCode < 32) return null;
+  const texto = String.fromCodePoint(e.charCode);
+  if (ultimaMorta) { aprendidas.set(ultimaMorta, texto === '^' || texto.normalize('NFD').includes('\u0302')); ultimaMorta = null; }
+  return texto;
 }
 
+/** O acento que o Windows solta sozinho quando a tecla seguinte é Backspace, Enter ou uma seta: não é o que a pessoa escreveu. */
+export function sobraDaMorta(e: { charCode: number }): boolean { return sobra && e.charCode >= 32; }
+
 /** Para os testes: esquece o acento pendente. */
-export function esquecerAcento(): void { pendente = esperando = false; }
+export function esquecerAcento(): void { pendente = esperando = sobra = false; ultimaMorta = null; aprendidas.clear(); }

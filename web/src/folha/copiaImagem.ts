@@ -8,8 +8,14 @@
 // escala pedida (300 ou 600 ppp), com os ppp gravados no bloco pHYs. Nada de rede: só endereços data:.
 // Tudo puro e testado sem janela em testes/copia-imagem.test.mjs; só `rasterizar` precisa do navegador (ou de uma
 // fábrica de canvas falsa, nos testes).
+import { t } from '../textos.ts';
+import { doMotor } from '../mensagens.ts';
 import type { Regiao } from './modelo.ts';
-import { formulaParaSvg, type FormulaSvg } from './formulaSvg.ts';
+import { formulaParaSvg as svgDoLatex, type FormulaSvg } from './formulaSvg.ts';
+import { formulaNaTela, resultadoNaTela, avisoDaVirgula, avisoDaVirgulaNaRegiao, type AvisoDaVirgula } from '../naTela.ts';
+/** A fórmula como a tela a mostra. */
+const formulaParaSvg = (latex: string): FormulaSvg => svgDoLatex(formulaNaTela(latex));
+const resultadoParaSvg = (latex: string): FormulaSvg => svgDoLatex(resultadoNaTela(latex));
 import { desenharGrafico, esc } from './desenhoGrafico.ts';
 import { lerTexto, corValida, fonteValida, formulasDoTexto, idDaFormulaNoTexto, type Trecho } from './texto.ts';
 import { urlSegura } from './imagem.ts';
@@ -37,6 +43,7 @@ export interface PaginasInteiras {
 }
 export interface ResultadoRegiao extends BlocoResultado {
   aviso?: string | null; grafico?: any; latex_substituida?: string | null; substituir?: boolean;
+  lido?: { de: string; latex: string } | null;
 }
 
 /** o que aparece depois da fórmula quando a substituição está ligada (o motor já resolveu a escolha da região ou
@@ -82,20 +89,23 @@ const n = (v: number) => String(Math.round(v * 1000) / 1000);
 
 interface Peca { larg: number; alt: number; svg: (x: number, y: number) => string }
 
+/** O aviso do motor e a nota da vírgula, como na tela: a recusa fica no lugar do aviso. */
+const comVirgula = (motivo: string, v: AvisoDaVirgula | null): string[] => (v?.recusa && motivo ? [v.texto] : [motivo, v?.texto ?? '']);
+
 function pecaFormula(latex: string, resultado: ResultadoRegiao | undefined, legenda: string | undefined, todas: boolean, livre: number): Peca {
   const k = FORMULA_EM_MM / 1000;
   const partes = [formulaParaSvg(latex)];
   const sub = partesDaSubstituicao(resultado);
   // o mesmo desenho da tela (folha/resultado.ts): matriz, tabela, complexo, ±, → e texto
   const desenho = sub ? null : desenhoDoResultado(resultado, latex, todas);
-  if (sub) partes.push(formulaParaSvg(sub.meio), formulaParaSvg(sub.valor));
-  else if (desenho?.latex) partes.push(formulaParaSvg(desenho.latex));
+  if (sub) partes.push(formulaParaSvg(sub.meio), resultadoParaSvg(sub.valor));
+  else if (desenho?.latex) partes.push(resultadoParaSvg(desenho.latex));
   const acima = Math.max(...partes.map((p) => -p.caixa[1])) * k;
   const abaixo = Math.max(...partes.map((p) => p.profundidade)) * k;
   const vao = 1.5;
   let larg = partes.reduce((s, p) => s + p.caixa[2] * k, 0) + vao * (partes.length - 1);
   const escondidas = desenho?.escondidas ? textoDasEscondidas(desenho.escondidas) : '';
-  const nota = [resultado?.selo, aviso(resultado), escondidas].filter(Boolean).join(' · ');
+  const nota = [resultado?.selo && doMotor(resultado.selo), ...comVirgula(aviso(resultado), avisoDaVirgulaNaRegiao('formula', latex, resultado?.lido)), escondidas].filter(Boolean).join(' · ');
   const tamNota = 3;
   const tamLeg = 3.5;
   const legLarg = legenda ? larguraTexto(legenda, tamLeg) + 3 : 0;
@@ -152,14 +162,13 @@ function pecaTexto(conteudo: string, larguraMm: number, emLinha: (BlocoResultado
     let indice = k;
     const comSelos = trechos.flatMap((t): Trecho[] => {
       if (t.formula === undefined) return [t];
-      const b = emLinha[indice++], motivo = aviso(b);
-      return [t, ...(b?.selo ? [{ texto: ' ' + b.selo, tamanho: 9, negrito: true }] : []), ...(motivo ? [{ texto: ' ' + motivo, tamanho: 9 }] : [])];
+      const b = emLinha[indice++], motivo = comVirgula(aviso(b), avisoDaVirgula(t.formula)).filter(Boolean).join(' · ');
+      return [t, ...(b?.selo ? [{ texto: ' ' + doMotor(b.selo), tamanho: 9, negrito: true }] : []), ...(motivo ? [{ texto: ' ' + motivo, tamanho: 9 }] : [])];
     });
     for (const t of comSelos) {
       const tam = (t.tamanho ? t.tamanho : tamPadrao / TEXTO_PT_MM) * TEXTO_PT_MM;
       if (t.formula !== undefined) {
-        const latex = t.formula + (desenhoDoResultado(emLinha[k++], t.formula).latex ?? '');
-        const formula = formulaParaSvg(latex);
+        const formula = svgDoLatex(formulaNaTela(t.formula) + resultadoNaTela(desenhoDoResultado(emLinha[k++], t.formula).latex ?? ''));
         const escala = tam * 0.95 / 1000; // milésimos de em -> mm, na letra do texto
         const w = formula.caixa[2] * escala;
         if (usado + w > util - recuo && usado > 0) fechar();
@@ -255,11 +264,11 @@ function linhaComFormula(palavras: Palavra[], x0: number, largura: number, alinh
   return saida.join('');
 }
 
-function pecaGrafico(resultado: ResultadoRegiao | undefined): Peca | null {
+function pecaGrafico(conteudo: string, resultado: ResultadoRegiao | undefined): Peca | null {
   if (!resultado?.grafico) return null;
   const larg = 480 * PX_MM, alt = 320 * PX_MM; // o mesmo tamanho da tela (RegiaoFolha.svelte)
   const svg = desenharGrafico(resultado.grafico, 480, 320);
-  const selo = [resultado.selo, aviso(resultado)].filter(Boolean).join(' · ');
+  const selo = [resultado.selo && doMotor(resultado.selo), ...comVirgula(aviso(resultado), avisoDaVirgulaNaRegiao('grafico', conteudo))].filter(Boolean).join(' · ');
   return {
     larg, alt: alt + (selo ? 5 : 0),
     svg: (x, y) => svg.replace(/^<svg ([^>]*?) width="480" height="320"/, `<svg $1 x="${n(x)}" y="${n(y)}" width="${n(larg)}" height="${n(alt)}"`)
@@ -324,7 +333,7 @@ function pecaSecao(r: Regiao): Peca {
 function peca(r: Regiao, res: ResultadoRegiao | undefined, todas = false, emLinha: (BlocoResultado | undefined)[] = [], livre = 0): Peca | null {
   if (r.tipo === 'formula') return r.conteudo.trim() ? pecaFormula(r.conteudo, res, r.legenda, todas, livre) : null;
   if (r.tipo === 'texto') return r.conteudo.trim() ? pecaTexto(r.conteudo, r.w, emLinha) : null;
-  if (r.tipo === 'grafico') return pecaGrafico(res);
+  if (r.tipo === 'grafico') return pecaGrafico(r.conteudo, res);
   if (r.tipo === 'imagem') return pecaImagem(r);
   if (r.tipo === 'secao') return pecaSecao(r);
   return null;
@@ -363,7 +372,7 @@ export function montarSvg(regioes: Regiao[], resultados: Record<string, Resultad
       r.tipo === 'texto' ? formulasDoTexto(r.conteudo).map((_, k) => resultados[idDaFormulaNoTexto(r.id, k + 1)] as BlocoResultado | undefined) : [], larguraLivre(r)),
       opcoes.desligadas?.includes(r.id) ?? false) }))
     .filter((q): q is { r: Regiao; p: Peca } => q.p !== null);
-  if (!escolhidas.length) throw new Error('nada para copiar: escolha regiões com conteúdo');
+  if (!escolhidas.length) throw new Error(t('imagem.nada_copiar_escolha_regioes_conteudo'));
   if (opcoes.paginas && !ids.length) return paginasInteiras(escolhidas, opcoes.paginas, opcoes.fundo);
   const paginas = [...new Set(escolhidas.map((q) => q.r.pagina))].sort((a, b) => a - b);
   const x0 = Math.min(...escolhidas.map((q) => q.r.x));
@@ -454,7 +463,7 @@ const ASSINATURA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 /** Grava (ou troca) o bloco pHYs do PNG com os ppp pedidos, logo depois do IHDR. */
 export function pngComPpp(png: Uint8Array, ppp: number): Uint8Array {
-  if (png.length < 33 || !ASSINATURA_PNG.every((b, i) => png[i] === b)) throw new Error('não é um PNG');
+  if (png.length < 33 || !ASSINATURA_PNG.every((b, i) => png[i] === b)) throw new Error(t('imagem.nao_png'));
   const dv = new DataView(png.buffer, png.byteOffset, png.byteLength);
   const pedacos: Uint8Array[] = [png.subarray(0, 8)];
   let i = 8;
@@ -496,16 +505,16 @@ export const FABRICA_NAVEGADOR: Fabrica = {
   imagem: (svg) => new Promise((ok, falha) => {
     const img = new Image();
     img.onload = () => ok(img);
-    img.onerror = () => falha(new Error('o navegador não conseguiu desenhar a imagem'));
+    img.onerror = () => falha(new Error(t('imagem.nao_navegador_conseguiu_desenhar_imagem')));
     img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   }),
 };
 
 /** SVG -> PNG na escala dos ppp pedidos, com os ppp gravados. */
 export async function rasterizar(m: ImagemMontada, ppp: number, fabrica: Fabrica = FABRICA_NAVEGADOR): Promise<Uint8Array> {
-  if (!(PPP_ACEITOS as readonly number[]).includes(ppp)) throw new Error('ppp aceitos: 300 ou 600');
+  if (!(PPP_ACEITOS as readonly number[]).includes(ppp)) throw new Error(t('imagem.ppp_aceitos_300_600'));
   const largura = pixels(m.larguraMm, ppp), altura = pixels(m.alturaMm, ppp);
-  if (!cabeNoCanvas(largura, altura)) throw new Error('imagem grande demais: use 300 ppp ou copie menos regiões');
+  if (!cabeNoCanvas(largura, altura)) throw new Error(t('imagem.imagem_grande_demais_use_300'));
   const img = await fabrica.imagem(m.svg);
   const tela = fabrica.canvas();
   tela.width = largura;
@@ -513,7 +522,7 @@ export async function rasterizar(m: ImagemMontada, ppp: number, fabrica: Fabrica
   const ctx = tela.getContext('2d');
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, largura, altura);
-  const blob: Blob = await new Promise((ok, falha) => tela.toBlob((b) => (b ? ok(b) : falha(new Error('o PNG não saiu'))), 'image/png'));
+  const blob: Blob = await new Promise((ok, falha) => tela.toBlob((b) => (b ? ok(b) : falha(new Error(t('imagem.nao_png_saiu')))), 'image/png'));
   return pngComPpp(new Uint8Array(await blob.arrayBuffer()), ppp);
 }
 

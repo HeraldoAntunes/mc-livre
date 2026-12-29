@@ -84,10 +84,10 @@ test('o = sai do expoente, do denominador e da raiz, e não toca no subscrito ne
   const b = com(2, '\\frac{1}{x^{2'), raiz = { indice: false, raizes: 1 };
   igual(b, raiz);
   assert.deepEqual([b.feitos.length, raiz.raizes], [2, 0]);
-  for (const [antes, key] of [['2^{3\\:', '='], ['x^{2', '<'], ['x^{2', '>'], ['\\mathrm{lim}\\left(\\frac{a}{x', ';']]) { const c = com(1, antes); teclaNaFormula(c, { key }, { indice: false }); assert.deepEqual(c.feitos, ['moveAfterParent'], antes + key); }
+  for (const [antes, key] of [['2^{3\\:', '='], ['\\frac{5!}{3!', '='], ['2^{x!', '='], ['x^{2', '<'], ['x^{2', '>'], ['\\mathrm{lim}\\left(\\frac{a}{x', ';']]) { const c = com(1, antes); teclaNaFormula(c, { key }, { indice: false }); assert.deepEqual(c.feitos, ['moveAfterParent'], antes + key); }
   const seta = com(1, 'x^{2-'); assert.equal(teclaNaFormula(seta, { key: '>' }, { indice: false }).tipo, 'tratada'); assert.deepEqual(seta.feitos, ['deleteBackward', 'moveAfterParent', ['insert', '\\to ']]);
   const fora = com(0, 'x-'); assert.equal(teclaNaFormula(fora, { key: '>' }, { indice: false }).tipo, 'seguir'); assert.deepEqual(fora.feitos, []);
-  for (const antes of ['2^{x<', '2^{x>', '2^{x=', '2^{x!', '2^{x\\lt ']) { const c = com(1, antes); igual(c); assert.deepEqual(c.feitos, [], antes); }
+  for (const antes of ['2^{x<', '2^{x>', '2^{x=', '2^{x-', '2^{x\\lt ']) { const c = com(1, antes); igual(c); assert.deepEqual(c.feitos, [], antes); }
   const s = com(0, '\\sum_{i'), t = com(1, '\\text{a', { noTexto: () => true });
   igual(s); igual(t);
   assert.deepEqual([s.feitos, t.feitos], [[], []]);

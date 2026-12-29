@@ -9,8 +9,8 @@ abstract: >-
   Programa livre para escrever memórias de cálculo: uma folha que calcula sozinha, de cima para baixo, com fórmulas
   em notação matemática, unidades, números complexos, matrizes, gráficos 2D e 3D, PDF e cópia como imagem. Funciona
   sem internet, numa janela própria no Windows, e aceita um agente de IA opcional pelo protocolo MCP.
-version: "1.0.0"
-date-released: 2026-12-24
+version: "1.1.0"
+date-released: "2026-12-28"
 authors:
   - given-names: "Heraldo"
     family-names: "Antunes"

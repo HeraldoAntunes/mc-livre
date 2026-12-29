@@ -15,6 +15,7 @@ from fractions import Fraction
 import mpmath
 import sympy as sp
 
+from .mensagens import codigos, tem
 from . import calculo as C
 from . import confirmar
 from . import dominio as D
@@ -190,7 +191,7 @@ def raiz(f, q0):
             if not serve(f, C._para_mp(sp.sympify(r), "resolver")):
                 return None
     except (C.ErroDeCalculo, C.Aviso, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError) as motivo:
-        if str(motivo) == R.NAO_CONVERGIU:
+        if tem(motivo, *codigos(R.NAO_CONVERGIU)):
             raise  # a mesma busca, com a derivada numérica, só repetiria a resposta, e mais devagar
         return None
     if aviso:
@@ -298,6 +299,44 @@ def _ponto_exato(f, q0, ponto):
     return None if x0.has(sp.Float) or not x0.is_number else x0
 
 
+def _ramo_que_vale(f, x0) -> tuple | None:
+    """(corpo, ambiente) de `f` com o argumento que vale em x0 no lugar de cada max e min, ou None se não se prova. Com x em letra, o SymPy procura as raízes de cada
+    argumento para comparar, e com cos(40°) nos coeficientes fatora números enormes. Todos os argumentos têm de ser lisos em x0, e o escolhido, estritamente o
+    maior (ou o menor): por continuidade, ele também vale em volta do ponto."""
+    corpo, amb = C._abrir_funcoes(f.corpo, f.variavel, f.amb, f.locais)
+    if C._tem_especial(corpo):
+        return None
+    t = sp.Dummy("x", real=True)
+
+    def valor(no, x):
+        q = C._num(C.avaliar_grandeza(no, amb, {**f.locais, f.variavel: U.Grandeza(x, f.dims_x)}))
+        if not isinstance(q, U.Grandeza) or q.absoluta or q.escala or not isinstance(q.valor, sp.Expr) or q.valor.has(sp.Float, sp.Piecewise, sp.I):
+            raise _Fora
+        return q.valor
+
+    def trocar(no):
+        if isinstance(no, tuple):
+            return tuple(map(trocar, no))
+        if not dataclasses.is_dataclass(no) or not _usa(no, f.variavel):
+            return no
+        no = dataclasses.replace(no, **{c.name: trocar(getattr(no, c.name)) for c in dataclasses.fields(no)})
+        if not isinstance(no, L.Chamada) or no.nome in amb.nomes or C.nome_oficial(no.nome) not in ("max", "min"):
+            return no
+        if len(no.args) < 2 or not all(_lisa(valor(a, t), t, x0) for a in no.args):
+            raise _Fora
+        vals, lado = [valor(a, x0) for a in no.args], 1 if C.nome_oficial(no.nome) == "max" else -1
+        for i, v in enumerate(vals):
+            if all(_sinal(v - w) == lado for j, w in enumerate(vals) if j != i):
+                return L.Parenteses(no.args[i])
+        raise _Fora
+
+    try:
+        novo = trocar(corpo)
+    except _Fora:
+        return None
+    return None if novo == corpo else (novo, amb)
+
+
 def no_ponto(f, q0, ponto):
     """A derivada de `f` em q0 pela regra, se a função é comprovadamente lisa ali; None se não se prova. Em ln(x)² no 1 as laterais só viam ruído em volta do zero, e a conta se recusava.
     O zero sai da expressão exata, e 2·10⁻⁴⁰ continua sendo 2·10⁻⁴⁰."""
@@ -309,8 +348,10 @@ def no_ponto(f, q0, ponto):
             x0 = _ponto_exato(f, q0, ponto)
             if x0 is None:
                 return None
-            e = C._FuncaoNumerica(f.corpo, f.variavel, f.dims_x, f.amb, f.locais, f.onde).grandeza(t).valor
-        if not isinstance(e, sp.Expr) or e.free_symbols != {t} or e.has(sp.Float, sp.Piecewise, sp.I) or not _lisa(e, t, x0):
+            ramo = _ramo_que_vale(f, x0)
+            corpo, amb = ramo or (f.corpo, f.amb)
+            e = C._FuncaoNumerica(corpo, f.variavel, f.dims_x, amb, f.locais, f.onde).grandeza(t).valor
+        if not isinstance(e, sp.Expr) or e.free_symbols != {t} and (ramo is None or e.free_symbols) or e.has(sp.Float, sp.Piecewise, sp.I) or not _lisa(e, t, x0):
             return None
         v = sp.diff(e, t).subs(t, x0)
         if D.nulo(v):

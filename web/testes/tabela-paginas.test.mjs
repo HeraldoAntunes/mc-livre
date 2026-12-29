@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { novaFolha, criarRegiao, medir } from '../src/folha/modelo.ts';
+import { novaFolha, criarRegiao, medir, passarDaPagina, ordemDeLeitura, inserirQuebra, tamanhoPagina } from '../src/folha/modelo.ts';
 import { partirTabelas, idDoPedaco } from '../src/folha/tabelaPaginas.ts';
 import { latexDaTabela, linhasDaTabela, desenhoDoResultado } from '../src/folha/resultado.ts';
 import { tabelaToda, alternarTabelaToda, opcoesDoPedido } from '../src/folha/numeros.ts';
@@ -96,5 +96,34 @@ test('"mostrar tudo" fica gravado no .mcl (tabela: toda) e volta ao abrir', () =
   assert.equal(tabelaToda(alternarTabelaToda(ligada, t), t), false, 'mostrar menos tira a chave');
   assert.deepEqual(opcoesDoPedido(ligada, t), {}, 'o cálculo não recebe a chave');
   assert.match(folhaSvelte, /alternarTabela=\{\(id\) => aplicar\(alternarTabelaToda\(folha, id\), null, true\)\}/);
-  assert.match(folhaSvelte, /const partida = partirTabelas\(papel, linhas\)/, 'PDF e impressão passam pela quebra');
+  assert.match(folhaSvelte, /const partida = partirTabelas\(papel, linhas, /, 'PDF e impressão passam pela quebra');
+});
+
+test('a tabela embaixo da conta, ou maior que a página: a altura da linha vem da medida, e não da região', () => {
+  let f = novaFolha(), t;
+  [f, t] = criarRegiao(f, 'formula', 1, 20, 15, 'x=');
+  f = medir(f, t, 40, 267); // na tela ela rola: a região para no fim da página
+  const { folha: p, pedacos } = partirTabelas(f, { [t]: 100 }, { [t]: { linha: 6, titulo: 10, acima: 9, embaixo: true } });
+  assert.deepEqual(Object.values(pedacos).map((q) => q.fatia), [[0, 41], [41, 83], [83, 100]]);
+  assert.ok(Object.values(pedacos).every((q) => q.embaixo));
+  assert.ok(p.regioes.every((r) => r.y + r.h <= 282.01));
+});
+
+test('a tabela que chega no pé da página passa inteira para a seguinte, sem trocar a ordem nem cobrir', () => {
+  let semente = 7; const sorte = (a, b) => { semente = (semente * 1103515245 + 12345) % 2147483648; return a + semente % (b - a); };
+  let passaram = 0;
+  for (let vez = 0; vez < 300; vez++) {
+    let f = novaFolha(), id; const ids = [];
+    for (let k = 0; k < 14; k++) { [f, id] = criarRegiao(f, 'formula', 1 + sorte(0, 2), 15 + 5 * sorte(0, 30), 15 + 5 * sorte(0, 52), `a_{${k}}:=1`); f = medir(f, id, sorte(15, 60), sorte(6, 14)); ids.push(id); }
+    if (vez % 3 === 0) f = inserirQuebra(f, 1, 15 + 5 * sorte(5, 50))[0];
+    const alvo = ids[sorte(0, ids.length)], medida = medir(f, alvo, sorte(20, 80), sorte(30, 260)), ordem = ordemDeLeitura(medida), g = passarDaPagina(medida, alvo);
+    const r = g.regioes.find((q) => q.id === alvo), fundo = tamanhoPagina(g)[1] - g.margem, v = medida.regioes.find((q) => q.id === alvo);
+    assert.deepEqual(ordemDeLeitura(g), ordem, `ordem, vez ${vez}`);
+    assert.ok(r.y + r.h <= fundo + 0.5, `à vista, vez ${vez}`);
+    if (g === medida) continue;
+    passaram++;
+    assert.equal(r.pagina, v.pagina + 1);
+    for (const q of g.regioes) if (q.id !== alvo && q.pagina === r.pagina) assert.ok(Math.min(q.x + q.w, r.x + r.w) - Math.max(q.x, r.x) <= 1 || Math.min(q.y + q.h, r.y + r.h) - Math.max(q.y, r.y) <= 1, `coberta, vez ${vez}`);
+  }
+  assert.ok(passaram > 60, String(passaram));
 });

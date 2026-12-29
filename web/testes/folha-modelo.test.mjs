@@ -72,7 +72,7 @@ test('A01: quando uma região cresce, as de baixo descem, em cascata', () => {
   f = medir(f, a, 40, 25);                         // a cresce: 20..45
   assert.deepEqual(pos(f, b), [1, 30, 45]);
   assert.deepEqual(pos(f, c), [1, 30, 55]);
-  assert.deepEqual(pos(f, lado), [1, 120, 50], 'a que não está embaixo nem na linha de uma empurrada não se move');
+  assert.deepEqual(pos(f, lado), [1, 120, 60], 'a do lado vinha depois da c, que foi para 55: desce para continuar depois dela');
   assert.deepEqual(pos(f, a), [1, 20, 20], 'a que cresceu fica onde está');
 });
 
@@ -117,7 +117,7 @@ test('decisão 1 (A): a tolerância é meio passo da grade (topo a menos de 2,5 
   assert.deepEqual(pos(g, c), [1, 100, 42], 'mantém a distância de 2 mm');
   f = mover(f, [c], 0, 1, false);  // 3 mm abaixo: outra linha
   g = medir(f, t, 60, 20);
-  assert.deepEqual(pos(g, c), [1, 100, 33]);
+  assert.deepEqual(pos(g, c), [1, 100, 45], 'não desce o mesmo tanto, mas continua depois do b, que foi para 40');
 });
 
 test('decisão 1 (A): na virada de página, a linha passa inteira para a página seguinte', () => {

@@ -13,7 +13,7 @@
 // falha de cada um.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { Recuperacao, comPrazo } from '../src/folha/documento.ts';
 import { calcular, CalculoCancelado, ErroDoMotor } from '../src/folha.ts';
 

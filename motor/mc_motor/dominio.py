@@ -154,6 +154,34 @@ def comparar_amostra(x, v):
     return None
 
 
+def trigonometrica_exata(v):
+    """Só constantes. A hipótese de sinal do SymPy pode errar até numa soma com um quociente trigonométrico."""
+    return v.is_number and v.has(sp.sin, sp.cos, sp.tan, sp.cot, sp.sec, sp.csc) and not v.has(sp.Float)
+
+
+def potencia(base, expoente):
+    """Evitar simplificações como (x²)^(1/2) = -x a partir de um sinal de baixa precisão."""
+    if getattr(expoente, "is_integer", None) is not True and isinstance(base, sp.Expr) and trigonometrica_exata(base):
+        # Para a real, |a|^(2k) é não negativo e pode sair de qualquer
+        # produto sem trocar o ramo da potência. Um Pow não avaliado sozinho
+        # seria simplificado outra vez no próximo produto ou divisão.
+        if expoente.is_Rational:
+            fora, dentro = [], []
+            for fator in sp.Mul.make_args(base):
+                if fator.is_Pow and fator.exp.is_even and fator.base.is_real:
+                    x = fator.base
+                    s = sinal(x)
+                    if s is None:
+                        raise sp.PrecisionExhausted
+                    fora.append(potencia(-x if s < 0 else x, fator.exp * expoente))
+                else:
+                    dentro.append(fator)
+            if fora:
+                return sp.Mul(*fora) * potencia(sp.Mul(*dentro), expoente)
+        return sp.Pow(base, expoente, evaluate=False)
+    return base ** expoente
+
+
 def sinal(v):
     """Sinal de um real ou None se nem a precisão adaptativa o distingue de zero."""
     v = reduzir(v)
@@ -162,10 +190,11 @@ def sinal(v):
     if v.is_Float and v._prec < 2:
         # O zero sem algarismos significativos de evalf não comprova um sinal.
         return None
-    if v.is_positive:
-        return 1
-    if v.is_negative:
-        return -1
+    if not trigonometrica_exata(v):
+        if v.is_positive:
+            return 1
+        if v.is_negative:
+            return -1
     if v.free_symbols or v.has(sp.Float):
         return None
     n = separar(v)
@@ -186,6 +215,9 @@ def admissivel(v, *, positivo=False):
         return False
     if positivo and v.is_real is False:
         return False
+    if positivo and trigonometrica_exata(v):
+        s = sinal(v)
+        return None if s is None else s > 0
     if not v.has(sp.Float):
         if positivo and v.is_positive is not None:
             return v.is_positive

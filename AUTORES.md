@@ -14,18 +14,17 @@ pela direção do desenvolvimento, pela revisão, pelos testes e pela aprovaçã
 
 ## Obra de origem
 
-O MC Livre deriva do EngineeringPaper.xyz (Engineering Paper LLC, licença MIT). O que veio de lá, e de qual commit,
-está em [NOTICE-EngineeringPaper.md](NOTICE-EngineeringPaper.md).
+O MC Livre teve o EngineeringPaper.xyz, da Engineering Paper LLC, como referência de estudo e inspiração.
+O [aviso de origem](NOTICE-EngineeringPaper.md) registra a referência e a licença MIT.
 
 ## Uso de inteligência artificial
 
-Desenvolvido por Heraldo Antunes com apoio de assistentes de programação de inteligência artificial (Claude, da
-Anthropic), usados como ferramenta. A concepção, as decisões, a revisão e os testes são do autor, que responde pelo
+Desenvolvido por Heraldo Antunes com apoio de assistentes de programação de inteligência artificial (Claude, da Anthropic, e Codex, da OpenAI), usados como ferramenta. A concepção, as decisões, a revisão e os testes são do autor, que responde pelo
 programa.
 
 O código, os testes e a documentação têm apoio desses assistentes de programação, sob a direção do autor.
 A IA é ferramenta de desenvolvimento e não é coautora. Nos commits, o apoio fica declarado na linha final
-`Assisted-by: Claude:<modelo>`.
+`Assisted-by: Claude:<modelo>` ou `Assisted-by: Codex`.
 
 ## Componentes de terceiros
 

@@ -9,6 +9,7 @@
   para onde estava.
 -->
 <script lang="ts">
+  import { t } from "../textos.ts";
   import { MENUS, type Menu, type ItemMenu } from "../menus";
   import Icone from "../Icone.svelte";
 
@@ -102,7 +103,7 @@
 
 <svelte:window onclick={() => { aberto = null; sub = null; }} onkeydowncapture={teclado} />
 
-<nav class="menus" aria-label="Menus" bind:this={barra}>
+<nav class="menus" aria-label={t('menu.menus')} bind:this={barra}>
   {#each menus as m (m.nome)}
     <span class="menu">
       <button class="titulo" class:aberto={aberto === m.nome} aria-haspopup="menu" aria-expanded={aberto === m.nome}
@@ -136,10 +137,10 @@
                 </span>
               {/if}
             {:else}
-              <button role="menuitem" disabled={i.emBreve} title={i.emBreve ? "em breve" : ""} data-id={i.id}
+              <button role="menuitem" disabled={i.emBreve} title={i.emBreve ? t('menu.breve') : ""} data-id={i.id}
                 onmousedown={(e) => e.preventDefault()} onclick={(e) => { e.stopPropagation(); escolher(i.id); }}>
                 <span class="lugar-icone">{#if i.icone}<Icone nome={i.icone} />{/if}</span>
-                <span class="rotulo">{i.rotulo}{#if marcados[i.id]} ✓{/if}{#if i.emBreve}<em>&nbsp;(em breve)</em>{/if}</span>
+                <span class="rotulo">{i.rotulo}{#if marcados[i.id]} ✓{/if}{#if i.emBreve}<em>&nbsp;{t('menu.breve_2')}</em>{/if}</span>
                 <span class="atalho">{i.atalho ?? ""}</span>
               </button>
             {/if}

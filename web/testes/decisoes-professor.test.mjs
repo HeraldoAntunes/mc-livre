@@ -6,7 +6,7 @@
 // inteira) está em folha-modelo.test.mjs; o cálculo dos itens 3 e 4 está em motor/tests/test_decisoes_professor.py.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { novaFolha } from '../src/folha/modelo.ts';

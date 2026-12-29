@@ -1,0 +1,123 @@
+{
+ "W/m·K": {
+  "colar na fórmula": "0{,}8\\left\\lbrack W/(m\\cdot\\:K)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack W/(m\\cdot\\:K)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [W/(m*K)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m\\cdot K)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m\\cdot K)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m\\cdot K)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{W/(m\\cdot K)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [W/(m*K)] | b = 0,6 [W/(m*K)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [W/(m*K)]*x\nunidade_y: W/(m*K)"
+ },
+ "J/kg·K": {
+  "colar na fórmula": "0{,}8\\left\\lbrack J/(kg\\cdot\\:K)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack J/(kg\\cdot\\:K)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [J/(kg*K)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{J/(kg\\cdot K)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{J/(kg\\cdot K)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{J/(kg\\cdot K)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{J/(kg\\cdot K)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [J/(kg*K)] | b = 0,6 [J/(kg*K)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [J/(kg*K)]*x\nunidade_y: J/(kg*K)"
+ },
+ "kJ/kg·K": {
+  "colar na fórmula": "0{,}8\\left\\lbrack kJ/(kg\\cdot\\:K)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack kJ/(kg\\cdot\\:K)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [kJ/(kg*K)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{kJ/(kg\\cdot K)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{kJ/(kg\\cdot K)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{kJ/(kg\\cdot K)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{kJ/(kg\\cdot K)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [kJ/(kg*K)] | b = 0,6 [kJ/(kg*K)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [kJ/(kg*K)]*x\nunidade_y: kJ/(kg*K)"
+ },
+ "W/m²·K": {
+  "colar na fórmula": "0{,}8\\left\\lbrack W/(m^{2}\\cdot\\:K)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack W/(m^{2}\\cdot\\:K)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [W/(m\\textasciicircum{}2*K)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m^2\\cdot K)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m^2\\cdot K)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m^2\\cdot K)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{W/(m^2\\cdot K)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [W/(m^2*K)] | b = 0,6 [W/(m^2*K)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [W/(m^2*K)]*x\nunidade_y: W/(m^2*K)"
+ },
+ "W/m·°C": {
+  "colar na fórmula": "0{,}8\\left\\lbrack W/(m\\cdot\\:°C)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack W/(m\\cdot\\:°C)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [W/(m*°C)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m\\cdot °C)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m\\cdot °C)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m\\cdot °C)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{W/(m\\cdot °C)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [W/(m*°C)] | b = 0,6 [W/(m*°C)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [W/(m*°C)]*x\nunidade_y: W/(m*°C)"
+ },
+ "J/kg·°C": {
+  "colar na fórmula": "0{,}8\\left\\lbrack J/(kg\\cdot\\:°C)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack J/(kg\\cdot\\:°C)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [J/(kg*°C)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{J/(kg\\cdot °C)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{J/(kg\\cdot °C)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{J/(kg\\cdot °C)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{J/(kg\\cdot °C)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [J/(kg*°C)] | b = 0,6 [J/(kg*°C)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [J/(kg*°C)]*x\nunidade_y: J/(kg*°C)"
+ },
+ "kcal/h·m·°C": {
+  "colar na fórmula": "0{,}8\\left\\lbrack kcal/(h\\cdot\\:m\\cdot\\:°C)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack kcal/(h\\cdot\\:m\\cdot\\:°C)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [kcal/(h*m*°C)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{kcal/(h\\cdot m\\cdot °C)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{kcal/(h\\cdot m\\cdot °C)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{kcal/(h\\cdot m\\cdot °C)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{kcal/(h\\cdot m\\cdot °C)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [kcal/(h*m*°C)] | b = 0,6 [kcal/(h*m*°C)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [kcal/(h*m*°C)]*x\nunidade_y: kcal/(h*m*°C)"
+ },
+ "kg/m·s": {
+  "colar na fórmula": "0{,}8\\left\\lbrack kg/(m\\cdot\\:s)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack kg/(m\\cdot\\:s)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [kg/(m*s)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{kg/(m\\cdot s)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{kg/(m\\cdot s)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{kg/(m\\cdot s)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{kg/(m\\cdot s)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [kg/(m*s)] | b = 0,6 [kg/(m*s)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [kg/(m*s)]*x\nunidade_y: kg/(m*s)"
+ },
+ "J/kg/s*K": {
+  "colar na fórmula": "0{,}8\\left\\lbrack J/(kg\\cdot\\:s\\cdot\\:K)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack J/(kg\\cdot\\:s\\cdot\\:K)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [J/(kg*s*K)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{J/(kg\\cdot s\\cdot K)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{J/(kg\\cdot s\\cdot K)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{J/(kg\\cdot s\\cdot K)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{J/(kg\\cdot s\\cdot K)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [J/(kg*s*K)] | b = 0,6 [J/(kg*s*K)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [J/(kg*s*K)]*x\nunidade_y: J/(kg*s*K)"
+ },
+ "W/(m·K)": {
+  "colar na fórmula": "0{,}8\\left\\lbrack W/(m\\cdot\\:K)\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack W/(m\\cdot\\:K)\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [W/(m·K)]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m\\cdot K)}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m\\cdot K)}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{W/(m\\cdot K)}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{W/(m·K)}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [W/(m·K)] | b = 0,6 [W/(m·K)]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [W/(m·K)]*x\nunidade_y: W/(m·K)"
+ },
+ "m/s": {
+  "colar na fórmula": "0{,}8\\left\\lbrack m/s\\right\\rbrack",
+  "colar a unidade do resultado": "x=\\left\\lbrack m/s\\right\\rbrack",
+  "campo de letras": "\\texttt{0,8 [m/s]}",
+  "título da tabela": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{m/s}\\right\\rbrack ",
+  "unidade escrita no quadro": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{m/s}\\right\\rbrack ",
+  "unidade na célula": "k:=\\begin{bmatrix}0{,}8\\\\0{,}6\\end{bmatrix}\\left\\lbrack \\mathrm{m/s}\\right\\rbrack ",
+  "lista do campo": "k:=0{,}8\\left\\lbrack \\mathrm{m/s}\\right\\rbrack ",
+  "opções da lista": "a = 0,8 [m/s] | b = 0,6 [m/s]",
+  "linha do gráfico": "variavel: x\nde: 0\nate: 1\npontos: 2\ncurva: 0,8 [m/s]*x\nunidade_y: m/s"
+ }
+}

@@ -7,51 +7,63 @@
   Ctrl+Z e Ctrl+Y desfazem e refazem; F9 recalcula. Toda a regra mora em modelo.ts (testada sem janela).
 -->
 <script lang="ts">
-  import { onMount, tick, untrack } from "svelte";
+  import { t } from "../textos.ts";
+  import { onMount, tick, untrack, flushSync } from "svelte";
   import RegiaoFolha from "./RegiaoFolha.svelte";
   import {
-    tamanhoPagina, numeroDePaginas, criarRegiao, regiaoNoPonto, mover, medir, apagar, copiar, colar,
+    tamanhoPagina, numeroDePaginas, criarRegiao, regiaoNoPonto, mover, medir, separarCobertas, apagar, copiar, colar,
     mudarConteudo, mudarLegenda, redimensionar, GRAFICO_NOVO, GRAFICO_3D_NOVO, type Folha, type Regiao, type TipoRegiao, type NomePapel, type Orientacao,
-    regioesNoRetangulo, pontoDeInsercao, moverPonto, linhaAbaixo, lugarDaNova, mudarTipo, alinhar, proximoLugarLivre, mesmaFolha, type Ponto, type ModoAlinhar,
+    regioesNoRetangulo, pontoDeInsercao, moverPonto, linhaAbaixo, lugarDaNova, pontoDepoisDaMedida, passarDaPagina, mudarTipo, alinhar, proximoLugarLivre, mesmaFolha, type Ponto, type ModoAlinhar, pontoDoMouse, ALGARISMO, CAIXA_MINIMA, type PesDasLinhas,
     inserirQuebra, respeitarQuebras,
-    criarSecao, alternarSecao, todasAsSecoes, renomearSecao, trancarSecao, escondidas, presa, comConteudo, faixaDaSecao,
+    criarSecao, foraDaOrdem, ordemDeLeitura, alternarSecao, todasAsSecoes, renomearSecao, trancarSecao, escondidas, presa, comConteudo, faixaDaSecao,
     conteudoDaSecao,
-    ordemDeCalculo,
+    ordemDeCalculo, itensDoMotor,
   } from "./modelo";
   import { passouLimiar, selecaoDoLaco, pontoDoClique, type PaginaNaTela } from "./laco";
-  import { palavraComEspaco, textoDaFormula, converterTextosAntigos } from "../textoLivre";
+  import { palavraComEspaco, textoDaFormula, converterNaAbertura } from "../textoLivre";
   import { Historico } from "./historico";
   import { novoDocId, marcaSomenteLeitura, Recuperacao, comPrazo, copiasGuardadas, ESPERA_RECUPERACAO_MS, PRAZO_FECHAR_MS, PRAZO_GRAVAR_MS,
-    type CopiaGuardada, estadoDoDocumento, ROTULO_DO_ESTADO, ICONE_DO_ESTADO } from "./documento";
+    type CopiaGuardada, nomeParaSalvar, estadoDoDocumento, ROTULO_DO_ESTADO, ICONE_DO_ESTADO } from "./documento";
   import {
     calcular, CalculoCancelado, ContaDaTela, ErroDoMotor, RegioesDemais, avisoDeSaida, cancelarCalculo, lerResposta, simplificar, listarConstantes, listarCatalogo, gerarPdf, type Constante, paraTexto, deTexto, gravarRecuperacao, lerRecuperacao, descartarRecuperacao,
     deTextoComMarca,
-    mudarTitulo, type Bloco, naJanela, copiarImagemPelaJanela, avisoDaCopia, abrirPagina,
+    mudarTitulo, nomeNaTela, SEM_NOME, type Bloco, naJanela, copiarImagemPelaJanela, avisoDaCopia, abrirPagina,
   } from "../folha";
   import { ISSUES } from "../sobre";
   import { escolherParaAbrir, escolherParaSalvar, lerDa, gravarNa, daJanela } from "./caixaArquivo";
   import { folhaParaArquivo, arquivoParaFolha, lerRecentes, lembrarRecente, esquecerRecente, guardarAlca, lerAlca, CHAVE_RECENTES } from "./arquivo";
-  import { regraDePagina, dataBr, paginasImpressas, nomeDoPdf, ajustarFormulasNoPapel } from "./impressao";
+  import { regraDePagina, dataBr, paginasImpressas, nomeDoPdf, ajustarFormulasNoPapel, desenhado } from "./impressao";
   import { validarImagem, tamanhoDoPngMm, conferirTamanhoNoArquivo } from "./imagem";
   import { montarSvg, rasterizar, nomeDaImagem, type Fundo, type Ppp } from "./copiaImagem";
   // cabeçalho e rodapé
   import QuadroCabecalho from "./QuadroCabecalho.svelte";
   import EdicaoFaixa from "./EdicaoFaixa.svelte";
+  import { confirmarCampos, vigiarCampos } from "./confirmar.ts";
   import { deFabrica, faixasDaPagina, htmlDosTrechos, LUGARES, ALTURA_LOGO_MM, type Faixa, type CabecalhoRodape, type Lugar,
-    type Partes, type QualFaixa, NOME_FAIXA, usaPrimeira, partesDaFaixa, faixaVazia, removerFaixa, ligarParaEditar,
+    type Partes, type QualFaixa, usaPrimeira, partesDaFaixa, faixaVazia, removerFaixa, ligarParaEditar,
     dicaDaFaixa, menuDaFaixa, fimDaEdicao } from "./cabecalho";
   import Menus from "./Menus.svelte";
   import PainelIA from "./PainelIA.svelte";
   import Informacao from "./Informacao.svelte";
   import Icone from "../Icone.svelte";
-  import { atalhoDoEvento, comandoDoAtalho, comandoNoPonto, LATEX_DERIVADA, LATEX_INTEGRAL, menusDoEstilo, itemDoEstilo, BARRAS } from "../menus";
-  import { PEDIR_MATRIZ, MATRIZ_NA_FILA, teclaNaFormula, semPontoDigitado, FilaFormula, operacaoNaEntrada, type EntradaFormula } from "../teclasFormula";
+  import { idiomasDoMenu, experimental, type Idioma } from "../idioma.ts";
+  import { funcoesDaFolha as funcoesNaTela, funcoesDefinidas, formulaNaTela, formulaNeutra, valorDoEditor, sugestaoNaTela, linearNaTela } from "../naTela.ts";
+  import { guardarIdioma } from "../idiomaDaTela.ts";
+  import { doMotor } from "../mensagens.ts";
+  import { presosDaCopia, textoDaCopia } from "../copiaDoResultado.ts";
+  import { CHAVE_NOTACAO, NOTACAO, type Notacao } from "../notacao.ts";
+  import { CHAVE_VOLTA, escreverVolta, pegarVolta, segurarEntrada, type PresoNaVolta, type Volta } from "./trocaDeIdioma.ts";
+  import { copiarAnotados, type Anotado } from "../contaPresa.ts";
+  import { idiomaDoComando, notacaoDoComando, marcasDaNotacao, atalhoDoEvento, comandoDoAtalho, comandoNoPonto, LATEX_DERIVADA, LATEX_INTEGRAL, menusDoEstilo, itemDoEstilo, BARRAS } from "../menus";
+  import { conteudoVazio } from "./textoCru";
+  import { PEDIR_MATRIZ, MATRIZ_NA_FILA, fimDaUnidade, teclaNaFormula, FilaFormula, operacaoNaEntrada, type EntradaFormula } from "../teclasFormula";
   import { caractereDepoisDaMorta, comAltGr, papelDaTecla, semAltGr } from "../teclado";
   // quadros e telas novas (a ligação fina com as regiões é)
   import Ajuda from "./Ajuda.svelte";
   import QuadroCasas from "./QuadroCasas.svelte";
   import QuadroDados from "./QuadroDados.svelte";
   import { pareceTabela, type FormulaDeDados } from "./tabelaDados";
+  import { usouVariavel } from "./unidadeSemColchete";
   import { pedidoDoCatalogo, type EstadoDoCatalogo } from "./catalogoDoMotor";
   import QuadroCampo from "./QuadroCampo.svelte";
   import { campoDaRegiao, marcarCampo, escolher, partes, folhaTrancada, comTrava, soMudaCampos, campoSeguinte, porNoCampo, comUnidadeDentro, juntar, PARADOS_NA_TRAVA, AVISO_TRANCADA, NAO_E_SEGURANCA } from "./campos";
@@ -64,15 +76,15 @@
   import QuadroVersaoNova from "./QuadroVersaoNova.svelte";
   import { opcoesDaFolha, comOpcoesDaFolha, opcoesDaRegiao, comOpcoesDaRegiao, opcoesDoPedido, folhaDoPedido, folhaNova,
     substituirDaFolha, comSubstituirDaFolha, alternarSubstituir, alternarDesligada, regiaoDesligada, tabelaToda, alternarTabelaToda } from "./numeros";
-  import { partirTabelas, type PedacoDaTabela } from "./tabelaPaginas";
-  import { linhasDaTabela, resultadosQueSeguem } from "./resultado";
+  import { partirTabelas, type MedidaDaTabela, type PedacoDaTabela } from "./tabelaPaginas";
+  import { desenhoDoResultado, linhasDaTabela, resultadosQueSeguem } from "./resultado";
   import { avisoAntesDoPapel, CLASSE_DO_PAPEL, comMensagensDoPapel, marcasOcultas, mensagensDoPapel, NIVEIS_DE_MENSAGENS,
     type BlocoComMarcas } from "./mensagensPapel";
-  import { formulasDoTexto, idDaFormulaNoTexto, PASSO_DA_FORMULA_NO_TEXTO } from "./texto";
+  import { formulasDoTexto, idDaFormulaNoTexto } from "./texto";
   import { aplicarProjetor } from "../exibir";
   import { guardarRetorno, zoomDaAula, etapasDaFolha, irParaEtapa, regioesReveladas, resultadoNaAula, pedidoDaAula, regiaoDeVolta,
     selecaoDeVolta, lugarDe, teclaNaAula, COMANDOS_NA_AULA, SAEM_DA_AULA_ANTES, CLASSE_AULA, type PontoDeRetorno, type EstadoDaAula } from "./aula";
-  import { lerRegua, gravarRegua, caminhoDaRegua, numerosDaRegua, faixaNaRegua, CHAVE_REGUA, ESPESSURA_REGUA } from "./regua";
+  import { lerRegua, gravarRegua, caminhoDaRegua, lerGrade, CHAVE_GRADE, numerosDaRegua, faixaNaRegua, CHAVE_REGUA, ESPESSURA_REGUA } from "./regua";
   import { lerNivel, lerCompactas, gravarCompactas, alternarNivel, aplicarInterface, menusDoNivel, CHAVE_NIVEL, CHAVE_COMPACTAS,
     lerEstilo, estiloDoComando, marcasDoEstilo, aplicarEstilo, NOME_DO_ESTILO, CHAVE_ESTILO, estiloInicial, CHAVE_ESTILO_FABRICA } from "../nivel";
   import type { TelaAjuda } from "../ajuda";
@@ -82,11 +94,12 @@
   import Paleta from "./Paleta.svelte";
   import QuadroConstantes from "./QuadroConstantes.svelte";
   import Autocompletar from "./Autocompletar.svelte";
-  import { palavraAntesDoCursor, itensDaLista, fechaSemInserir, variaveisDaFolha, funcoesDaFolha, type ItemCatalogo, type ModoLista } from "../autocompletar";
+  import { aposNumero, podeCompletar, fimDoNome, unidadeInteira, palavraAntesDoCursor, textoAntesDoCursor, itensDaLista, listaAindaVale, teclaNaLista, argumentosDaLinha, variaveisDaFolha, funcoesDaFolha, type ItemCatalogo, type ModoLista } from "../autocompletar";
   import { textoDoErro } from "../erroSistema";
   import { lerEstado, CHAVE as CHAVE_PALETA, destinoDaPaleta, cabeAoLado, type EstadoPaleta } from "../paleta";
 
 
+  const soltarEntrada = segurarEntrada(globalThis.sessionStorage, window); // antes de qualquer outro ouvinte
   const hist = new Historico<Folha>(folhaNova(), mesmaFolha); // folha nova com a substituição ligada
   let folha: Folha = $state(hist.atual);
   let selecao: string[] = $state([]);
@@ -102,6 +115,9 @@
   // apagada existe. Ler os passos dela dava erro no meio da tecla, e o Esc não saía mais da edição.
   function semFila(id: string) { if (filas[id] instanceof FilaFormula) { filas[id].concluir(); delete filas[id]; } }
 
+  /** O que está digitado num campo que só entrega ao perder o foco entra na folha (confirmar.ts). Com a folha emprestada ao papel, não. */
+  function confirmarEdicao() { if (!noPapel) confirmarCampos(window, flushSync); }
+
   /** `aMais`: o pedido de salvar continua esperando depois do prazo curto, com o aviso de gravação pendente. */
   async function aguardarEntrada(aMais = 0) {
     // Um Enter na fila pode abrir outra fórmula com o restante das teclas.
@@ -112,15 +128,15 @@
       const chegaram = Promise.all(pendentes.map(f => f.concluida));
       let prontas = await comPrazo(chegaram, PRAZO_FECHAR_MS);
       if (!prontas && aMais && doc === docId) {
-        situacao = "Gravação pendente. Esperando a fórmula receber as teclas.";
+        situacao = t('folha.gravacao_pendente_esperando_formula_receber');
         prontas = await comPrazo(chegaram, aMais);
       }
       if (!prontas) {
-        situacao = "A fórmula ainda não recebeu as teclas. Volte à edição e tente de novo.";
+        situacao = t('folha.nao_formula_ainda_recebeu_teclas');
         throw new Error(situacao);
       }
     }
-    throw new Error("O memorial mudou durante a edição.");
+    throw new Error(t('folha.memorial_mudou_durante_edicao'));
   }
   // a fórmula que virou texto, e o que segue nele
   let continuar: { id: string; texto: string } | null = $state(null);
@@ -137,6 +153,7 @@
   let noPapel = false;
   let situacao = $state("");
   let guardadas: ReturnType<typeof copiar> = [];
+  let presosGuardados: Anotado<any>[][] = []; // o que estava preso em cada uma das guardadas, na mesma ordem: só na memória, nunca na folha nem no arquivo
   let ultimoPonto: [number, number, number] = [1, 20, 20];
   /** a última região criada por comando neste documento: a próxima sem ponto entra logo abaixo dela */
   let ultimaCriada: { doc: string; id: string } | null = null;
@@ -153,10 +170,18 @@
   let mensagemSalvar = $state('');
   let esperaRecuperacao: ReturnType<typeof setTimeout> | undefined;
   let alcaArquivo: any = $state.raw(null); // o arquivo aberto ou salvo (folha/caixaArquivo.ts: caminho na janela)
-  let nomeArquivo = $state("sem nome");
+  let nomeArquivo = $state(SEM_NOME);
   // o documento da sessão (B01 e B05, folha/documento.ts): a revisão sobe a cada mudança da folha; a salva é a do
   // último Salvar (ou da abertura). Diferentes: há mudança não salva, e a cópia de recuperação deste documento vale.
   let docId = novoDocId();
+  /** O que ficou preso num expoente ou numa fração, por linha deste documento. Fica aqui porque a linha que muda de página, ou a seção que se fecha, refaz o editor. Folha aberta de um arquivo começa sem nada. */
+  let presosDoDoc = { doc: "", linhas: new Map<string, Anotado<any>[]>() };
+  function presosDe(id: string): Anotado<any>[] {
+    if (presosDoDoc.doc !== docId) presosDoDoc = { doc: docId, linhas: new Map() };
+    let deles = presosDoDoc.linhas.get(id);
+    if (!deles) presosDoDoc.linhas.set(id, deles = []);
+    return deles;
+  }
   let revisao = $state(0);
   let revisaoSalva = $state(0);
   // arquivo de uma versão mais nova do formato: aberto só para leitura (o motivo, ou null)
@@ -183,16 +208,16 @@
   let catalogo: ItemCatalogo[] = $state.raw([]);
   let estadoDoCatalogo: EstadoDoCatalogo = $state("carregando");
   const unidadesDoCatalogo: ReadonlySet<string> = $derived(new Set(catalogo.filter((c) => c.tipo === "unidade").map((c) => c.nome)));
-  let listaPedida: { campo: any; modo: ModoLista } | null = null; // Ctrl+Espaço antes de o catálogo chegar: a lista abre quando ele chega
+  let listaPedida: { campo: any; modo: ModoLista; antes: string } | null = null; // Ctrl+Espaço antes de o catálogo chegar: a lista abre quando ele chega
   const pedirCatalogo = pedidoDoCatalogo<ItemCatalogo>(listarCatalogo, (estado, lista) => {
     estadoDoCatalogo = estado;
     if (!lista) return;
     catalogo = lista;
     const aberta = ac ?? listaPedida;
     listaPedida = null;
-    if (aberta?.campo?.isConnected && document.activeElement === aberta.campo) mostrarLista(aberta.campo, aberta.modo);
+    if (aberta?.campo?.isConnected && document.activeElement === aberta.campo && (aberta === ac || listaAindaVale((aberta as { antes: string }).antes, textoAntes(aberta.campo)))) mostrarLista(aberta.campo, aberta.modo);
   });
-  let ac: { itens: ItemCatalogo[]; indice: number; x: number; y: number; palavra: string; campo: any; modo: ModoLista } | null = $state(null);
+  let ac: { itens: ItemCatalogo[]; indice: number; x: number; y: number; palavra: string; campo: any; lugar: string; modo: ModoLista; andou: boolean } | null = $state(null); // andou: com a seta para cima ou para baixo
   // copiar como imagem. As escolhas ficam para o próximo Ctrl+Shift+C.
   let ppp: Ppp = $state(300);
   let fundo: Fundo = $state("branco");
@@ -201,7 +226,7 @@
   let mostrarPagina = $state(false);
   let rotulos = $state(globalThis.localStorage?.getItem("mclivre.rotulos") === "sim");
   $effect(() => { try { localStorage.setItem("mclivre.rotulos", rotulos ? "sim" : "nao"); } catch { /* sem armazenamento */ } });
-  $effect(() => { mudarTitulo(naoSalva ? `${nomeArquivo} *` : nomeArquivo); }); // o * marca mudança não salva
+  $effect(() => { mudarTitulo(naoSalva ? `${nomeNaTela(nomeArquivo)} *` : nomeArquivo); }); // o * marca mudança não salva
   // menus, painel IA, Ajuda, zoom e grade
   let painelIa: "config" | "mudancas" | "registro" | null = $state(null);
   let informacao: "atalhos" | "sobre" | "licencas" | null = $state(null);
@@ -220,7 +245,8 @@
   });
   let zoom = $state(1);
   let larguraJanela = $state(globalThis.innerWidth ?? 1400); // a paleta presa cabe ao lado da folha? (paleta.ts)
-  let mostrarGrade = $state(true);
+  let mostrarGrade = $state(lerGrade(globalThis.localStorage?.getItem(CHAVE_GRADE) ?? null));
+  $effect(() => { try { localStorage.setItem(CHAVE_GRADE, mostrarGrade ? 'sim' : 'nao'); } catch { /* sem armazenamento */ } });
   // paleta de funções, lembrada entre uma sessão e outra
   let paleta: EstadoPaleta = $state(lerEstado(globalThis.localStorage?.getItem(CHAVE_PALETA) ?? null));
   let painelPaleta: ReturnType<typeof Paleta> | undefined = $state();
@@ -233,7 +259,7 @@
   /** Campos que nasceram sem unidade na fórmula: a unidade escrita neles é do aluno, e ele pode trocá-la. Vale enquanto a trava e o memorial são os
    *  mesmos; depois, a unidade que está na fórmula é a de quem montou a folha. */
   let unidadesDoAluno: string[] = $state([]);
-  let voltas = $state(0); // conta os Desfazer e Refazer (RegiaoFolha.svelte)
+  let voltas = $state(0); // reler o modelo após Desfazer, Refazer ou uma edição recusada
   /** só os campos do aluno mudam (campos.ts) */
   const trancada = $derived(folhaTrancada(folha));
   /** a pessoa foi a outro programa depois de copiar aqui: o Ctrl+V olha primeiro o que ela trouxe de lá */
@@ -284,6 +310,10 @@
   let regua = $state(lerRegua(globalThis.localStorage?.getItem(CHAVE_REGUA) ?? null));
   $effect(() => { try { localStorage.setItem(CHAVE_REGUA, gravarRegua(regua)); } catch { /* sem armazenamento */ } });
 
+  // o nome de uma função da folha não se traduz, nem vira o de uma função pronta (sintaxe.ts)
+  const definidas = $derived([...funcoesDefinidas(folha.regioes.filter((r) => r.tipo === "formula").map((r) => r.conteudo))].sort().join(" "));
+  $effect.pre(() => { funcoesNaTela.set(new Set(definidas ? definidas.split(" ") : [])); });
+
   // o que está dentro das seções fechadas não aparece na tela
   const ocultas = $derived(escondidas(folha));
   const visiveis = $derived(folha.regioes.filter((r) => !ocultas.has(r.id)));
@@ -296,7 +326,7 @@
   const cabRod = $derived(folha.cabecalhoRodape ?? deFabrica());
   // o PDF do agente de outro memorial (pdfDe) põe aqui o nome do arquivo dele; senão, o da tela
   let nomeDoPapel: string | null = $state(null);
-  const nomeDosCampos = $derived(nomeDoPapel ?? nomeArquivo);
+  const nomeDosCampos = $derived(nomeDoPapel ?? nomeNaTela(nomeArquivo));
   const valoresDosCampos = $derived({ titulo: folha.titulo || nomeDosCampos, arquivo: nomeDosCampos, data: hoje, paginas: impressas,
     autor: folha.autor ?? "" });
   function faixasDe(pagina: number) { return faixasDaPagina(cabRod, pagina, valoresDosCampos); }
@@ -320,10 +350,10 @@
   }
 
   /** Esc, Enter ou clique fora: tudo o que mudou entra de uma vez (uma entrada no Ctrl+Z); nada mudou, nada entra. */
-  function terminarFaixa(partes: Partes, logo: string | null, logoLugar: Lugar) {
+  function terminarFaixa(partes: Partes, logo: string | null, logoLugar: Lugar, segue = false) {
     const e = edicaoFaixa;
     if (!e) return;
-    edicaoFaixa = null;
+    if (!segue) edicaoFaixa = null;
     const novo = fimDaEdicao(cabRod, e.base, e.faixa, e.primeira, partes, logo, logoLugar);
     if (novo) aplicar({ ...folha, cabecalhoRodape: novo });
   }
@@ -359,8 +389,15 @@
   function aplicar(nova: Folha, chave: string | null = null, daTrava = false) {
     // a folha da tela está emprestada ao papel ou ao PDF do agente: uma mudança feita nela iria para o documento com o
     // conteúdo da folha emprestada (B06). As teclas ficam presas nesse tempo (teclaAntes); isto é a última trava.
-    if (noPapel) { situacao = "A folha está ocupada com um PDF; tente de novo em instantes."; return; }
+    if (noPapel) { situacao = t('folha.folha_ocupada_pdf_tente_novo'); return; }
+    if (nova === folha && chave?.startsWith("conteudo:")) {
+      voltas++; // o editor já mostrou a tecla. Repor o conteúdo ainda válido, sem criar histórico.
+      avisarMudancaDeOrdem();
+      return;
+    }
     if (!daTrava && folhaTrancada(folha) && !soMudaCampos(folha, nova)) { situacao = AVISO_TRANCADA; return; }
+    // o Desfazer devolve o contador de ids: a linha nova pode ter o id de uma que se desfez, e não herda o aviso dela
+    for (let k = folha.proximo; k < nova.proximo; k++) presosDoDoc.linhas.delete(`r${k}`);
     folha = hist.fazer(respeitarQuebras(nova), chave); // nada fica abaixo de uma quebra de página
     folhaMudou();
   }
@@ -368,6 +405,7 @@
   /** A folha do documento mudou (edição, Desfazer, Refazer, lote do agente): revisão nova, cálculo e cópia. */
   function folhaMudou() {
     revisao++;
+    avisoDoIdioma = "";
     agendarCalculo();
     clearTimeout(esperaRecuperacao);
     esperaRecuperacao = setTimeout(guardarCopia, ESPERA_RECUPERACAO_MS);
@@ -389,6 +427,17 @@
     return repassarFalha ? vez : vez.catch(() => {});
   }
 
+  /** Folha aberta com uma conta por cima da outra: depois do primeiro cálculo, com os tamanhos já medidos, a de baixo na leitura desce. No arquivo, só se a pessoa salvar. */
+  let separarAoAbrir = false;
+  async function separarDepoisDeMedir() {
+    separarAoAbrir = false;
+    const doc = docId;
+    await tick(); await desenhado(); await new Promise((ok) => setTimeout(ok, 50));
+    if (docId !== doc || noPapel) return;
+    const nova = separarCobertas(folha);
+    if (nova !== folha) trocarSemEntrada(nova);
+  }
+
   function trocarSemEntrada(nova: Folha) {
     folha = hist.substituir(respeitarQuebras(nova));
     agendarCalculo();
@@ -406,11 +455,12 @@
       const { url } = validarImagem(bytes);
       conferirTamanhoNoArquivo(folha, url); // B03: avisa antes, a folha não muda
       const [nova, id] = criarRegiao(folha, "imagem", pagina, x, y, url, tamanhoDoPngMm(bytes)); // PNG: pelos ppp dele
+      if (!id) { avisarMudancaDeOrdem(); return; }
       aplicar(nova);
       selecao = [id];
       situacao = "";
     } catch (e) {
-      situacao = `Imagem recusada: ${textoDoErro(e)}`;
+      situacao = t('folha.imagem_recusada', { e: textoDoErro(e) });
     }
   }
 
@@ -421,7 +471,7 @@
       const { bytes } = await lerDa(alca);
       await inserirImagem(new Blob([bytes]), ultimoPonto[0], ultimoPonto[1], ultimoPonto[2]);
     } catch (e) {
-      if (!cancelado(e)) situacao = `Não consegui abrir a imagem: ${textoDoErro(e)}`;
+      if (!cancelado(e)) situacao = t('folha.nao_consegui_abrir_imagem', { e: textoDoErro(e) });
     }
   }
 
@@ -447,12 +497,15 @@
     const [pagina, x, y] = lugarDaNova(folha, ponto, selecao, ultima);
     // sem ponto, abaixo do que está selecionado e alinhado com o que está mais à esquerda: sobra largura para as colunas
     const esquerda = ponto ? x : Math.min(x, ...folha.regioes.filter((r) => selecao.includes(r.id)).map((r) => r.x));
-    let [nova, ids] = inserirDados(folha, [pagina, esquerda, y], formulas);
-    if (ajuste) {
+    const por = (onde: Ponto): [Folha, string[]] => {
+      const [nova, ids] = inserirDados(folha, onde, formulas);
+      if (!ajuste || !ids.length) return [nova, ids];
       const [com, mais] = inserirAjuste(nova, regioesDoAjuste(nova, ajuste.modelo, ajuste.x, ajuste.y), ids);
-      nova = com;
-      ids = [...ids, ...mais];
-    }
+      return mais.length ? [com, [...ids, ...mais]] : [folha, []];
+    };
+    let [nova, ids] = por([pagina, esquerda, y]);
+    if (!ids.length || foraDaOrdem(folha, nova, ids)) [nova, ids] = por(proximoLugarLivre(folha)); // no meio de uma seção trancada: para não perder a tabela, vai para o fim da folha
+    if (!ids.length) { avisarMudancaDeOrdem(); return; }
     aplicar(nova);
     ultimaCriada = { doc: docId, id: ids[ids.length - 1] };
     selecao = ids;
@@ -491,6 +544,7 @@
   let descarteAutorizado: { doc: string; rev: number } | null = null;
 
   function trocarDocumento(nova: Folha, destino: { alca: any; nome: string; doc?: string; somenteLeitura?: string | null }) {
+    separarAoAbrir = true;
     const docAntes = docId, revAntes = revisao;
     const ate = descarteAutorizado?.doc === docAntes ? Math.max(descarteAutorizado.rev, revisaoSalva) : revisaoSalva;
     // última defesa: uma revisão que não foi salva nem descartada pela pessoa vai para a cópia antes de sair da tela
@@ -520,12 +574,13 @@
 
   /** Antes de trocar de documento com mudança não salva: Salvar, Não salvar ou Cancelar (B05). */
   async function podeTrocar(): Promise<boolean> {
+    confirmarEdicao();
     if (Object.keys(filas).length) {
       try { await aguardarEntrada(); } catch { return false; }
     }
     if (!naoSalva) return true;
     const r = await new Promise<"salvar" | "descartar" | "cancelar">((responder) => {
-      pergunta = { texto: `${alcaArquivo ? nomeArquivo : "Este memorial"} tem mudanças que não foram salvas.`, responder };
+      pergunta = { texto: alcaArquivo ? t('folha.nao_salva.com_nome', { arquivo: nomeArquivo }) : t('folha.nao_salva.sem_nome'), responder };
     });
     pergunta = null;
     if (r === "cancelar") return false;
@@ -534,7 +589,7 @@
       // reauditoria, achado 3: uma edição feita enquanto o Salvar da pergunta gravava não está no arquivo. A troca para,
       // e a edição fica na tela (e na cópia de recuperação)
       if (naoSalva) {
-        situacao = "O memorial mudou enquanto era salvo: a troca foi cancelada para não perder a mudança nova. Salve de novo e repita.";
+        situacao = t('folha.memorial_mudou_enquanto_era_salvo');
         return false;
       }
       return true;
@@ -545,7 +600,7 @@
 
   async function novo() {
     if (!(await podeTrocar())) return;
-    trocarDocumento(folhaNova(folha.papel, folha.orientacao), { alca: null, nome: "sem nome" });
+    trocarDocumento(folhaNova(folha.papel, folha.orientacao), { alca: null, nome: SEM_NOME });
   }
 
   /** Recentes: o arquivo aberto ou salvo vai para o topo da lista, com a alça guardada para reabrir. */
@@ -555,9 +610,9 @@
     try {
       const lida = arquivoParaFolha(await deTexto(texto)); // primeiro lê: se falhar, a folha de agora fica
       if (!(await podeTrocar())) return;
-      trocarDocumento(lida, { alca: null, nome: "sem nome" });
+      trocarDocumento(lida, { alca: null, nome: SEM_NOME });
       situacao = "";
-    } catch (e) { situacao = `Não consegui abrir o modelo: ${textoDoErro(e)}`; }
+    } catch (e) { situacao = t('folha.nao_consegui_abrir_modelo', { e: textoDoErro(e) }); }
   }
 
   function lembrar(alca: any, nome: string) {
@@ -569,8 +624,14 @@
     mostrarRecentes = false;
     const alca = await lerAlca(nome);
     if (alca && (daJanela(alca) || (await alca.requestPermission?.({ mode: "readwrite" }).catch(() => "denied")) !== "denied")) return abrir(alca);
-    situacao = `Não achei ${nome} de novo. Abra pelo Arquivo → Abrir.`;
+    situacao = t('folha.nao_achei_novo_abra_pelo', { nome });
     abrir();
+  }
+
+  /** A folha com que o Windows chamou o programa ("Abrir com"). Se não dá para abrir, a mensagem diz qual e por quê. */
+  async function abrirDoComando(pedida: { caminho?: string; nome?: string; erro?: string } | null) {
+    if (pedida?.erro) situacao = t('folha.nao_consegui_abrir', { e: pedida.erro });
+    else if (daJanela(pedida)) await abrir(pedida);
   }
 
   async function abrir(alcaDada: any = null) {
@@ -591,25 +652,25 @@
       for (let tentativa = 0; ; tentativa++) {
         await filaDeGravacao;
         if (gravacoes === gravacoesAntes) break;
-        if (tentativa >= 3) throw new Error("o arquivo mudou várias vezes durante a abertura; tente de novo");
+        if (tentativa >= 3) throw new Error(t('folha.arquivo_mudou_varias_vezes_durante'));
         gravacoesAntes = gravacoes;
         arquivo = await lerDa(alca);
         ({ folha: lidaDoMotor, resposta } = await deTextoComMarca(new TextDecoder().decode(arquivo.bytes)));
       }
       // auditoria 3, achado 2: uma edição feita durante a releitura não está em arquivo nem na cópia; a troca para
       if (docId !== autorizado.doc || revisao !== autorizado.rev) {
-        situacao = "O memorial mudou enquanto o outro abria: a troca foi cancelada para não perder a mudança nova. Salve e repita.";
+        situacao = t('folha.memorial_mudou_enquanto_outro_abria');
         return;
       }
       const lida = arquivoParaFolha(lidaDoMotor);
-      trocarDocumento({ ...lida, regioes: converterTextosAntigos(lida.regioes) }, // também no arquivo antigo
+      trocarDocumento(converterNaAbertura(lida), // também no arquivo antigo
         { alca, nome: arquivo.nome, somenteLeitura: marcaSomenteLeitura(resposta) });
       lembrar(alca, arquivo.nome);
       situacao = somenteLeitura ?? "";
       avisoAgente = "";
       lerMudancas(arquivo.nome).then((m) => { avisoAgente = avisoAoAbrir(m, arquivo.nome); }).catch(() => {});
     } catch (e) {
-      if (!cancelado(e)) situacao = `Não consegui abrir: ${textoDoErro(e)}`;
+      if (!cancelado(e)) situacao = t('folha.nao_consegui_abrir', { e: textoDoErro(e) });
     }
   }
 
@@ -625,12 +686,13 @@
   }
 
   async function gravarEm(alca: any, docPedido: string) {
+    if (docId === docPedido) confirmarEdicao();
     if (Object.keys(filas).length) await aguardarEntrada(PRAZO_GRAVAR_MS);
     const rev = revisao, doc = docId;
-    if (doc !== docPedido) throw new Error("o memorial mudou antes da gravação"); // outro documento entrou na tela
+    if (doc !== docPedido) throw new Error(t('folha.memorial_mudou_antes_gravacao')); // outro documento entrou na tela
     // aberto só para leitura: a marca vai junto e o motor recusa (nunca regrava a versão mais nova como 1)
     const texto = await paraTexto({ ...folhaParaArquivo(hist.atual), ...(somenteLeitura ? { somente_leitura: true } : {}) });
-    if (doc !== docId) throw new Error("o memorial mudou durante a gravação"); // outro documento entrou na tela
+    if (doc !== docId) throw new Error(t('folha.memorial_mudou_durante_gravacao')); // outro documento entrou na tela
     const nome = await gravarNa(alca, texto);
     gravacoes++;
     lembrar(alca, nome);
@@ -642,16 +704,17 @@
     alcaArquivo = alca;
     revisaoSalva = rev;
     erroSalvar = false;
-    situacao = `Salvo em ${nomeArquivo}.`;
+    situacao = t('folha.salvo', { nomeArquivo });
     await rec.descartar(doc, rev);
   }
 
   /** true quando gravou. */
   async function salvarComo(): Promise<boolean> {
     if (somenteLeitura) { situacao = somenteLeitura; return false; } // arquivo de versão mais nova: não regrava
+    confirmarEdicao(); // o título da folha dá o nome sugerido
     const doc = docId; // O destino e a mensagem pertencem ao documento que abriu a caixa.
     try {
-      const sugerido = `${(folha.titulo || "memorial").replace(/[\\/:*?"<>|]/g, "_")}.mcl`;
+      const sugerido = nomeParaSalvar(folha.titulo, recuperado?.doc === docId ? recuperado.nome : null);
       const alca = await escolherParaSalvar("mcl", sugerido);
       if (!alca) return false;
       await gravarEmSerie(alca, doc);
@@ -659,7 +722,7 @@
     } catch (e) {
       if (doc === docId && !cancelado(e)) {
         erroSalvar = true;
-        mensagemSalvar = situacao = `Não consegui salvar. ${textoDoErro(e)}`;
+        mensagemSalvar = situacao = t('folha.nao_consegui_salvar', { e: textoDoErro(e) });
       }
       return false;
     }
@@ -677,7 +740,7 @@
     } catch (e) {
       if (doc === docId) {
         erroSalvar = true;
-        mensagemSalvar = situacao = `Não consegui salvar. ${textoDoErro(e)}`;
+        mensagemSalvar = situacao = t('folha.nao_consegui_salvar', { e: textoDoErro(e) });
       }
       return false;
     }
@@ -685,6 +748,7 @@
 
   /** A cópia guardada volta como documento novo, sem destino: o primeiro Ctrl+S pede Salvar como (B01). A cópia
    *  continua no disco, com o mesmo documento, até salvar ou descartar. */
+  let recuperado: { doc: string; nome: string } | null = null; // o arquivo de onde veio a cópia: o Salvar sugere o nome dele
   async function recuperar() {
     const c = recuperavel;
     if (!c) return;
@@ -692,14 +756,15 @@
       const lida = arquivoParaFolha(await deTexto(c.texto));
       if (!(await podeTrocar())) return;
       recuperaveis = recuperaveis.slice(1);
-      const nome = c.nome && c.nome !== "sem nome" ? `${c.nome} (recuperado)` : "sem nome (recuperado)";
+      const nome = c.nome && c.nome !== SEM_NOME ? t('folha.nome_recuperado', { nome: c.nome }) : t('folha.sem_nome_recuperado');
       // o documento `antiga` (arquivo único de antes) ganha documento novo: a cópia velha sai
       const doc = c.doc === "antiga" ? undefined : c.doc;
-      trocarDocumento({ ...lida, regioes: converterTextosAntigos(lida.regioes) }, { alca: null, nome, doc });
+      trocarDocumento(converterNaAbertura(lida), { alca: null, nome, doc });
       if (!doc) { revisaoSalva = -1; rec.descartar("antiga", Infinity); guardarCopia(); }
-      situacao = `Memorial recuperado${c.nome && c.nome !== "sem nome" ? ` (era ${c.nome})` : ""}. Use Salvar como para guardar no seu arquivo.`;
+      recuperado = c.nome && c.nome !== SEM_NOME ? { doc: docId, nome: c.nome.replace(t('folha.nome_recuperado', { nome: '' }), '') } : null; // recuperada duas vezes, o nome já trazia a marca
+      situacao = c.nome && c.nome !== SEM_NOME ? t('folha.recuperado.com_nome', { nome: c.nome }) : t('folha.recuperado.sem_nome');
     } catch (e) {
-      situacao = `Não consegui recuperar: ${textoDoErro(e)}`;
+      situacao = t('folha.nao_consegui_recuperar', { e: textoDoErro(e) });
       recuperaveis = recuperaveis.slice(1);
     }
   }
@@ -722,6 +787,7 @@
     try {
       try { await invocar("fechar_pagina", { cuidando: true }); } catch { /* janela antiga: segue o prazo dela */ }
       for (;;) {
+        confirmarEdicao();
         const rev = revisao;
         falhaDaCopia = "";
         detalheDaCopia = "";
@@ -729,7 +795,7 @@
         if (gravou && revisao === rev) break; // a cópia da última edição está no disco (ou não havia o que guardar)
         if (gravou) continue;                 // edição nova durante a gravação: guarda de novo
         const r = await new Promise<"tentar" | "salvar_como" | "sair" | "ficar">((responder) => {
-          perguntaSair = { texto: falhaDaCopia ? `${falhaDaCopia}.` : "A cópia de recuperação está demorando para gravar.",
+          perguntaSair = { texto: falhaDaCopia ? `${falhaDaCopia}.` : t('folha.copia_recuperacao_demorando_gravar'),
             detalhe: falhaDaCopia ? detalheDaCopia : "", responder };
         });
         perguntaSair = null;
@@ -743,6 +809,88 @@
       try { await invocar("sair"); } catch { /* a janela já fechando */ }
     } finally {
       saindo = false;
+    }
+  }
+
+  /** Exibir → Idioma: guarda a folha inteira na cópia de recuperação (também a salva), guarda a escolha e carrega a página
+   *  de novo; `voltarDoIdioma` a põe de volta. Se algo falha antes disso, a tela e o idioma ficam como estavam. */
+  // a tradução sem revisão de falante nativo avisa até a pessoa fechar, uma vez em cada língua (também quando veio do Windows)
+  const CHAVE_EXPERIMENTAL = "mclivre-aviso-experimental";
+  let avisoExperimental = $state(!!experimental(t.idioma) && globalThis.localStorage?.getItem(CHAVE_EXPERIMENTAL) !== t.idioma);
+  function fecharExperimental() {
+    avisoExperimental = false;
+    try { localStorage.setItem(CHAVE_EXPERIMENTAL, t.idioma); } catch { /* sem armazenamento */ }
+  }
+  let trocandoIdioma = false;
+  let avisoDoIdioma = $state(""); // à parte da situação, que cada conta terminada limpa; sai na próxima edição
+  /** Exibir → Números: a escolha vale ao abrir a página, e a folha volta pelo mesmo caminho da troca de idioma. */
+  const guardarNotacao = (n: Notacao) => localStorage.setItem(CHAVE_NOTACAO, JSON.stringify(n));
+  async function trocarIdioma(id: Idioma, notacao: Notacao | null = null) {
+    if ((id === t.idioma && !notacao) || trocandoIdioma) return;
+    if (noPapel || agenteOcupado || pergunta || perguntaPapel || saindo) { situacao = t('folha.idioma_espere'); return; }
+    trocandoIdioma = true;
+    let copiou = false;
+    try {
+      if (aula) await sairDaAula();
+      confirmarEdicao();
+      soltarFoco();
+      await tick();
+      await aguardarEntrada();
+      await filaDeGravacao;
+      if (!naJanela() && !(await podeTrocar())) return; // no navegador não há cópia de recuperação
+      const comCopia = naJanela() && !somenteLeitura && (folha.regioes.length > 0 || naoSalva || !!alcaArquivo);
+      if (comCopia) { // a conta em andamento seguraria o motor, que escreve a cópia
+        clearTimeout(espera);
+        clearTimeout(esperaRecuperacao);
+        pedido++;
+        cancelarCalculo().catch(() => {});
+      }
+      for (;;) {
+        const rev = revisao;
+        if (comCopia) {
+          const texto = await paraTexto(folhaParaArquivo(hist.atual));
+          await rec.esperar();
+          await gravarRecuperacao(docId, alcaArquivo ? nomeArquivo : "", texto);
+          copiou = true;
+        }
+        if (notacao) guardarNotacao(notacao); else await guardarIdioma(id);
+        if (revisao === rev) break; // uma edição no meio do caminho: guarda de novo
+      }
+      sessionStorage.setItem(CHAVE_VOLTA, escreverVolta({ doc: comCopia ? docId : null, nome: nomeArquivo, alca: alcaArquivo, salva: revisao === revisaoSalva,
+        zoom, grade: mostrarGrade, notacao: !!notacao, rolagem: [window.scrollX, window.scrollY],
+        presos: folha.regioes.flatMap((r) => presosDe(r.id).filter((x) => x.ativo).map((x): PresoNaVolta => [r.id, x.preso.onde, formulaNeutra(x.preso.trecho), x.escrita])) }));
+      location.reload();
+    } catch (e) {
+      if (notacao) { try { guardarNotacao(NOTACAO); } catch { /* sem armazenamento */ } } else guardarIdioma(t.idioma).catch(() => {});
+      if (copiou && !naoSalva) rec.descartar(docId, revisao);
+      agendarCalculo();
+      avisoDoIdioma = t('folha.nao_consegui_trocar_idioma', { e: textoDoErro(e) });
+    } finally { trocandoIdioma = false; }
+  }
+
+  /** A folha de antes da troca de idioma volta à tela, com o arquivo e o estado de salva. Devolve as cópias que ainda se
+   *  oferecem: se a volta falha, a desta folha continua entre elas. */
+  async function voltarDoIdioma(volta: Volta, copias: CopiaGuardada[]): Promise<CopiaGuardada[]> {
+    zoom = volta.zoom;
+    mostrarGrade = volta.grade;
+    const trocado = volta.notacao ? t('folha.notacao_trocada') : t('folha.idioma_trocado', { idioma: idiomasDoMenu(true).find((i) => i.id === t.idioma)!.nome });
+    const copia = volta.doc ? copias.find((c) => c.doc === volta.doc) : undefined;
+    try {
+      if (copia) {
+        const lida = arquivoParaFolha(await deTexto(copia.texto));
+        if (revisao > 0) return copias; // a pessoa já começou outra coisa: a cópia fica na faixa
+        trocarDocumento(lida, { alca: volta.alca, nome: volta.nome, doc: copia.doc });
+        for (const [id, onde, trecho, escrita] of volta.presos ?? []) presosDe(id).push({ preso: { onde, trecho: formulaNaTela(trecho) }, escrita, ativo: true, conteudo: lida.regioes.find((r) => r.id === id)?.conteudo });
+        if (volta.salva) { revisaoSalva = revisao; rec.descartar(copia.doc, revisao); }
+        avisoDoIdioma = trocado;
+        tick().then(() => window.scrollTo(volta.rolagem[0], volta.rolagem[1]));
+      } else if (volta.alca) await abrir(volta.alca); // só para leitura: o arquivo não mudou na tela
+      else if (volta.doc) throw new Error(t('folha.sem_motivo'));
+      else avisoDoIdioma = trocado;
+      return copias.filter((c) => c !== copia);
+    } catch (e) {
+      avisoDoIdioma = t('folha.idioma_folha_nao_voltou', { e: textoDoErro(e) });
+      return copias;
     }
   }
 
@@ -770,6 +918,7 @@
       const resposta = await contaDaTela.calcular(chave, regioes, opcoes);
       if (meu !== pedido || mudouDesde(chave)) return "superado";
       resultados = lerResposta(resposta);
+      if (separarAoAbrir) void separarDepoisDeMedir();
       chaveCalculada = chave;
       erroCalculo = false;
       situacao = ""; // o erro do pedido inteiro (erro_arquivo) já veio como ErroDoMotor (reauditoria, achado 7)
@@ -779,9 +928,9 @@
       // cancelado: a folha e os resultados ficam como estavam (os de antes desta conta); a próxima edição calcula
       erroCalculo = !(e instanceof CalculoCancelado);
       situacao = e instanceof CalculoCancelado
-        ? "Cálculo cancelado. A folha ficou como estava; os resultados mostrados são do cálculo anterior."
+        ? t('folha.calculo_cancelado_folha_ficou_como')
         : e instanceof RegioesDemais ? `${e.message}.`
-        : e instanceof ErroDoMotor ? `Não consegui calcular: ${e.message}.` : String(e);
+        : e instanceof ErroDoMotor ? t('folha.nao_consegui_calcular', { message: e.message }) : String(e);
       regioesDemais = e instanceof RegioesDemais;
       return "erro";
     } finally {
@@ -801,40 +950,22 @@
    *  espera a resposta e a tela pintar; outra edição no meio manda calcular de novo. O motor falhou: lança, e a
    *  saída não sai com o resultado velho. */
   async function calculoEmDia(): Promise<void> {
+    confirmarEdicao();
     if (Object.keys(filas).length) await aguardarEntrada();
     for (let vez = 0; vez < 5; vez++) {
       if (chaveDoCalculo(folha) === chaveCalculada) { await tick(); return; }
       clearTimeout(espera);
       if ((await recalcular()) === "erro") {
         if (regioesDemais) throw new RegioesDemais(); // o aviso diz o limite (prova da rc.1, achado 4)
-        throw new Error(`o cálculo não terminou (${situacao})`);
+        throw new Error(t('folha.nao_calculo_terminou', { situacao }));
       }
     }
-    throw new Error("a folha mudou durante o cálculo; tente de novo");
+    throw new Error(t('folha.folha_mudou_durante_calculo_tente'));
   }
 
-  /** O pedido de cálculo de uma folha (a da tela ou, para o agente, outra). */
+  /** A mesma escrita e opções chegam ao motor com a folha aberta ou salva. */
   function regioesDoCalculo(folha: Folha): any[] {
-    // cada região leva as escolhas dela (casas, notação, substituição, desligada) e o pedido
-    // leva as da folha; sem isso, o quadro de casas gravava no arquivo, mas a tela não mudava o número
-    // a linha de cada seção vai só com a posição, e quem está dentro leva `secao` (o motor calcula o conteúdo no
-    // lugar da linha, aberta ou fechada)
-    const secoes = new Set(folha.regioes.filter((r) => r.tipo === "secao").map((r) => r.id));
-    const naSecao = (r: Regiao) => (r.secao && secoes.has(r.secao) ? { secao: r.secao } : {});
-    const regioes: any[] = folha.regioes.filter((r) => (r.tipo === "formula" || r.tipo === "grafico") && r.conteudo.trim())
-      .map((r) => r.tipo === "grafico"
-        ? { id: r.id, pagina: r.pagina, x: r.x, y: r.y, grafico: r.conteudo, ...opcoesDoPedido(folha, r.id), ...naSecao(r) }
-        : { id: r.id, pagina: r.pagina, x: r.x, y: r.y, latex: r.conteudo, ...opcoesDoPedido(folha, r.id), ...naSecao(r) });
-    for (const r of folha.regioes) if (r.tipo === "secao") regioes.push({ id: r.id, tipo: "secao", pagina: r.pagina, x: r.x, y: r.y });
-    // as fórmulas em linha dos textos, na posição do texto e na ordem em que aparecem (texto.ts)
-    for (const r of folha.regioes) {
-      if (r.tipo !== "texto") continue;
-      formulasDoTexto(r.conteudo).forEach((latex, k) => {
-        if (latex.trim()) regioes.push({ id: idDaFormulaNoTexto(r.id, k + 1), pagina: r.pagina, x: r.x + (k + 1) * PASSO_DA_FORMULA_NO_TEXTO,
-          y: r.y, latex, ...naSecao(r) });
-      });
-    }
-    return regioes;
+    return itensDoMotor(folha, (r) => opcoesDoPedido(folha, r.id));
   }
 
   function pontoMm(e: MouseEvent, pagina: number): [number, number] {
@@ -866,12 +997,23 @@
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   }
 
+  /** Onde fica a linha de texto de cada fórmula à vista, do topo da caixa ao pé das letras (o MathLive marca o pé com uma escora). */
+  function pesDasLinhas(): PesDasLinhas {
+    const k = pxPorMm(), pes: PesDasLinhas = {};
+    for (const r of folha.regioes) {
+      const caixa = r.tipo === "formula" ? document.querySelector(`.pagina .regiao[data-id="${CSS.escape(r.id)}"]`) : null;
+      const escora = caixa?.querySelector("math-field")?.shadowRoot?.querySelector(".ML__strut")?.getBoundingClientRect();
+      if (escora?.height) pes[r.id] = (escora.bottom - caixa!.getBoundingClientRect().top) / k;
+    }
+    return pes;
+  }
+
   /** Clique duplo no vazio: põe o ponto e já abre a fórmula ali. */
   function cliqueDuploNaPagina(e: MouseEvent, pagina: number) {
     if (aula || e.target !== paginas[pagina - 1]) return;
     const [x, y] = pontoMm(e, pagina);
     if (regiaoNoPonto(folha, pagina, x, y)) return;
-    ponto = pontoDeInsercao(folha, pagina, x, y);
+    ponto = pontoDoMouse(folha, pagina, x, y, pesDasLinhas());
     criarNoPonto("formula");
   }
 
@@ -881,7 +1023,9 @@
     // sem ponto, a nova segue a ordem de criação (lugarDaNova, modelo.ts), nunca o último clique já usado
     const ultima = ultimaCriada?.doc === docId ? ultimaCriada.id : null;
     const [pagina, x, y] = lugarDaNova(folha, ponto, editId ? [editId] : selecao, ultima);
-    const [nova, id] = criarRegiao(folha, tipo, pagina, x, y, conteudo ?? (tipo === "grafico" ? GRAFICO_NOVO : ""));
+    const [nova, id] = criarRegiao(folha, tipo, pagina, x, y, conteudo ?? (tipo === "grafico" ? GRAFICO_NOVO : ""),
+      tipo === "formula" ? CAIXA_MINIMA : null, false); // nasce onde o traço pisca, e só ocupa o que já tem escrito
+    if (lugarRuim(nova, [id])) return "";
     aplicar(nova, `conteudo:${id}`); // criar e escrever: um passo só no Desfazer
     ultimaCriada = { doc: docId, id };
     selecao = []; // a região em edição não leva marca de seleção
@@ -893,7 +1037,7 @@
 
   function entrar(id: string, focar: (() => void) | null = null) {
     const r = folha.regioes.find((q) => q.id === id);
-    if (presa(folha, r) || (r?.tipo === "secao" && r.trancada)) { situacao = "Esta seção está trancada. Destranque pelo menu Inserir para editar."; selecao = [id]; return; }
+    if (presa(folha, r) || (r?.tipo === "secao" && r.trancada)) { situacao = t('folha.secao_trancada_destranque_pelo_menu'); selecao = [id]; return; }
     if (trancada && campoDaRegiao(folha, id)?.tipo !== "livre") { situacao = AVISO_TRANCADA; selecao = [id]; return; }
     if (trancada) situacao = "";
     else if (campoDaRegiao(folha, id)?.tipo === "lista") { selecao = [id]; quadroCampo = id; return; } // a fórmula da lista se muda pelas opções
@@ -913,7 +1057,7 @@
     soltarFoco();
     editId = null;
     const r = folha.regioes.find((q) => q.id === id);
-    if (r && !r.conteudo.trim()) { trocarSemEntrada(apagar(folha, [id])); selecao = []; return; }
+    if (r && conteudoVazio(r.conteudo)) { sumirVazia(id); selecao = []; return; }
     selecao = r && !limpar ? [id] : [];
   }
 
@@ -955,6 +1099,31 @@
     arrasto.dy = (e.clientY - arrasto.y0) / k;
   }
 
+  function apagarSelecao() {
+    const nova = apagar(folha, selecao);
+    if (nova === folha) { avisarMudancaDeOrdem(); return; }
+    aplicar(nova);
+    selecao = [];
+  }
+
+  function avisarMudancaDeOrdem() {
+    situacao = t('folha.deslocamento_mudaria_ordem');
+  }
+
+  /** A conta ficaria no meio de uma seção, calculada fora da ordem em que aparece? A folha não muda, e a mensagem diz o que fazer. */
+  function lugarRuim(nova: Folha, ids: string[]): boolean {
+    if (!ids.length || !ids[0]) { avisarMudancaDeOrdem(); return true; }
+    const recusa = t('folha.lugar_no_meio_da_secao'), ruim = foraDaOrdem(folha, nova, comConteudo(nova, ids));
+    if (ruim) situacao = recusa;
+    else if (situacao === recusa) situacao = ""; // achou o lugar: a mensagem já não vale
+    return ruim;
+  }
+
+  function moverRegioes(ids: string[], dx: number, dy: number, chave: string | null = null, encaixe = true) {
+    const nova = mover(folha, ids, dx, dy, encaixe);
+    if (!lugarRuim(nova, ids)) aplicar(nova, chave);
+  }
+
   function soltar() {
     if (retangulo) {
       const { x0, y0, x1, y1, ativo } = retangulo;
@@ -967,7 +1136,7 @@
         const onde = pontoDoClique(x0, y0, paginasNaTela());
         if (onde) {
           ultimoPonto = onde;
-          ponto = pontoDeInsercao(folha, ...onde);
+          ponto = pontoDoMouse(folha, ...onde, pesDasLinhas());
         } else ponto = null; // clique no cinza: só limpa
       }
       return;
@@ -975,7 +1144,7 @@
     if (!arrasto) return;
     const { ids, dx, dy } = arrasto;
     arrasto = null;
-    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) aplicar(mover(folha, ids, dx, dy));
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) moverRegioes(ids, dx, dy);
   }
 
   // Na montagem o MathLive informa também o texto que lhe foi entregue. Teclas, colagem e comandos
@@ -991,7 +1160,44 @@
       }
       return; // uma normalização que chegou depois de uma edição já perdeu a validade
     }
+    // a pessoa começou a apagar: se a linha ficar vazia e sumir, é esta folha que o Desfazer devolve
+    if (conteudo.length < regiao.conteudo.length) { if (!apagando || apagando.id !== id) apagando = { id, doc: docId, folha }; }
+    else apagando = null;
     aplicar(mudarConteudo(folha, id, conteudo), `conteudo:${id}`);
+  }
+  let apagando: { id: string; doc: string; folha: Folha } | null = null;
+
+  /** A região vazia some ao sair dela. O que havia nela vira um passo do Desfazer: antes, o Ctrl+Z não a devolvia, e o seguinte levava a linha de cima. */
+  function sumirVazia(id: string) {
+    const antes = apagando?.id === id && apagando.doc === docId ? apagando.folha : null;
+    apagando = null;
+    if (!antes) { trocarSemEntrada(apagar(folha, [id])); return; }
+    const sem = apagar(folha, [id]);
+    trocarSemEntrada(antes);
+    hist.cortar();
+    aplicar(sem);
+  }
+
+  /** `5 m` com m definido acima: a conta usa a variável. O que a tela diz está em unidadeSemColchete.ts. */
+  const comUnidade = (b: any): string | null => (b?.valor ? `${b.valor}${b.unidade ? ` [${b.unidade}]` : ""}` : null);
+  const lidasAcima = $derived.by(() => {
+    const valores = new Map<string, string | null>(), acima = new Map<string, Map<string, string | null>>();
+    for (const id of ordemDeLeitura(folha)) {
+      const r = folha.regioes.find((q) => q.id === id);
+      if (r?.tipo !== "formula") continue;
+      if (r.conteudo.includes("\\:")) acima.set(id, new Map(valores));
+      const nome = /^\s*(\\Omega|[A-Za-zµμΩ]+)\s*:=/.exec(r.conteudo)?.[1];
+      if (nome) valores.set(nome === "\\Omega" ? "Ω" : nome, comUnidade(resultados[id]));
+    }
+    return acima;
+  });
+  function variavelNoLugarDaUnidade(r: Regiao) {
+    const acima = lidasAcima.get(r.id);
+    const u = acima && resultados[r.id]?.valor ? usouVariavel(r.conteudo, unidadesDoCatalogo, (n) => acima.get(n) ?? null) : null;
+    if (!u) return null;
+    // o catálogo diz a grandeza em português; sem tradução, a frase vai sem ela
+    const grandeza = catalogo.find((c) => c.tipo === "unidade" && c.nome === u.nome)?.descricao ?? "", unidade = doMotor(grandeza);
+    return t(unidade && (t.idioma === "pt-BR" || unidade !== grandeza) ? 'regiao.usou_variavel' : 'regiao.usou_variavel_sem_grandeza', { nome: u.nome, valor: linearNaTela(u.valor), unidade, certo: linearNaTela(`${u.numero} [${u.nome}]`) });
   }
 
   /** o que o aluno escreveu no campo livre (campos.ts, porNoCampo). */
@@ -1009,10 +1215,15 @@
   /** Prova 14j: a folha emprestada do PDF do agente (pdfDe) é medida na tela antes de imprimir, sem Desfazer. */
   let medirEmprestada = false;
   function medida(id: string, w: number, h: number, podeEncolher = true) {
-    if (medirEmprestada) { folha = medir(folha, id, w, h, podeEncolher); return; }
+    // a tabela e a matriz que chegam no pé da página passam para a seguinte; a conta que se está digitando fica onde está
+    const passar = (f: Folha) => (id !== editId && ((resultados[id] as any)?.tabela || (resultados[id] as any)?.dimensao) ? passarDaPagina(f, id) : f);
+    if (medirEmprestada) { folha = passar(medir(folha, id, w, h, podeEncolher)); return; }
     if (noPapel) return; // a folha do papel é uma cópia: medir nela mexeria no Desfazer
-    const nova = medir(folha, id, w, h, podeEncolher);
-    if (nova !== folha) trocarSemEntrada(nova);
+    const nova = passar(medir(folha, id, w, h, podeEncolher));
+    if (nova === folha) return;
+    const antes = folha;
+    trocarSemEntrada(nova);
+    if (ponto) ponto = pontoDepoisDaMedida(antes, folha, ponto); // a linha seguinte não nasce por cima do que cresceu
   }
 
   /** a fórmula que é só palavras vira região de texto, no mesmo lugar; quem digitava segue digitando. */
@@ -1020,7 +1231,9 @@
     convertendo = id;
     ac = null;
     semFila(id);
-    aplicar(mudarTipo(folha, id, "texto", texto));
+    const nova = mudarTipo(folha, id, "texto", texto);
+    if (nova === folha) { voltas++; avisarMudancaDeOrdem(); convertendo = null; return; }
+    aplicar(nova);
     continuar = seguir === null ? null : { id, texto: seguir };
     editId = seguir === null ? null : id;
     setTimeout(() => { convertendo = null; continuar = null; }, 300);
@@ -1037,7 +1250,7 @@
     if (filas[id] instanceof FilaFormula && filas[id].passos.length) return; // consumir antes de descartar uma região vazia
     semFila(id);
     const r = folha.regioes.find((q) => q.id === id);
-    if (r && !r.conteudo.trim()) trocarSemEntrada(apagar(folha, [id])); // região vazia some ao sair dela
+    if (r && conteudoVazio(r.conteudo)) sumirVazia(id);
   }
 
   /** O foco está num editor de fórmula de uma região que NÃO está em edição (o MathLive às vezes segura o foco
@@ -1072,7 +1285,7 @@
     if (trancada && destino.caso !== "a") { situacao = AVISO_TRANCADA; return true; }
     situacao = "";
     if (destino.caso === "a") {
-      campo.executeCommand(["insert", latex, { selectionMode: "placeholder" }]);
+      campo.executeCommand(["insert", formulaNaTela(latex), { selectionMode: "placeholder" }]);
       campo.focus(); // sem isto, a tecla seguinte ao clique num botão se perdia
       campo.dispatchEvent(new Event("input", { bubbles: true, composed: true })); // guarda a mudança
     } else if (destino.caso === "c") {
@@ -1090,7 +1303,7 @@
   function setaNaFormula(): boolean {
     const mf = (document.activeElement as any)?.tagName === "MATH-FIELD" ? document.activeElement as any
       : (ultimoCampo?.isConnected ? ultimoCampo : null);
-    if (!mf || !mf.closest?.(".regiao")) { situacao = "Escolha uma fórmula (clique nela) para pôr o →."; return true; }
+    if (!mf || !mf.closest?.(".regiao")) { situacao = t('folha.escolha_formula_clique_nela'); return true; }
     mf.focus();
     teclaNaFormula({
       executeCommand: (c) => mf.executeCommand(c),
@@ -1104,7 +1317,7 @@
   /** alinha as regiões selecionadas (um passo só no Desfazer). */
   function alinharSelecao(modo: ModoAlinhar): boolean {
     const minimo = modo.startsWith("distribuir") ? 3 : 2;
-    if (selecao.length < minimo) { situacao = `Selecione ${minimo} regiões ou mais (Ctrl+clique ou arraste um retângulo).`; return true; }
+    if (selecao.length < minimo) { situacao = t('folha.selecione_regioes_ctrl_clique_arraste', { minimo }); return true; }
     const nova = alinhar(folha, [...selecao], modo);
     if (nova !== folha) aplicar(nova);
     situacao = "";
@@ -1131,6 +1344,7 @@
     const existe = new Set(folha.regioes.map((r) => r.id));
     selecao = selecao.filter((id) => existe.has(id));
     if (editId && !existe.has(editId)) editId = null;
+    for (const id of Object.keys(filas)) if (!existe.has(id)) semFila(id); // a linha deixou de existir: ninguém mais vai receber as teclas dela
     const nome = (f: Folha, id: string) => partes(f.regioes.find((r) => r.id === id)?.conteudo ?? "")?.nome;
     unidadesDoAluno = folhaTrancada(antes) === folhaTrancada(folha) ? unidadesDoAluno.filter((id) => nome(antes, id) && nome(antes, id) === nome(folha, id)) : [];
     voltas++;
@@ -1153,7 +1367,7 @@
    *  uma vez só e amplia a folha. Nada disso entra no Desfazer nem no arquivo. */
   function entrarNaAula() {
     if (aula) return;
-    if (pergunta) { situacao = "Responda a pergunta antes de entrar na aula."; return; }
+    if (pergunta) { situacao = t('folha.responda_pergunta_antes_entrar_aula'); return; }
     const lugar = lugarDe(folha, editId, selecao);
     retornoAula = guardarRetorno({ estilo, zoom, rolagem: [window.scrollX, window.scrollY], selecao, editId, lugar }, retornoAula);
     soltarFoco();
@@ -1217,7 +1431,7 @@
       const res = lerResposta(await calcular(regioes, opcoes));
       if (aula) { resultadosAula = res; chaveAula = chave; }
     } catch (e) {
-      situacao = `Não consegui mostrar a substituição: ${textoDoErro(e)}`;
+      situacao = t('folha.nao_consegui_mostrar_substituicao', { e: textoDoErro(e) });
     }
   }
 
@@ -1232,6 +1446,10 @@
   function executar(id: string): boolean {
     if (aula && SAEM_DA_AULA_ANTES.has(id)) { sairDaAula().then(() => executar(id)); return true; }
     if (trancada && PARADOS_NA_TRAVA.has(id)) { situacao = AVISO_TRANCADA; return true; }
+    const outroIdioma = idiomaDoComando(id);
+    if (outroIdioma) { trocarIdioma(outroIdioma); return true; }
+    const notacao = notacaoDoComando(id);
+    if (notacao) { if (notacao.decimal !== NOTACAO.decimal || notacao.milhar !== NOTACAO.milhar) trocarIdioma(t.idioma, notacao); return true; }
     switch (id) {
       case "novo": case "fechar": novo(); return true;
       case "abrir": abrir(); return true;
@@ -1248,14 +1466,17 @@
       case "copiar": case "recortar":
         if (!selecao.length) return false;
         guardadas = copiar(folha, selecao);
+        presosGuardados = guardadas.map((r) => copiarAnotados(presosDe(r.id)));
         saiuDepoisDeCopiar = false;
-        if (id === "recortar") { aplicar(apagar(folha, selecao)); selecao = []; }
+        if (id === "recortar") apagarSelecao();
         return true;
       case "colar": {
         if (!guardadas.length) return false;
         const [pg, px, py] = ponto ?? ultimoPonto; // cola no ponto de inserção, mantendo as posições relativas
         const [nova, ids] = colar(folha, guardadas, pg, px, py);
+        if (lugarRuim(nova, ids)) return true;
         aplicar(nova);
+        ids.forEach((novo, k) => presosDe(novo).push(...copiarAnotados(presosGuardados[k]))); // a conta presa continua presa na linha colada, e o aviso vai junto
         selecao = ids;
         return true;
       }
@@ -1263,7 +1484,7 @@
       case "selecionar_tudo": selecao = visiveis.map((r) => r.id); return true;
       case "apagar":
         if (!selecao.length) return false;
-        aplicar(apagar(folha, selecao)); selecao = []; return true;
+        apagarSelecao(); return true;
       case "alinhar_esquerda": return alinharSelecao("esquerda");
       case "alinhar_direita": return alinharSelecao("direita");
       case "alinhar_topo": return alinharSelecao("topo");
@@ -1282,14 +1503,14 @@
       case "inserir_secao": inserirSecao(); return true;
       case "trancar_secao": {
         const sid = secaoEscolhida();
-        if (!sid) { situacao = "Escolha uma seção (clique na linha dela) para trancar ou destrancar."; return true; }
+        if (!sid) { situacao = t('folha.escolha_secao_clique_linha_dela'); return true; }
         aplicar(trancarSecao(folha, sid));
         situacao = "";
         return true;
       }
       case "campo_aluno": {
         const alvo = editId ?? (selecao.length === 1 ? selecao[0] : null), r = folha.regioes.find((q) => q.id === alvo);
-        if (r?.tipo !== "formula" || !partes(r.conteudo)) { situacao = "Escolha uma definição, como m := 2 [kg], para virar campo do aluno."; return true; }
+        if (r?.tipo !== "formula" || !partes(r.conteudo)) { situacao = t('folha.escolha_definicao_como_2_kg'); return true; }
         soltarFoco();
         editId = null;
         selecao = [r.id];
@@ -1297,7 +1518,7 @@
         return true;
       }
       case "so_campos": {
-        if (!trancada && !folha.regioes.some((r) => campoDaRegiao(folha, r.id))) { situacao = "Marque antes ao menos um campo, em Inserir → Campo do aluno."; return true; }
+        if (!trancada && !folha.regioes.some((r) => campoDaRegiao(folha, r.id))) { situacao = t('folha.marque_antes_menos_campo_inserir'); return true; }
         soltarFoco();
         editId = null;
         selecao = [];
@@ -1307,8 +1528,8 @@
         situacao = "";
         return true;
       }
-      case "mostrar_substituicao": return mudarAsEscolhidas(["formula"], alternarSubstituir, "Escolha uma fórmula para mostrar a substituição.");
-      case "desligar_regiao": return mudarAsEscolhidas(["formula", "grafico"], alternarDesligada, "Escolha uma fórmula ou um gráfico para ligar ou desligar o cálculo.");
+      case "mostrar_substituicao": return mudarAsEscolhidas(["formula"], alternarSubstituir, t('folha.escolha_formula_mostrar_substituicao'));
+      case "desligar_regiao": return mudarAsEscolhidas(["formula", "grafico"], alternarDesligada, t('folha.escolha_formula_grafico_ligar_desligar'));
       case "fracao": return naFormula("\\frac{#@}{#?}");
       case "potencia": return naFormula("#@^{#?}");
       case "subscrito": return naFormula("#@_{#?}");
@@ -1359,7 +1580,7 @@
         const e = estiloDoComando(id)!;
         estilo = e;
         try { localStorage.setItem(CHAVE_ESTILO, e); } catch { /* sem armazenamento */ }
-        situacao = `Estilo da interface: ${NOME_DO_ESTILO[e]}. A folha não mudou.`;
+        situacao = t('folha.estilo_interface_folha_mudou', { e: NOME_DO_ESTILO[e] });
         return true;
       }
       case "compactas": compactas = !compactas; return true;
@@ -1368,7 +1589,7 @@
       case "funcoes": ajuda = "funcoes"; return true;
       case "versao_nova": informacao = null; mostrarVersao = true; return true;
       case "relatar":
-        abrirPagina(ISSUES).catch((e) => { situacao = `Não consegui abrir a página: ${textoDoErro(e)}`; });
+        abrirPagina(ISSUES).catch((e) => { situacao = t('folha.nao_consegui_abrir_pagina', { e: textoDoErro(e) }); });
         return true;
       case "licencas": informacao = "licencas"; return true;
       case "sobre": informacao = "sobre"; return true;
@@ -1392,7 +1613,8 @@
     const onde = ponto ?? (alvo ? linhaAbaixo(folha, alvo) : null) ?? ultimoPonto;
     soltarFoco();
     editId = null;
-    const [nova] = inserirQuebra(folha, onde[0], onde[2]);
+    const [nova, id] = inserirQuebra(folha, onde[0], onde[2]);
+    if (!id) { avisarMudancaDeOrdem(); return; }
     aplicar(nova);
     selecao = [];
     ponto = pontoDeInsercao(folha, onde[0] + 1, folha.margem, folha.margem);
@@ -1416,15 +1638,26 @@
     soltarFoco();
     editId = null;
     const [nova, sid] = criarSecao(folha, ids, ponto ?? ultimoPonto);
+    if (!sid) { situacao = t('folha.secao_mudaria_a_ordem'); return; }
     aplicar(nova);
     selecao = [sid];
     ponto = null;
     situacao = "";
   }
 
-  function alternar(sid: string) {
+  async function alternar(sid: string) {
+    // A seção fechada desmonta os editores. A última tecla precisa entrar
+    // no documento antes de a região que receberia a fila desaparecer.
+    const doc = docId;
+    if (Object.values(filas).some(f => f.passos.length)) {
+      try { await aguardarEntrada(); } catch { return; }
+      if (doc !== docId || !folha.regioes.some(r => r.id === sid && r.tipo === "secao")) return;
+    }
     soltarFoco();
-    if (editId && conteudoDaSecao(folha, sid).some((r) => r.id === editId)) editId = null;
+    for (const r of conteudoDaSecao(folha, sid)) {
+      if (editId === r.id) editId = null;
+      semFila(r.id);
+    }
     aplicar(alternarSecao(folha, sid), null, true);
     selecao = selecao.filter((id) => !escondidas(folha).has(id));
   }
@@ -1458,6 +1691,17 @@
     perguntaPapel = null;
     return resposta;
   }
+  /** A linha da tabela e o que há acima dela, medidos na tela (tabelaPaginas.ts). */
+  function medidaDaTabela(id: string, linhas: number): MedidaDaTabela | undefined {
+    const el = [...document.querySelectorAll<HTMLElement>(".pagina .regiao")].find((e) => e.dataset.id === id), rolo = el?.querySelector<HTMLElement>(".resultado.tabela .rolo"), k = pxPorMm();
+    const campo = rolo?.querySelector("math-field")?.getBoundingClientRect(), b = resultados[id] as any;
+    if (!el || !rolo || !campo?.height || !(k > 0)) return undefined;
+    const reticencias = desenhoDoResultado(b, "", tabelaToda(folha, id)).escondidas > 0 ? 1 : 0, valores = linhas + reticencias;
+    // o editor não diz a altura de cada linha: a distância entre os topos delas, na primeira coluna
+    const topos = [...(rolo.querySelector("math-field")?.shadowRoot?.querySelector('[class*="col-align"] .ML__vlist')?.children ?? [])].slice(1, linhas + 1).map((e) => e.getBoundingClientRect().top); // sem a linha dos três pontinhos, mais alta
+    const linha = Math.max(0, ...topos.slice(1).map((y, i) => y - topos[i])) / k || campo.height / k / (valores + 1);
+    return { linha, titulo: Math.max(linha, (campo.height / k) - valores * linha) + 1.5, acima: Math.max(0, (rolo.getBoundingClientRect().top - el.getBoundingClientRect().top) / k), embaixo: !!el.querySelector(".linha-formula.embaixo") };
+  }
   async function comoNoPapel<T>(fazer: () => Promise<T> | T): Promise<T> {
     const antes = folha;
     const papel = comSecoesDaEscolha();
@@ -1465,7 +1709,7 @@
     // falta para a 1.0: a tabela da faixa que passa do fim da página continua na seguinte (tabelaPaginas.ts)
     const linhas: Record<string, number> = {};
     for (const r of papel.regioes) if (r.tipo === "formula") linhas[r.id] = linhasDaTabela(resultados[r.id] as any, tabelaToda(papel, r.id));
-    const partida = partirTabelas(papel, linhas);
+    const partida = partirTabelas(papel, linhas, Object.fromEntries(Object.entries(linhas).filter(([, n]) => n > 0).map(([id, n]) => [id, medidaDaTabela(id, n)])));
     const jaNoPapel = noPapel; // o PDF do agente (pdfDe) já trocou a folha: ao voltar, continua no papel
     noPapel = true;
     imprimindo = true;
@@ -1475,6 +1719,7 @@
     try {
       await tick();
       await document.fonts.ready;
+      await desenhado();
       return await ajustarFormulasNoPapel(paginas.slice(0, impressas), fazer, { lateral: folha.margem / largura, base: folha.margem / altura });
     } finally {
       if (classe) document.documentElement.classList.remove(classe);
@@ -1514,13 +1759,13 @@
 
   /** barra montada do catálogo: dicas e nomes que a barra diz de outro jeito, e o que não tira o foco da fórmula. */
   const DICA_DA_BARRA: Record<string, string> = {
-    inserir_imagem: "Imagem (Ctrl+I, ou cole, ou arraste para a página)",
-    constantes: "Constantes, por área",
-    paleta: "Paleta: operadores, funções, unidades e constantes (Ctrl+Shift+P)",
-    distribuir_v: "Distribuir na vertical (3 ou mais)", distribuir_h: "Distribuir na horizontal (3 ou mais)",
-    exportar_pdf: "Exportar PDF (Ctrl+Shift+E)", projetor: "Modo aula: a folha ampliada, por seções (Esc sai)",
+    inserir_imagem: t('folha.imagem_ctrl_cole_arraste_pagina'),
+    constantes: t('folha.constantes_area'),
+    paleta: t('folha.paleta_operadores_funcoes_unidades_constantes'),
+    distribuir_v: t('folha.distribuir_vertical_3'), distribuir_h: t('folha.distribuir_horizontal_3'),
+    exportar_pdf: t('folha.exportar_pdf_ctrl_shift'), projetor: t('folha.modo_aula_folha_ampliada_secoes'),
   };
-  const NOME_NA_BARRA: Record<string, string> = { exportar_pdf: "PDF", projetor: "Modo aula", inserir_formula: "Fórmula", paleta: "Paleta" };
+  const NOME_NA_BARRA: Record<string, string> = { exportar_pdf: "PDF", projetor: t('folha.modo_aula'), inserir_formula: t('folha.formula'), paleta: t('folha.paleta') };
   const SEM_TIRAR_O_FOCO = new Set(["constantes", "paleta", "recalcular", "alinhar_esquerda", "alinhar_direita", "alinhar_topo",
     "alinhar_base", "centralizar_h", "centralizar_v", "distribuir_v", "distribuir_h"]);
   /** o botão da barra desligado agora (Salvar só para leitura, Desfazer sem passo, Distribuir com menos de três) */
@@ -1533,6 +1778,16 @@
 
   const SETAS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
+  function aoReceberFoco(e: FocusEvent) {
+    const alvo = e.target as HTMLElement | null;
+    if (alvo?.tagName === "MATH-FIELD") ultimoCampo = alvo;
+    // Ao abrir a matriz pelo atalho, menu ou fila, Esc, Tab e as setas já são do quadro.
+    if ((ac || listaPedida) && alvo?.closest?.(".quadro-matriz")) {
+      ac = null;
+      listaPedida = null;
+    }
+  }
+
   /** a cada letra digitada numa fórmula, a lista do que combina (já na primeira letra). */
   function digitouNaFormula(e: Event) {
     const mf = e.target as any;
@@ -1542,69 +1797,103 @@
     if (idTexto && !campoDaRegiao(folha, idTexto) && folha.regioes.some((r) => r.id === idTexto && r.tipo === "formula")) {
       const v = String(mf.value ?? "");
       const palavra = palavraComEspaco(v);
-      const frase = palavra ? null : textoDaFormula(v);
+      const lida = palavra ? null : textoDaFormula(v), frase = lida && /^\d+ \S+$/.test(lida) && !/(\\:|\\,|\\;|\\ |~)$/.test(v) ? null : lida; // 2 sq ainda pode ser 2 sqrt(9)
       if (palavra || frase) {
         virarTexto(idTexto, (palavra ?? frase)!, palavra || /(\\:|\\,|\\;|\\ |~)$/.test(v) ? " " : "");
         return;
       }
     }
+    if (document.activeElement !== mf) { ac = null; return; } // o Enter já terminou a linha: a lista aberta ali recebia o clique seguinte e punha tan() na conta
     mostrarLista(mf, ac?.campo === mf && ac.modo === "funcoes" ? "funcoes" : "normal");
   }
+
+  /** O que está escrito antes do cursor; se o editor reclamar, nada. */
+  function textoAntes(mf: any): string {
+    try { return textoAntesDoCursor(mf); } catch { return ""; }
+  }
+  const lugarDoCursor = (mf: any): string => JSON.stringify(mf.selection?.ranges ?? mf.position);
 
   /** abre (ou atualiza) a lista do autocompletar na fórmula; Ctrl+E e Ctrl+Espaço chegam pelo evento
    *  `mclivre-lista` do editor (MathField.svelte). */
   function mostrarLista(mf: any, modo: ModoLista) {
     let antes = "";
-    try { antes = mf.getValue(0, mf.position, "latex"); } catch { ac = null; return; }
+    try { antes = textoAntesDoCursor(mf); } catch { ac = null; return; }
+    if (mf._mathfield?.model?.selectionIsCollapsed === false) { ac = null; return; }
     const palavra = palavraAntesDoCursor(antes);
     const id = (mf.closest(".regiao") as HTMLElement).dataset.id ?? null;
     const valores: Record<string, string | null | undefined> = {};
     for (const [k, b] of Object.entries(resultados)) valores[k] = b.valor_latex;
-    const itens = itensDaLista([...variaveisDaFolha(folha.regioes, valores, id, resultados), ...funcoesDaFolha(folha.regioes, id), ...catalogo], palavra, modo);
+    const argumentos = argumentosDaLinha(formulaNeutra(String(mf.value ?? ""))), daLinha = new Set(argumentos.map((a) => a.nome));
+    const inteira = palavra + fimDoNome(mf).resto;
+    const busca = palavra && unidadeInteira(inteira) ? inteira : palavra;
+    const itens = itensDaLista([...argumentos, ...[...variaveisDaFolha(folha.regioes, valores, id, resultados), ...funcoesDaFolha(folha.regioes, id)].filter((i) => !daLinha.has(i.nome)), ...catalogo.map(sugestaoNaTela)], busca, modo, fimDaUnidade(mf) !== null, aposNumero(antes, palavra, mf));
     if (!itens.length) { ac = null; return; }
     const caixa = mf.getBoundingClientRect();
     const p = (mf.caretPoint as { x: number; y: number } | null) ?? { x: caixa.left, y: caixa.bottom };
-    ac = { itens, indice: 0, x: p.x, y: Math.max(p.y, caixa.bottom) + 4, palavra, campo: mf, modo };
+    ac = { itens, indice: 0, x: p.x, y: Math.max(p.y, caixa.bottom) + 4, palavra, campo: mf, lugar: lugarDoCursor(mf), modo, andou: false };
   }
 
   function pedidoDeLista(e: Event) {
     const mf = e.target as any;
     if (mf?.tagName === "MATH-FIELD" && mf.closest?.(".regiao") && !mf.closest(".editor-formula")) {
       const modo = (e as CustomEvent).detail?.modo ?? "tudo";
-      if (estadoDoCatalogo !== "pronto") { listaPedida = { campo: mf, modo }; pedirCatalogo(); }
+      if (estadoDoCatalogo !== "pronto") { listaPedida = { campo: mf, modo, antes: textoAntes(mf) }; pedirCatalogo(); }
       mostrarLista(mf, modo);
     }
   }
 
-  function aceitarSugestao(i: number) {
+  function aceitarSugestao(i: number, automatica = false) {
     if (!ac) return;
-    const { campo, palavra, itens } = ac;
+    const { campo, palavra, itens, lugar } = ac;
     const item = itens[i];
     ac = null;
+    listaPedida = null;
     if (!item || !campo?.isConnected) return;
     campo.focus();
-    for (let k = 0; k < palavra.length; k++) campo.executeCommand("deleteBackward");
-    campo.executeCommand(["insert", item.inserir, { selectionMode: "placeholder" }]);
+    // só troca as letras que a lista viu: com o cursor em outro lugar, um trecho selecionado ou outra palavra antes dele, nada muda
+    if (lugarDoCursor(campo) !== lugar || palavraAntesDoCursor(textoAntes(campo)) !== palavra) return;
+    if (item.tipo === "unidade") {
+      const { fim, resto } = fimDoNome(campo), dentro = fimDaUnidade(campo) !== null;
+      // Uma troca só: não apagar o símbolo letra por letra nem perder o sufixo de k|Pa.
+      const escrito = palavra + resto;
+      const permitido = !automatica || podeCompletar(item, escrito) && (!unidadeInteira(escrito) || item.nome === escrito);
+      if (permitido && (!dentro || item.nome !== palavra + resto && !(automatica && resto))) {
+        campo.selection = { ranges: [[campo.position - palavra.length, fim]] };
+        const texto = dentro ? item.inserir.replace(/^\\left\\lbrack\s*|\s*\\right\\rbrack\s*$/g, "") : item.inserir;
+        campo.executeCommand(["insert", texto, { selectionMode: "after" }]);
+      }
+      if (dentro) campo.dispatchEvent(new Event("mclivre-sair-unidade"));
+    } else {
+      const { fim, resto } = fimDoNome(campo);
+      if (automatica && resto) { campo.position = fim; return; }
+      if (resto) campo.position = fim;
+      for (let k = 0; k < palavra.length + resto.length; k++) campo.executeCommand("deleteBackward");
+      campo.executeCommand(["insert", formulaNaTela(item.inserir), { selectionMode: "placeholder" }]);
+    }
     const id = (campo.closest(".regiao") as HTMLElement | null)?.dataset.id;
     if (!id) return;
     // o executeCommand não dispara o "input"; no campo do aluno, o editor tem só o valor, e quem junta o nome e a unidade é a região
     if (campoDaRegiao(folha, id)) { campo.dispatchEvent(new Event("input", { bubbles: true, composed: true })); ac = null; }
-    else mudou(id, semPontoDigitado(campo.value));
+    else mudou(id, valorDoEditor(campo));
   }
 
   function entradaDaFormula(target: EventTarget | null) {
-    if (!editId || pergunta || painelIa || informacao || quadroAberto() || mostrarConstantes || noPapel || aula) return false;
+    if (pergunta || painelIa || informacao || quadroAberto() || mostrarConstantes || noPapel || aula) return false;
     const alvo = target as HTMLElement | null;
-    return alvo === document.body ||
-      (alvo?.tagName === "MATH-FIELD" && alvo.closest<HTMLElement>(".regiao")?.dataset.id === editId);
+    // No intervalo entre linhas o evento pode ainda ter o endereço do campo
+    // que está fechando. Aplicar a mesma decisão no keydown, keypress e paste.
+    return alvo === document.body || (alvo?.tagName === "MATH-FIELD" &&
+      ((!!editId && alvo.closest<HTMLElement>(".regiao")?.dataset.id === editId) ||
+       (alvo === document.activeElement && focoPreso())));
   }
 
   function colarNaEntrada(e: ClipboardEvent) {
     if (!editId || !(filas[editId] instanceof FilaFormula) || !entradaDaFormula(e.target)) return;
-    const texto = e.clipboardData?.getData("text/plain");
+    const texto = textoDaCopia(e.clipboardData);
     if (!texto) return;
     // Guardar os dados do evento, nunca reler o conteúdo da área de transferência mais tarde.
     const fila = filas[editId];
+    presosDe(editId).push(...presosDaCopia(e.clipboardData));
     fila.passos.push({ colar: texto });
     if (fila.passos.length === 1) filas = { ...filas };
     e.preventDefault();
@@ -1633,7 +1922,7 @@
       if (e.isComposing || !entradaDaFormula(e.target)) return;
       const fila = filas[editId];
       if (papelDaTecla(e) !== "normal") return; // o texto chega no keypress (caractereAntes)
-      const passo = operacaoNaEntrada(semAltGr(e), fila.passos.length > 0);
+      const passo = operacaoNaEntrada(semAltGr(e), fila.entregou || fila.passos.length > 0);
       if (passo !== null) fila.passos.push(passo);
       else if (comandoDoAtalho(atalhoDoEvento(e), false) === "matriz") fila.passos.push(MATRIZ_NA_FILA);
       else return; // os demais atalhos continuam com a folha ou com o editor
@@ -1641,7 +1930,16 @@
       if (fila.passos.length === 1) filas = { ...filas };
       e.preventDefault();
       e.stopPropagation();
+      if (passo === "\n" || passo === "\u001b" || e.key === "Tab") fila.entregarFim?.();
       return;
+    }
+    // A região já foi fechada, mas o foco ainda não saiu. Não deixar
+    // o editor antigo engolir o primeiro caractere da próxima entrada.
+    if (!editId && (ponto || selecao.length === 1) && e.target === document.activeElement && focoPreso() &&
+        !e.isComposing && (comAltGr(e) || (!e.ctrlKey && !e.metaKey && !e.altKey)) &&
+        e.key.length === 1 && e.key !== " " && entradaDaFormula(e.target)) {
+      tecla(e);
+      if (e.defaultPrevented) { e.stopPropagation(); return; }
     }
     // retorno de 14/12: com o foco preso num editor fora da edição, Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z são da folha
     if (focoPreso() && (e.ctrlKey || e.metaKey) && !e.altKey && ["z", "y"].includes(e.key.toLowerCase())) {
@@ -1663,20 +1961,44 @@
         return;
       }
     }
-    // com a lista aberta, setas escolhem, Tab/Enter inserem, Esc fecha; espaço e operador fecham sem inserir
+    // O evento da última letra pode chegar antes da atualização da lista. Tab deve usar o campo atual.
+    if (e.key === "Tab" && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey && !ac?.andou) {
+      const mf = document.activeElement as any;
+      if (mf?.tagName === "MATH-FIELD" && mf.closest(".regiao") && !mf.closest(".editor-formula")) {
+        const antes = textoAntes(mf), palavra = palavraAntesDoCursor(antes), { resto } = fimDoNome(mf);
+        const completa = palavra && unidadeInteira(palavra + resto);
+        if (fimDaUnidade(mf) !== null && (completa || resto)) {
+          ac = null; listaPedida = null;
+          return; // o próprio MathField sai do colchete, inclusive sem lista
+        }
+        if (palavra && ac?.campo === mf) mostrarLista(mf, ac.modo);
+        else if (completa && aposNumero(antes, palavra, mf)) {
+          // Sem lista, só antecipar um símbolo completo, nunca uma função ou constante sugerida.
+          mostrarLista(mf, "normal");
+          if (ac?.itens[0]?.tipo !== "unidade") ac = null;
+        }
+      }
+    }
+    // com a lista aberta, setas escolhem, Tab insere, Enter só insere o que se escolheu com a seta, Esc fecha; espaço, operador e seta para o lado fecham sem inserir
     if (ac) {
       const n = ac.itens.length;
       const parar = () => { e.preventDefault(); e.stopPropagation(); };
-      if (e.key === "ArrowDown") { parar(); ac = { ...ac, indice: (ac.indice + 1) % n }; return; }
-      if (e.key === "ArrowUp") { parar(); ac = { ...ac, indice: (ac.indice + n - 1) % n }; return; }
-      if (e.key === "Tab" || e.key === "Enter") { parar(); aceitarSugestao(ac.indice); return; }
-      if (e.key === "Escape") { parar(); ac = null; return; }
-      if (fechaSemInserir(e.key)) ac = null;
+      if (e.key === "Escape") { parar(); ac = null; listaPedida = null; return; }
+      const faz = e.ctrlKey || e.metaKey || e.altKey ? null : teclaNaLista(e.key, ac.andou);
+      if (faz === "descer" || faz === "subir") { parar(); ac = { ...ac, indice: (ac.indice + (faz === "descer" ? 1 : n - 1)) % n, andou: true }; return; }
+      if (faz === "inserir") { parar(); aceitarSugestao(ac.andou ? ac.indice : 0, !ac.andou); return; }
+      if (faz === "fechar") { ac = null; listaPedida = null; } // e a tecla segue o caminho dela: o Enter termina a fórmula
     }
     if (e.key !== "Escape" || painelIa || informacao || quadroAberto()) return;
     if ((e.target as HTMLElement | null)?.closest?.('[role="search"]')) return; // o Esc da barra de Procurar é dela
     if ((e.target as HTMLElement | null)?.closest?.(".quadro-matriz")) return; // o Esc do quadro da matriz é dele
     if (editId || editando()) {
+      // dentro de um expoente, de uma fração ou de uma raiz, o primeiro Esc só sai dali
+      if (document.activeElement?.tagName === "MATH-FIELD" && !document.activeElement.dispatchEvent(new CustomEvent("mclivre-esc", { cancelable: true }))) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
       const id = editId;
       soltarFoco();
       editId = null;
@@ -1698,9 +2020,23 @@
       filas[editId].passos.push(texto);
       if (filas[editId].passos.length === 1) filas = { ...filas };
     } else if (podeComecarNoPonto()) comecarNoPonto(texto);
-    else return;
+    else if (editId || !entradaDaFormula(e.target) || !retomarSelecionada(texto)) return;
     e.preventDefault();
     e.stopPropagation();
+  }
+
+  // Depois do Esc, o texto continua no fim da fórmula. Um espaço sozinho
+  // não inicia a edição. O caractere composto chega inteiro no keypress.
+  function retomarSelecionada(texto: string): boolean {
+    if (selecao.length !== 1 || ponto || mostrarConstantes || texto === " ") return false;
+    const r = folha.regioes.find((q) => q.id === selecao[0]);
+    if (r?.tipo !== "formula") return false;
+    entrar(r.id);
+    if (editId === r.id && filas[r.id] instanceof FilaFormula) {
+      filas[r.id].passos.push(texto);
+      filas = { ...filas };
+    }
+    return true;
   }
 
   function podeComecarNoPonto(): boolean {
@@ -1722,16 +2058,21 @@
     const id = comandoDoAtalho(atalho, editando(), (document.activeElement as HTMLElement | null)?.tagName === "MATH-FIELD");
     // na aula, só os comandos que não mudam a folha (aula.ts, COMANDOS_NA_AULA); o resto não faz nada
     if (aula) { if (id && COMANDOS_NA_AULA.has(id) && executar(id)) e.preventDefault(); return; }
+    if (informacao) { if (id && id !== "copiar" && id !== "selecionar_tudo") e.preventDefault(); return; } // Sobre, Atalhos e Licenças: nada abre por trás; copiar o texto deles, pode
     if (id === "colar" && saiuDepoisDeCopiar) return; // o evento de colar decide (colarImagem)
     if (id && executar(id)) { e.preventDefault(); return; }
     if (editando() || painelIa || informacao || quadroAberto()) return;
     const ctrl = e.ctrlKey || e.metaKey;
+    if ((comAltGr(e) || !ctrl && !e.altKey) && e.key.length === 1 && retomarSelecionada(e.key)) {
+      e.preventDefault();
+      return;
+    }
     // setas movem a seleção ou, sem seleção, o ponto de inserção
     if (e.key in SETAS && !e.altKey) {
       const [sx, sy] = SETAS[e.key];
       const passo = e.shiftKey ? 1 : folha.grade * (ctrl ? 5 : 1);
-      if (selecao.length) aplicar(mover(folha, selecao, sx * passo, sy * passo, !e.shiftKey), "teclado:mover");
-      else if (ponto) ponto = moverPonto(folha, ponto, sx * passo, sy * passo, !e.shiftKey);
+      if (selecao.length) moverRegioes(selecao, sx * passo, sy * passo, "teclado:mover", !e.shiftKey);
+      else if (ponto) ponto = moverPonto(folha, ponto, sx * passo, sy * passo, !e.shiftKey, pesDasLinhas());
       else return;
       e.preventDefault();
       return;
@@ -1761,7 +2102,7 @@
     const el = (document.activeElement as HTMLElement | null)?.closest("[data-id]") as HTMLElement | null;
     const id = el?.dataset.id ?? (selecao.length === 1 ? selecao[0] : null);
     const r = folha.regioes.find((q) => q.id === id);
-    if (!r || r.tipo !== "formula" || !r.conteudo.trim()) { situacao = "Escolha uma fórmula para simplificar."; return; }
+    if (!r || r.tipo !== "formula" || !r.conteudo.trim()) { situacao = t('folha.escolha_formula_simplificar'); return; }
     soltarFoco();
     // Enquanto o motor responde, a pessoa pode editar, desfazer ou trocar de documento.
     const origem = docId, versao = revisao;
@@ -1780,16 +2121,16 @@
   async function exportarPdf() {
     try {
       await calculoEmDia();
-      if (!await podeSairSemMarcas()) { situacao = "PDF cancelado."; return; }
+      if (!await podeSairSemMarcas()) { situacao = t('folha.pdf_cancelado'); return; }
       // o agente pode ter mudado a folha durante a pergunta
       await calculoEmDia();
       const bytes = await comoNoPapel(() => gerarPdf(largura, altura));
-      const alca = await escolherParaSalvar("pdf", nomeDoPdf(folha.titulo, nomeArquivo));
+      const alca = await escolherParaSalvar("pdf", nomeDoPdf(folha.titulo, nomeNaTela(nomeArquivo)));
       if (!alca) return;
       await gravarNa(alca, new Uint8Array(bytes));
-      situacao = "PDF salvo.";
+      situacao = t('folha.pdf_salvo');
     } catch (e) {
-      if (!cancelado(e)) situacao = avisoDeSaida("Não consegui gerar o PDF", e);
+      if (!cancelado(e)) situacao = avisoDeSaida(t('folha.nao_consegui_gerar_pdf'), e);
     }
   }
 
@@ -1826,7 +2167,7 @@
 
   function folhaDoTexto(lida: any): Folha {
     const f = arquivoParaFolha(lida);
-    return { ...f, regioes: converterTextosAntigos(f.regioes) };
+    return converterNaAbertura(f);
   }
 
   /** O PDF de outra folha (`nome`: o arquivo dela, para {titulo} e {arquivo}): troca a folha da tela só durante a
@@ -1834,7 +2175,7 @@
    *  presas; depois volta a folha do documento (a do histórico, nunca uma cópia de antes da espera). Auditoria B06: a
    *  faixa e a trava entram antes da primeira espera, senão uma edição feita enquanto o motor calcula sumia na volta. */
   async function pdfDe(f: Folha, nome: string): Promise<{ bytes: Uint8Array; paginas: number; marcasOcultas: number }> {
-    agenteOcupado = "O agente de IA está gerando um PDF. A sua folha volta em instantes.";
+    agenteOcupado = t('folha.agente_ia_gerando_pdf_sua');
     noPapel = true;
     imprimindo = true; // na aula, a folha emprestada sai com os resultados dela, sem a substituição da aula
     soltarFoco();
@@ -1857,6 +2198,8 @@
         if (folha === medida) break;
       }
       medirEmprestada = false;
+      folha = separarCobertas(folha);
+      await tick();
       // as páginas contadas na folha do papel (com os pedaços da tabela), não na emprestada
       let nPaginas = 0;
       const ocultasNoPapel = marcasForaDoPapel().total;
@@ -1907,10 +2250,6 @@
     try { const c = await lerConfigIa(); agenteNivel4 = c.permitido && c.nivel === 4; } catch { agenteNivel4 = false; }
   }
 
-  function quantas(ids: string[]): string {
-    return ids.length === 1 ? "1 região" : `${ids.length} regiões`;
-  }
-
   async function copiarComoImagem() {
     mostrarImagem = false;
     try {
@@ -1919,13 +2258,13 @@
       const png = await rasterizar(m, ppp);
       if (naJanela()) { // pela janela: o PNG chega intacto, com os ppp (prova no PC)
         const r = await copiarImagemPelaJanela(png);
-        situacao = avisoDaCopia(ppp, r.ppp, quantas(m.regioes));
+        situacao = avisoDaCopia(ppp, r.ppp, m.regioes.length);
         return;
       }
       await navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([png], { type: "image/png" }) })]);
-      situacao = `Imagem copiada: ${quantas(m.regioes)}, ${ppp} ppp. Cole no outro programa.`;
+      situacao = avisoDaCopia(ppp, ppp, m.regioes.length);
     } catch (e) {
-      situacao = avisoDeSaida("Não consegui copiar a imagem", e);
+      situacao = avisoDeSaida(t('folha.nao_consegui_copiar_imagem'), e);
     }
   }
 
@@ -1935,23 +2274,23 @@
       await calculoEmDia();
       const m = imagemAtual(); // retrato tirado antes da caixa de salvar: uma edição enquanto ela está aberta não entra
       const dados = formato === "svg" ? m.svg : await rasterizar(m, ppp);
-      const alca = await escolherParaSalvar(formato, nomeDaImagem(folha.titulo, nomeArquivo, formato));
+      const alca = await escolherParaSalvar(formato, nomeDaImagem(folha.titulo, nomeNaTela(nomeArquivo), formato));
       if (!alca) return;
       await gravarNa(alca, dados);
-      situacao = `Imagem salva: ${quantas(m.regioes)}${formato === "png" ? `, ${ppp} ppp` : ""}.`;
+      situacao = formato === "png" ? t('imagem.salva_png', { n: m.regioes.length, ppp }) : t('imagem.salva_svg', { n: m.regioes.length });
     } catch (e) {
-      if (!cancelado(e)) situacao = avisoDeSaida("Não consegui salvar a imagem", e);
+      if (!cancelado(e)) situacao = avisoDeSaida(t('folha.nao_consegui_salvar_imagem'), e);
     }
   }
 
   async function imprimir() {
     try {
       await calculoEmDia();
-      if (!await podeSairSemMarcas()) { situacao = "Impressão cancelada."; return; }
+      if (!await podeSairSemMarcas()) { situacao = t('folha.impressao_cancelada'); return; }
       await calculoEmDia();
       await comoNoPapel(() => window.print()); // caixa de impressão do Windows
     } catch (e) {
-      situacao = avisoDeSaida("Não consegui imprimir", e);
+      situacao = avisoDeSaida(t('folha.nao_consegui_imprimir'), e);
     }
   }
 
@@ -1959,13 +2298,21 @@
 
   onMount(() => {
     window.addEventListener("wheel", rodinha, { passive: false });
+    const semVigia = vigiarCampos(window, confirmarEdicao); // parou de digitar: o campo aberto também vai para a cópia de recuperação
     window.addEventListener("mclivre-lista", pedidoDeLista);
-    recalcular();
+    const primeiroCalculo = recalcular();
     const invocar = (c: string, a: unknown = undefined): Promise<any> => (globalThis as any).__TAURI_INTERNALS__.invoke(c, a);
     const modo: Promise<boolean> = naJanela() ? invocar("modo_exportar").then((v) => v === true, () => false) : Promise.resolve(false);
     modo.then((v) => {
       soExportar = v;
-      if (!v) lerRecuperacao().then((r) => { recuperaveis = copiasGuardadas(r); }).catch(() => {});
+      if (!v) lerRecuperacao().then(copiasGuardadas, () => [] as CopiaGuardada[]).then(async (copias) => {
+        const volta = pegarVolta(globalThis.sessionStorage); // a página se carregou de novo para trocar o idioma?
+        try { recuperaveis = volta ? await voltarDoIdioma(volta, copias) : copias; } finally { soltarEntrada(); }
+        if (volta || !naJanela()) return;
+        const pedida = await invocar("folha_do_comando").catch(() => null);
+        if (pedida?.erro) await primeiroCalculo; // o fim do cálculo apaga o texto de situação, e o motivo sumiria
+        await abrirDoComando(pedida);
+      });
     });
     // o X da janela (janela/src/main.rs): a janela espera a cópia da última edição antes de fechar
     const aoFechar = () => { sairGuardando(); };
@@ -1984,51 +2331,51 @@
       } catch { /* a janela fechando */ } finally { atendendo = false; }
     }, 400) : undefined;
     lerNivelDoAgente();
-    return () => { clearInterval(vigia); window.removeEventListener("mclivre-fechar", aoFechar); window.removeEventListener("wheel", rodinha); window.removeEventListener("mclivre-lista", pedidoDeLista); };
+    return () => { clearInterval(vigia); semVigia(); window.removeEventListener("mclivre-fechar", aoFechar); window.removeEventListener("wheel", rodinha); window.removeEventListener("mclivre-lista", pedidoDeLista); };
   });
 </script>
 
-<svelte:window bind:innerWidth={larguraJanela} onblur={() => { if (guardadas.length) saiuDepoisDeCopiar = true; }} oninput={digitouNaFormula} onfocusin={(e) => { if ((e.target as HTMLElement)?.tagName === "MATH-FIELD") ultimoCampo = e.target; }}
+<svelte:window bind:innerWidth={larguraJanela} onblur={() => { if (guardadas.length) saiuDepoisDeCopiar = true; }} oninput={digitouNaFormula} onfocusin={aoReceberFoco}
   onpastecapture={colarNaEntrada} onkeydowncapture={teclaAntes} onkeypresscapture={caractereAntes} onkeydown={tecla} onpointermove={moverPonteiro} onpointerup={soltar} onpaste={colarImagem} />
 
 <Menus executar={(id) => { executar(id); }} menus={menusVisiveis}
   marcados={{ grade: mostrarGrade, paleta: paleta.aberta, rotulos_barra: rotulos, projetor, regua, so_campos: trancada, nivel_interface: nivel === "basico", compactas,
-    ...marcasDoEstilo(estilo) }} />
+    ...marcasDoEstilo(estilo), [`idioma_${t.idioma}`]: true, ...marcasDaNotacao() }} />
 {#if aula}
   <!-- Modo aula: sair à vista, etapas pelas seções do autor e a substituição revelada por etapa (só na tela) -->
-  <div class="barra-aula" role="toolbar" aria-label="Modo aula">
-    <button class="sair" onclick={() => sairDaAula()} title="Sair da aula (Esc): volta ao ponto onde estava"><Icone nome="sair-aula" /> Sair da aula</button>
-    <span class="nome-aula">{nomeArquivo}</span>
+  <div class="barra-aula" role="toolbar" aria-label={t('folha.modo_aula')}>
+    <button class="sair" onclick={() => sairDaAula()} title={t('folha.sair_aula_esc_volta_ponto')}><Icone nome="sair-aula" /> {t('folha.sair_aula')}</button>
+    <span class="nome-aula">{nomeNaTela(nomeArquivo)}</span>
     {#if etapasAula.length}
-      <span class="etapas" role="group" aria-label="Etapas da aula">
-        <button onclick={() => irEtapa((aula?.etapa ?? 0) - 1)} disabled={aula.etapa === 0} title="Etapa anterior (seta para a esquerda)"
-          aria-label="Etapa anterior"><Icone nome="anterior" /></button>
-        <span class="etapa" aria-live="polite">{aula.etapa + 1} de {etapasAula.length}: {etapasAula[aula.etapa]?.titulo}</span>
+      <span class="etapas" role="group" aria-label={t('folha.etapas_aula')}>
+        <button onclick={() => irEtapa((aula?.etapa ?? 0) - 1)} disabled={aula.etapa === 0} title={t('folha.etapa_anterior_seta_esquerda')}
+          aria-label={t('folha.etapa_anterior')}><Icone nome="anterior" /></button>
+        <span class="etapa" aria-live="polite">{t('folha.de', { etapa: aula.etapa + 1, n: etapasAula.length, titulo: etapasAula[aula.etapa]?.titulo })}</span>
         <button onclick={() => irEtapa((aula?.etapa ?? 0) + 1)} disabled={aula.etapa >= etapasAula.length - 1}
-          title="Próxima etapa (seta para a direita ou espaço)">Próxima <Icone nome="proxima" /></button>
+          title={t('folha.proxima_etapa_seta_direita_espaco')}>{t('folha.proxima')} <Icone nome="proxima" /></button>
       </span>
     {:else}
-      <span class="etapa">Folha ampliada (a folha não tem seções)</span>
+      <span class="etapa">{t('folha.folha_ampliada_folha_secoes')}</span>
     {/if}
     <button class:ligado={aula.mostrar} aria-pressed={aula.mostrar} onclick={alternarSubstituicaoNaAula}
-      title="Mostra os valores no lugar das variáveis até a etapa atual (S). Só na tela: o arquivo e o Desfazer não mudam.">
-      <Icone nome="substituicao" /> Mostrar substituição</button>
+      title={t('folha.mostra_valores_lugar_variaveis_ate')}>
+      <Icone nome="substituicao" /> {t('folha.mostrar_substituicao')}</button>
   </div>
 {/if}
 {#if painelIa}
   <PainelIA aba={painelIa} arquivoAberto={alcaArquivo ? nomeArquivo : ""} fechar={() => { painelIa = null; lerNivelDoAgente(); }}
-    desfeito={(arq) => { if (arq === nomeArquivo) situacao = "Este memorial mudou no disco: abra de novo para ver a versão desfeita."; }} />
+    desfeito={(arq) => { if (arq === nomeArquivo) situacao = t('folha.memorial_mudou_disco_abra_novo'); }} />
 {/if}
 {#if ac}
   <Autocompletar itens={ac.itens} indice={ac.indice} x={ac.x} y={ac.y}
-    escolher={(i) => { if (ac) ac = { ...ac, indice: i }; }} aceitar={aceitarSugestao} />
+    escolher={(i) => { if (ac && !ac.andou) ac = { ...ac, indice: i }; }} aceitar={aceitarSugestao} />
 {/if}
 {#if mostrarConstantes}
   <QuadroConstantes {constantes} inserir={(latex) => { mostrarConstantes = false; naFormula(latex, true); }}
     fechar={() => (mostrarConstantes = false)} />
 {/if}
 {#if informacao}<Informacao bind:tipo={informacao} fechar={() => (informacao = null)} versaoNova={() => executar("versao_nova")}
-  abrir={(url) => abrirPagina(url).catch((e) => { situacao = `Não consegui abrir a página: ${textoDoErro(e)}`; })} />{/if}
+  abrir={(url) => abrirPagina(url).catch((e) => { situacao = t('folha.nao_consegui_abrir_pagina', { e: textoDoErro(e) }); })} />{/if}
 {#if ajuda}<Ajuda bind:tipo={ajuda} fechar={() => (ajuda = null)} />{/if}
 {#if quadroCasas}
   <QuadroCasas alvo={quadroCasas.alvo}
@@ -2041,7 +2388,7 @@
     fechar={() => (quadroCasas = null)} />
 {/if}
 {#if quadroCampo}
-  <QuadroCampo atual={campoDaRegiao(folha, quadroCampo)} fechar={() => (quadroCampo = null)}
+  <QuadroCampo atual={campoDaRegiao(folha, quadroCampo)} unidades={unidadesDoCatalogo} fechar={() => (quadroCampo = null)}
     aplicar={(campo, emBranco) => { aplicar(marcarCampo(folha, quadroCampo!, campo, emBranco)); unidadesDoAluno = unidadesDoAluno.filter((id) => id !== quadroCampo); quadroCampo = null; }} />
 {/if}
 {#if quadroDados}
@@ -2057,22 +2404,30 @@
 {/if}
 {#if mostrarModelos}<QuadroModelos abrir={abrirModelo} fechar={() => (mostrarModelos = false)} />{/if}
 {#if mostrarVersao}<QuadroVersaoNova fechar={() => (mostrarVersao = false)} />{/if}
+{#if avisoExperimental && !aula}
+  <div class="recuperar" role="status">
+    {t('idioma.experimental')} <button onclick={() => executar("relatar")}>{t('idioma.relatar_erro')}</button>
+    <button onclick={fecharExperimental}>{t('folha.fechar_aviso')}</button>
+  </div>
+{/if}
 {#if avisoAgente}
   <div class="recuperar" role="status">
-    {avisoAgente} <button onclick={() => { painelIa = "mudancas"; avisoAgente = ""; }}>Ver mudanças</button>
-    <button onclick={() => (avisoAgente = "")}>Fechar aviso</button>
+    {avisoAgente} <button onclick={() => { painelIa = "mudancas"; avisoAgente = ""; }}>{t('folha.ver_mudancas')}</button>
+    <button onclick={() => (avisoAgente = "")}>{t('folha.fechar_aviso')}</button>
   </div>
 {/if}
 
 {#if recuperavel}
   <div class="recuperar" role="alert">
-    {recuperavel.nome && recuperavel.nome !== "sem nome" ? `${recuperavel.nome}: há mudanças` : "Há um memorial"} que não {recuperavel.nome && recuperavel.nome !== "sem nome" ? "foram salvas" : "foi salvo"} da última vez{recuperaveis.length > 1 ? ` (mais ${recuperaveis.length - 1} depois deste)` : ""}.
-    <button onclick={recuperar}>Recuperar</button> <button onclick={descartar}>Descartar</button>
+    {recuperavel.nome && recuperavel.nome !== SEM_NOME
+      ? t(recuperaveis.length > 1 ? 'folha.recuperar.com_nome_e_mais' : 'folha.recuperar.com_nome', { nome: recuperavel.nome, n: recuperaveis.length - 1 })
+      : t(recuperaveis.length > 1 ? 'folha.recuperar.sem_nome_e_mais' : 'folha.recuperar.sem_nome', { n: recuperaveis.length - 1 })}
+    <button onclick={recuperar}>{t('folha.recuperar')}</button> <button onclick={descartar}>{t('folha.descartar')}</button>
   </div>
 {/if}
 {#if trancada && !aula}
   <div class="recuperar trancada" role="status" title={NAO_E_SEGURANCA}>
-    <Icone nome="cadeado" tamanho={14} /> Folha para preencher: só os campos mudam. <button onclick={() => executar("so_campos")}>Destrancar</button>
+    <Icone nome="cadeado" tamanho={14} /> {t('folha.folha_preencher_so_campos_mudam')} <button onclick={() => executar("so_campos")}>{t('folha.destrancar')}</button>
   </div>
 {/if}
 {#if somenteLeitura}
@@ -2080,37 +2435,37 @@
 {/if}
 {#if perguntaSair}
   <div class="fundo-quadro" role="presentation">
-    <div class="quadro" role="alertdialog" aria-label="Sair sem a cópia de recuperação">
-      <p>{perguntaSair.texto} Se sair agora, a mudança que não foi salva pode se perder.</p>
-      {#if perguntaSair.detalhe}<details class="detalhe-erro"><summary>Detalhe técnico</summary>{perguntaSair.detalhe}</details>{/if}
+    <div class="quadro" role="alertdialog" aria-label={t('folha.sair_sem_copia_recuperacao')}>
+      <p>{t('folha.sair_agora_mudanca_salva_pode', { texto: perguntaSair.texto })}</p>
+      {#if perguntaSair.detalhe}<details class="detalhe-erro"><summary>{t('folha.detalhe_tecnico')}</summary>{perguntaSair.detalhe}</details>{/if}
       <div class="acoes">
-        <button onclick={() => perguntaSair?.responder("tentar")}>Tentar de novo</button>
-        <button onclick={() => perguntaSair?.responder("salvar_como")}>Salvar como</button>
-        <button onclick={() => perguntaSair?.responder("sair")}>Sair mesmo assim</button>
-        <button onclick={() => perguntaSair?.responder("ficar")}>Não sair</button>
+        <button onclick={() => perguntaSair?.responder("tentar")}>{t('folha.tentar_novo')}</button>
+        <button onclick={() => perguntaSair?.responder("salvar_como")}>{t('folha.salvar_como')}</button>
+        <button onclick={() => perguntaSair?.responder("sair")}>{t('folha.sair_mesmo_assim')}</button>
+        <button onclick={() => perguntaSair?.responder("ficar")}>{t('folha.nao_sair')}</button>
       </div>
     </div>
   </div>
 {/if}
 {#if perguntaPapel}
   <div class="fundo-quadro" role="presentation">
-    <div class="quadro" role="alertdialog" aria-label="Papel sem mensagens">
+    <div class="quadro" role="alertdialog" aria-label={t('folha.papel_sem_mensagens')}>
       <p>{perguntaPapel.texto}</p>
       <div class="acoes">
-        <button onclick={() => perguntaPapel?.responder(true)}>Continuar</button>
-        <button onclick={() => perguntaPapel?.responder(false)}>Cancelar</button>
+        <button onclick={() => perguntaPapel?.responder(true)}>{t('folha.continuar')}</button>
+        <button onclick={() => perguntaPapel?.responder(false)}>{t('folha.cancelar')}</button>
       </div>
     </div>
   </div>
 {/if}
 {#if pergunta}
   <div class="fundo-quadro" role="presentation">
-    <div class="quadro" role="alertdialog" aria-label="Mudanças não salvas">
-      <p>{pergunta.texto} Salvar antes?</p>
+    <div class="quadro" role="alertdialog" aria-label={t('folha.nao_mudancas_salvas')}>
+      <p>{t('folha.salvar_antes', { texto: pergunta.texto })}</p>
       <div class="acoes">
-        <button onclick={() => pergunta?.responder("salvar")}>Salvar</button>
-        <button onclick={() => pergunta?.responder("descartar")}>Não salvar</button>
-        <button onclick={() => pergunta?.responder("cancelar")}>Cancelar</button>
+        <button onclick={() => pergunta?.responder("salvar")}>{t('folha.salvar')}</button>
+        <button onclick={() => pergunta?.responder("descartar")}>{t('folha.nao_salvar')}</button>
+        <button onclick={() => pergunta?.responder("cancelar")}>{t('folha.cancelar')}</button>
       </div>
     </div>
   </div>
@@ -2119,20 +2474,25 @@
 <!-- barra numa linha só, por grupos, montada do catálogo (menus.ts, BARRAS do estilo). Na Clássica, só ícones (os nomes
      voltam em Exibir → Nomes nos botões da barra); na Profissional, o nome e o estado do documento à vista, o PDF
      e o Modo aula na barra, e os grupos com nome sempre que o grupo pede. -->
-<div class="barra" class:com-nomes={rotulos} class:profissional={estilo === "profissional"} role="toolbar" aria-label="Barra de ferramentas">
+<div class="barra" class:com-nomes={rotulos} class:profissional={estilo === "profissional"} role="toolbar" aria-label={t('folha.barra_ferramentas')}>
   {#if estilo === "profissional"}
-    <span class="grupo documento" title={nomeArquivo}>
-      <span class="nome-arquivo">{nomeArquivo}</span>
-      <span class="estado-doc {estadoDoc}" role="status" aria-live="polite"><Icone nome={ICONE_DO_ESTADO[estadoDoc]} tamanho={16} />
-        {ROTULO_DO_ESTADO[estadoDoc]}</span>
+    <span class="grupo documento" title={nomeNaTela(nomeArquivo)}>
+      <span class="nome-arquivo">{nomeNaTela(nomeArquivo)}</span>
+      <span class="lugar-do-estado">
+        <span class="estado-doc {estadoDoc}" role="status" aria-live="polite"><Icone nome={ICONE_DO_ESTADO[estadoDoc]} tamanho={16} />
+          {ROTULO_DO_ESTADO[estadoDoc]}</span>
+        {#each Object.values(ROTULO_DO_ESTADO) as rotulo}
+          <span class="medida-estado" aria-hidden="true">{rotulo}</span>
+        {/each}
+      </span>
     </span>
   {/if}
   {#each BARRAS[estilo] as g (g.id)}
     {#if g.id === "zoom"}
       <span class="grupo zoom" role="group" aria-label={g.rotulo}>
-        <button onclick={() => executar("diminuir")} title="Diminuir (Ctrl+-)" aria-label="Diminuir"><Icone nome="reduzir" /></button>
-        <button class="porcento" title="Tamanho da folha (Ctrl+rodinha muda; clique volta a 100 %)" onclick={() => (zoom = 1)}>{Math.round(zoom * 100)} %</button>
-        <button onclick={() => executar("aumentar")} title="Aumentar (Ctrl+=)" aria-label="Aumentar"><Icone nome="zoom" /></button>
+        <button onclick={() => executar("diminuir")} title={t('folha.diminuir_ctrl')} aria-label={t('folha.diminuir')}><Icone nome="reduzir" /></button>
+        <button class="porcento" title={t('folha.tamanho_folha_ctrl_rodinha_muda')} onclick={() => (zoom = 1)}>{Math.round(zoom * 100)} %</button>
+        <button onclick={() => executar("aumentar")} title={t('folha.aumentar_ctrl')} aria-label={t('folha.aumentar')}><Icone nome="zoom" /></button>
       </span>
     {:else if g.id !== "alinhar" || selecao.length >= 2}
       <span class="grupo" class:com-nomes={g.nomes} role="group" aria-label={g.rotulo}>
@@ -2149,41 +2509,44 @@
     {/if}
   {/each}
 </div>
+<!-- o lugar do texto de situação já fica reservado: a folha não anda quando ele aparece, some ou quebra a linha -->
+<div class="lugar-da-nota">
 {#if calculandoLongo}
-  <div class="nota calculando" role="status">Calculando… <button onclick={cancelarCalculoLongo}
-    title="Para a conta em andamento; a folha fica como estava">Cancelar</button>
+  <div class="nota calculando" role="status">{t('folha.calculando')} <button onclick={cancelarCalculoLongo}
+    title={t('folha.conta_andamento_folha_fica_como')}>{t('folha.cancelar')}</button>
     {#if erroSalvar}<span>{mensagemSalvar}</span>{/if}</div>
-{:else if erroSalvar || situacao}<div class="nota" role="status">{erroSalvar ? mensagemSalvar : situacao}</div>{/if}
+{:else if erroSalvar || situacao || avisoDoIdioma}<div class="nota" role="status">{erroSalvar ? mensagemSalvar : situacao || avisoDoIdioma}</div>{/if}
+</div>
 {#if agenteNivel4 && caminhoAberto}
   <div class="selo-ia" role="status">
     <span class="ponto-ia" class:pausado={agentePausado}></span>
-    {agentePausado ? "Agente de IA pausado" : "Agente de IA pode mexer neste memorial"}
-    <button onclick={() => { agentePausado = !agentePausado; situacao = agentePausado ? "Agente de IA pausado: ele não mexe neste memorial até você retomar." : "Agente de IA retomado."; }}>
-      {agentePausado ? "Retomar" : "Pausar"}</button>
+    {agentePausado ? t('folha.agente_ia_pausado') : t('folha.agente_ia_pode_mexer_neste')}
+    <button onclick={() => { agentePausado = !agentePausado; situacao = agentePausado ? t('folha.agente_ia_pausado_ele_mexe') : t('folha.agente_ia_retomado'); }}>
+      {agentePausado ? t('folha.retomar') : t('folha.pausar')}</button>
   </div>
 {/if}
 {#if agenteOcupado}<div class="agente-ocupado" role="status">{agenteOcupado}</div>{/if}
 
 {#if mostrarImagem}
   <div class="fundo-quadro" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) mostrarImagem = false; }}>
-    <div class="quadro" role="dialog" aria-label="Salvar como imagem">
-      <h3>Salvar como imagem</h3>
-      <label>Resolução
+    <div class="quadro" role="dialog" aria-label={t('folha.salvar_como_imagem')}>
+      <h3>{t('folha.salvar_como_imagem')}</h3>
+      <label>{t('folha.resolucao')}
         <select value={String(ppp)} onchange={(e) => (ppp = Number((e.target as HTMLSelectElement).value) as Ppp)}>
-          <option value="300">300 ppp</option><option value="600">600 ppp</option>
+          <option value="300">{t('folha.300_ppp')}</option><option value="600">{t('folha.600_ppp')}</option>
         </select>
       </label>
-      <label>Fundo
+      <label>{t('folha.fundo')}
         <select value={fundo} onchange={(e) => (fundo = (e.target as HTMLSelectElement).value as Fundo)}>
-          <option value="branco">Branco</option><option value="transparente">Transparente</option>
+          <option value="branco">{t('folha.branco')}</option><option value="transparente">{t('folha.transparente')}</option>
         </select>
       </label>
-      <small>{selecao.length ? `Vai: ${quantas(selecao)} selecionada(s).` : "Vai: a folha toda."}</small>
+      <small>{selecao.length ? t('imagem.vai_selecao', { n: selecao.length }) : t('imagem.vai_folha_toda')}</small>
       <div class="acoes">
-        <button onclick={() => salvarComoImagem("png")}>Salvar PNG</button>
-        <button onclick={() => salvarComoImagem("svg")}>Salvar SVG (vetorial)</button>
-        <button onclick={copiarComoImagem}>Copiar</button>
-        <button onclick={() => (mostrarImagem = false)}>Fechar</button>
+        <button onclick={() => salvarComoImagem("png")}>{t('folha.salvar_png')}</button>
+        <button onclick={() => salvarComoImagem("svg")}>{t('folha.salvar_svg_vetorial')}</button>
+        <button onclick={copiarComoImagem}>{t('folha.copiar')}</button>
+        <button onclick={() => (mostrarImagem = false)}>{t('folha.fechar')}</button>
       </div>
     </div>
   </div>
@@ -2191,36 +2554,36 @@
 
 {#if mostrarPagina}
   <div class="fundo-quadro" role="presentation" onclick={(e) => { if (e.target === e.currentTarget) mostrarPagina = false; }}>
-    <div class="quadro" role="dialog" aria-label="Configurar página">
-      <h3>Configurar página</h3>
-      <label>Papel
+    <div class="quadro" role="dialog" aria-label={t('folha.configurar_pagina')}>
+      <h3>{t('folha.configurar_pagina')}</h3>
+      <label>{t('folha.papel')}
         <select value={folha.papel} onchange={(e) => trocarPapel((e.target as HTMLSelectElement).value as NomePapel, folha.orientacao)}>
-          <option>A4</option><option>Carta</option>
+          <option>A4</option><option value="Carta">{t('folha.carta')}</option>
         </select>
       </label>
-      <label>Orientação
+      <label>{t('folha.orientacao')}
         <select value={folha.orientacao} onchange={(e) => trocarPapel(folha.papel, (e.target as HTMLSelectElement).value as Orientacao)}>
-          <option value="retrato">Retrato</option><option value="paisagem">Paisagem</option>
+          <option value="retrato">{t('folha.retrato')}</option><option value="paisagem">{t('folha.paisagem')}</option>
         </select>
       </label>
       <label class="marcar"><input type="checkbox" checked={folha.empurrar}
-        onchange={(e) => aplicar({ ...folha, empurrar: (e.target as HTMLInputElement).checked })} /> Região que cresce empurra as de baixo</label>
-      <label class="marcar" title="Nas contas com variáveis, mostra também a conta com os valores no lugar: P = V·I = 12 V·2 A = 24 W. Cada fórmula pode escolher o contrário no menu Fórmula.">
+        onchange={(e) => aplicar({ ...folha, empurrar: (e.target as HTMLInputElement).checked })} /> {t('folha.regiao_cresce_empurra_baixo')}</label>
+      <label class="marcar" title={t('folha.contas_variaveis_mostra_tambem_conta')}>
         <input type="checkbox" checked={substituirDaFolha(folha)}
-        onchange={(e) => aplicar(comSubstituirDaFolha(folha, (e.target as HTMLInputElement).checked))} /> Mostrar a substituição nas contas</label>
+        onchange={(e) => aplicar(comSubstituirDaFolha(folha, (e.target as HTMLInputElement).checked))} /> {t('folha.mostrar_substituicao_contas')}</label>
       <QuadroCabecalho valor={cabRod} autor={folha.autor ?? ""}
         mudar={(novo) => aplicar({ ...folha, cabecalhoRodape: novo })} mudarAutor={(a) => aplicar({ ...folha, autor: a })} />
-      <label title="Como as seções saem no PDF e na impressão (a tela não muda)">Seções no PDF e na impressão
+      <label title={t('folha.como_secoes_saem_pdf_impressao')}>{t('folha.secoes_pdf_impressao')}
         <select value={secoesDoPapel() || "tela"} onchange={(e) => aplicar(comSecoesDoPapel(folha, (e.target as HTMLSelectElement).value))}>
-          <option value="tela">Como estão na tela</option><option value="abertas">Todas abertas</option><option value="fechadas">Todas fechadas</option>
+          <option value="tela">{t('folha.como_estao_tela')}</option><option value="abertas">{t('folha.todas_abertas')}</option><option value="fechadas">{t('folha.todas_fechadas')}</option>
         </select>
       </label>
-      <label title="Que selos e avisos das contas saem no papel (a tela mostra sempre todos)">Mensagens no PDF e na impressão
+      <label title={t('folha.selos_avisos_contas_saem_papel')}>{t('folha.mensagens_pdf_impressao')}
         <select value={mensagensDoPapel(folha)} onchange={(e) => aplicar(comMensagensDoPapel(folha, (e.target as HTMLSelectElement).value))}>
           {#each NIVEIS_DE_MENSAGENS as m (m.valor)}<option value={m.valor}>{m.nome}</option>{/each}
         </select>
       </label>
-      <div class="acoes"><button onclick={() => (mostrarPagina = false)}>Fechar</button></div>
+      <div class="acoes"><button onclick={() => (mostrarPagina = false)}>{t('folha.fechar')}</button></div>
     </div>
   </div>
 {/if}
@@ -2253,8 +2616,8 @@
           {@const vazia = faixaVazia(cabRod, q, i + 1)}
           {#if !(edicaoFaixa && edicaoFaixa.pagina === i + 1 && edicaoFaixa.faixa === q)}
             <div class="zona-faixa {q}" class:vazia role="button" tabindex="-1" data-dica={dicaDaFaixa(q)}
-              aria-label={vazia ? dicaDaFaixa(q) : `Editar o ${NOME_FAIXA[q]}`}
-              title={vazia ? undefined : `Clique duas vezes para editar o ${NOME_FAIXA[q]} (botão direito: mais opções)`}
+              aria-label={vazia ? dicaDaFaixa(q) : t(`faixa.editar.${q}`)}
+              title={vazia ? undefined : t(`faixa.clique.${q}`)}
               style="top: {(q === 'cabecalho' ? folha.margem / 2 : altura - folha.margem / 2) - ALTURA_LOGO_MM / 2 - 0.5}mm; height: {ALTURA_LOGO_MM + 1}mm; left: {folha.margem}mm; right: {folha.margem}mm"
               ondblclick={(e) => { e.stopPropagation(); e.preventDefault(); editarFaixa(i + 1, q, lugarNoClique(e)); }}
               oncontextmenu={(e) => { e.preventDefault(); e.stopPropagation(); menuFaixa = { x: e.clientX, y: e.clientY, pagina: i + 1, faixa: q }; }}></div>
@@ -2263,20 +2626,27 @@
       {/if}
       {#each visiveis.filter((r) => r.pagina === i + 1) as r (r.id)}
         <RegiaoFolha {nivel} regiao={r} selecionada={selecao.includes(r.id)} editando={editId === r.id} resultado={resultadoNaTela(pedacos[r.id]?.origem ?? r.id)} {pxPorMm}
-          desligada={regiaoDesligada(folha, pedacos[r.id]?.origem ?? r.id)} pedaco={pedacos[r.id] ?? null}
+          desligada={regiaoDesligada(folha, pedacos[r.id]?.origem ?? r.id)} pedaco={pedacos[r.id] ?? null} noPapel={imprimindo}
           teclaInicial={filas[r.id] instanceof FilaFormula ? filas[r.id] : null}
+          retomarFormula={(id) => {
+            if (id !== editId) return null;
+            if (!(filas[id] instanceof FilaFormula)) filas[id] = new FilaFormula();
+            return filas[id];
+          }}
           continuar={continuar?.id === r.id ? continuar.texto : null}
           inserirAoAbrir={pendente?.id === r.id ? { latex: pendente.latex, fim: pendente.fim } : null}
           inseriu={() => { pendente = null; }}
+          usou={r.tipo === "formula" && editId !== r.id ? variavelNoLugarDaUnidade(r) : null}
           deslocamento={arrasto && arrasto.ids.includes(r.id) ? [arrasto.dx, arrasto.dy] : [0, 0]}
-          consumiu={(id, resto) => {
+          consumiu={(id, resto, semFoco = false) => {
             semFila(id);
             if (editId !== id) { // a edição já tinha passado para outro lugar: só as teclas de antes valem
               const q = folha.regioes.find((x) => x.id === id);
-              if (q && !q.conteudo.trim()) trocarSemEntrada(apagar(folha, [id]));
+              if (q && conteudoVazio(q.conteudo)) trocarSemEntrada(apagar(folha, [id]));
               return;
             }
             if (resto === null) return;
+            if (semFoco) saiu(id); // o editor não tinha o foco para perder: o que se faz ao sair da linha (a vazia some, a frase vira texto) se faz aqui
             if (resto[0] === "\u001b") { sairDaFila(id, resto.slice(1).includes("\u001b")); return; } // houve um Esc
             enterNaFormula(id); // houve um Enter antes de a fórmula abrir
             if (resto.length > 1 && trancada) { // as teclas de depois do Enter são do campo seguinte
@@ -2293,7 +2663,7 @@
           alternarTabela={(id) => aplicar(alternarTabelaToda(folha, id), null, true)}
           dados={r.tipo === "formula" ? vistaDosDados(folha, r.id) : null} alternarDados={(id) => aplicar(alternarDados(folha, id), null, true)}
           {trancada} campoAluno={r.tipo === "formula" ? campoDaRegiao(folha, r.id) : null} escolherOpcao={(id, nome) => aplicar(escolher(folha, id, nome))}
-          {mudouCampo} unidadeDentro={unidadesDoAluno.includes(r.id)} {voltas} />
+          {mudouCampo} unidadeDentro={unidadesDoAluno.includes(r.id)} {voltas} anotados={presosDe(pedacos[r.id]?.origem ?? r.id)} />
       {/each}
       {#if regua}
         {@const fr = faixaNaRegua(folha.regioes, editId ? [editId, ...selecao] : selecao, i + 1)}
@@ -2312,7 +2682,7 @@
         </svg>
       {/if}
       {#if ponto && ponto[0] === i + 1}
-        <div class="ponto" style="left: {ponto[1]}mm; top: {ponto[2]}mm" aria-label="ponto de inserção"></div>
+        <div class="ponto" style="left: {ponto[1]}mm; top: {ponto[2]}mm; --x: {ALGARISMO.x}mm; --alto: {ALGARISMO.topo}mm; --pe: {ALGARISMO.pe}mm" aria-label={t('folha.ponto_insercao')}></div>
       {/if}
 
       {#if i + 1 <= impressas}
@@ -2325,6 +2695,8 @@
             <EdicaoFaixa faixa={q} partes={partesDaFaixa(ed.base, q, ed.primeira)} logo={ed.base.logo} logoLugar={ed.base.logo_lugar}
               primeira={ed.primeira} lugar={ed.lugar} topo={meio - ALTURA_LOGO_MM / 2 - 0.5} margem={folha.margem}
               terminar={terminarFaixa} remover={() => removerDaPagina(ed.pagina, q)} />
+            <!-- no papel a caixa da edição não sai (EdicaoFaixa.svelte), e a faixa vai no lugar dela, com o que está escrito -->
+            {#if imprimindo && fx && !faixaVazia(cabRod, q, i + 1)}{@render faixaDaPagina(fx[q], meio, q)}{/if}
           {:else if fx && !faixaVazia(cabRod, q, i + 1)}
             <!-- cabeçalho e rodapé numa faixa cinza clara na margem (no papel, sem o cinza); vazia, nada -->
             {@render faixaDaPagina(fx[q], meio, q)}
@@ -2347,7 +2719,7 @@
   <!-- o menu do botão direito no cabeçalho e no rodapé -->
   <div class="fundo-menu-faixa" role="presentation" onpointerdown={() => (menuFaixa = null)}
     oncontextmenu={(e) => { e.preventDefault(); menuFaixa = null; }}></div>
-  <div class="menu-faixa" role="menu" aria-label="Menu do {NOME_FAIXA[m.faixa]}" style="left: {m.x}px; top: {m.y}px">
+  <div class="menu-faixa" role="menu" aria-label={t(`faixa.menu.${m.faixa}`)} style="left: {m.x}px; top: {m.y}px">
     {#each menuDaFaixa(m.faixa, faixaVazia(cabRod, m.faixa, m.pagina)) as [acao, rotulo, desligado] (acao)}
       <button type="button" role="menuitem" disabled={desligado} onclick={() => acaoDoMenuFaixa(acao, m)}>{rotulo}</button>
     {/each}
@@ -2382,14 +2754,22 @@
   /* Profissional: o nome do arquivo e o estado do documento (ícone e palavra), à esquerda da barra */
   .barra .documento { gap: .45rem; padding-right: .7rem; max-width: 22rem; }
   .barra .nome-arquivo { font-weight: 600; color: #1f3d30; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .estado-doc { display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; padding: .1rem .45rem; border-radius: 999px;
+  /* Na mesma célula, os rótulos medem a largura máxima no idioma atual. A troca de estado não
+     liga ou desliga a rolagem horizontal da barra, que deslocaria a folha sob o cursor. */
+  .lugar-do-estado { display: grid; justify-items: start; }
+  .lugar-do-estado > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: .25rem; font-size: .8rem; padding: .1rem .45rem; border-radius: 999px;
     border: 1px solid #c4d6cb; background: #eef5f0; color: #2e5e48; white-space: nowrap; }
+  .medida-estado { visibility: hidden; }
+  .medida-estado::before { content: ""; width: 16px; } /* espaço do ícone */
   .estado-doc.pendente { background: #fff6dc; border-color: #e3c977; color: #6b4e0a; }
   .estado-doc.calculando { background: #eef1f5; border-color: #c9d2de; color: #34465e; }
   .estado-doc.erro { background: #fdecea; border-color: #e3a49c; color: #8a2318; }
   .estado-doc.leitura { background: #f3f3f0; border-color: #c9c9c4; color: #4a4a46; }
   .barra .porcento { min-width: 48px; font-variant-numeric: tabular-nums; color: #4a4a46; }
-  .nota { color: #8a5a1a; font-size: .85rem; margin: -.2rem 0 .4rem .3rem; }
+  .lugar-da-nota { position: relative; height: 1.5rem; margin-top: -.3rem; }
+  .nota { color: #8a5a1a; font-size: .85rem; line-height: 1.3; position: absolute; z-index: 30; left: 0; top: 0; max-width: 100%; box-sizing: border-box; padding: 0 .3rem .1rem; border-radius: 4px;
+    background: #f4f4f2; pointer-events: none; }
+  .nota button { pointer-events: auto; }
   .nota.calculando button { font-size: .8rem; margin-left: .3rem; }
   .fundo-quadro { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, .18); display: flex; align-items: flex-start;
     justify-content: center; padding-top: 12vh; }
@@ -2412,11 +2792,12 @@
   .regua text { font: 1.6px "Segoe UI", sans-serif; fill: #5a5a55; text-anchor: middle; }
   .regua .marca { fill: #cfe3d6; }
   @media print { .regua { display: none; } .paginas.com-regua { padding-top: 0; } }
-  /* o ponto de inserção, nosso: um canto em verde-lousa com um traço que pisca */
-  .ponto { position: absolute; width: 3.5mm; height: 4.5mm; border-left: 0.6mm solid #2e5e48; border-top: 0.6mm solid #2e5e48;
-    pointer-events: none; }
-  .ponto::after { content: ""; position: absolute; left: 1.2mm; top: 0.9mm; width: 0.35mm; height: 3.2mm; background: #2e5e48;
+  /* o ponto de inserção, nosso: o traço que pisca fica onde nasce o primeiro algarismo, com a altura dele, e o risco parado marca o pé da linha.
+     A borda é a da região (RegiaoFolha.svelte), para os dois andarem juntos em qualquer zoom; ALGARISMO, em modelo.ts, desconta a borda */
+  .ponto { position: absolute; box-sizing: content-box; border: 1px solid transparent; width: 0; height: 0; pointer-events: none; }
+  .ponto::after { content: ""; position: absolute; left: calc(var(--x) - 0.265mm - 0.1mm); top: calc(var(--alto) - 0.265mm); width: 0.4mm; height: calc(var(--pe) - var(--alto) + 0.1mm); background: #2e5e48;
     animation: piscar 1s steps(1) infinite; }
+  .ponto::before { content: ""; position: absolute; left: calc(var(--x) - 0.265mm - 0.1mm); top: calc(var(--pe) + 0.25mm); width: 3mm; height: 0.35mm; background: #2e5e48; }
   @keyframes piscar { 50% { opacity: 0; } }
   .retangulo { position: fixed; z-index: 30; border: 1px dashed #2e5e48; background: rgba(46, 94, 72, 0.06); pointer-events: none; }
   @media print { .ponto, .retangulo { display: none; } }
@@ -2443,8 +2824,9 @@
   @media print { .area { display: block; } }
   .paginas { display: flex; flex-direction: column; align-items: center; gap: 8mm; }
   .pagina { position: relative; background-color: white; box-shadow: 0 0 2mm rgba(0, 0, 0, .18); cursor: default;
-    background-image: radial-gradient(circle at 0 0, #b9b9b3 0.3mm, transparent 0.35mm);
-    background-size: var(--grade) var(--grade); background-position: var(--margem) var(--margem);
+    /* cada ponto da grade é um lugar do traço: o começo e o pé do primeiro algarismo (ALGARISMO, modelo.ts) */
+    background-image: radial-gradient(circle at center, #c4c4be 0.2mm, transparent 0.25mm);
+    background-size: var(--grade) var(--grade); background-position: calc(var(--margem) + 2.05mm - var(--grade) / 2) calc(var(--margem) + 6.4mm - var(--grade) / 2);
     background-clip: content-box; padding: 0; }
   /* a faixa do cabeçalho e do rodapé (as mesmas medidas do SVG de folha/cabecalho.ts) */
   .faixa-pagina { position: absolute; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2mm;
@@ -2469,7 +2851,7 @@
   .menu-faixa button:hover:not(:disabled) { background: #e7efe9; }
   .menu-faixa button:disabled { opacity: .45; cursor: default; }
   @media print {
-    .barra, .recuperar, .nota, .fundo-quadro, .selo-ia, .agente-ocupado { display: none; }
+    .barra, .recuperar, .nota, .fundo-quadro, .lugar-da-nota, .selo-ia, .agente-ocupado { display: none; }
     .paginas { gap: 0; display: block; zoom: 1 !important; }
     .pagina { box-shadow: none; background-image: none; margin: 0; }
     .pagina + .pagina { break-before: page; }

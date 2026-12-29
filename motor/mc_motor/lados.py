@@ -46,6 +46,32 @@ def sinal(v, longos: int = 0) -> int | None:
     return None
 
 
+def sem_zeros_na_faixa(expressoes, t, a, b) -> bool:
+    """Excluir zero de cada restrição na faixa fechada inteira, sem amostragem."""
+    if not expressoes or len(expressoes) > 16:
+        return False
+    partes = [a, b, *expressoes]
+    if any(not isinstance(v, sp.Expr) or v.has(sp.Float) for v in partes):
+        return False
+    if a.free_symbols or b.free_symbols or sum(sp.count_ops(v) for v in partes) > MAX_NOS:
+        return False
+    iv = MPIntervalContext()
+    iv.dps = CASAS[0]
+    try:
+        feitos = {}
+        lo, hi = _ver(a, iv, feitos).a, _ver(b, iv, feitos).b
+        if not -iv.inf < lo < hi < iv.inf:
+            return False
+        feitos[t] = iv.mpf([lo, hi])
+        for expr in expressoes:
+            faixa = _ver(expr, iv, feitos)
+            if not (-iv.inf < faixa.a and faixa.b < iv.inf and (faixa.a > 0 or faixa.b < 0)):
+                return False
+        return True
+    except (Fora, _Largo, ArithmeticError, ValueError, TypeError, NotImplementedError, RecursionError):
+        return False
+
+
 def _aberto(t, iv):
     """As funções da biblioteca contam com casas de guarda. Este alargamento, bem maior que o último algarismo delas, tira essa confiança da prova."""
     f = iv.mpf(10) ** (5 - iv.dps)

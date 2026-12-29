@@ -8,6 +8,7 @@
 // folha. Acha também o que está dentro de uma seção fechada (falta para a 1.0): a folha abre a seção ao achar
 // (secaoParaAbrir). Funções puras; testes em testes/procurar.test.mjs. A barra é BarraProcurar.svelte.
 import { textoCru } from './textoCru.ts';
+import { formulaNaTela, linearNaTela, graficoNaTela } from '../naTela.ts';
 import type { Folha, Regiao } from './modelo.ts';
 import { lerTexto } from './texto.ts';
 
@@ -36,13 +37,14 @@ export function latexParaTexto(latex: string): string {
 }
 
 export function textoDaRegiao(r: Regiao): string {
-  if (r.tipo === 'formula') return textoCru(r.conteudo) ?? latexParaTexto(r.conteudo);
+  // o que se procura é o que se lê na tela: 4.7 e mean( em inglês
+  if (r.tipo === 'formula') { const cru = textoCru(r.conteudo); return cru !== null ? linearNaTela(cru) : latexParaTexto(formulaNaTela(r.conteudo)); }
   if (r.tipo === 'texto') {
     try {
       return lerTexto(r.conteudo).map((b) => [...(b.trechos ?? []), ...(b.itens ?? []).flat()].map((t) => t.texto).join('')).join('\n');
     } catch { return r.conteudo; }
   }
-  if (r.tipo === 'grafico') return r.conteudo;
+  if (r.tipo === 'grafico') return graficoNaTela(r.conteudo);
   return r.legenda ?? '';
 }
 

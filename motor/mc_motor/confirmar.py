@@ -34,6 +34,7 @@ from functools import lru_cache
 import mpmath
 import sympy as sp
 
+from .mensagens import Molde, diz, juntar, tem
 from . import calculo as C
 from . import dominio as D
 from . import lados
@@ -44,12 +45,12 @@ from . import unidades as U
 NIVEIS = (60, 120, 240, 480)
 ALGARISMOS = 12  # quantos precisam coincidir: os 10 que a folha mostra e dois de guarda, como na integral
 PRAZO = 3.0  # segundos por região. Passou disto, vale a conta do motor, com aviso, se nenhum nível a desmentiu
-SEM_TEMPO = "O tempo acabou antes de conferir este valor."
-VEM_DE_SEM_TEMPO = "O tempo acabou antes de conferir um valor usado nesta conta."
-COINCIDEM = "Um valor desta conta e um número exato coincidem em todos os algarismos conferidos, sem prova de igualdade."
-VEM_DE_COINCIDEM = "Esta conta usa uma resposta em que dois valores coincidem em todos os algarismos conferidos, sem prova de igualdade."
-VEM_DE_RESSALVA = "Esta conta usa uma moda contada sem prova de igualdade."
-VEM_DE_AVISO = "Esta conta usa um valor que saiu com aviso. Veja a linha dele."
+SEM_TEMPO = diz("confirmar.tempo_acabou_antes_conferir_valor", "O tempo acabou antes de conferir este valor.")
+VEM_DE_SEM_TEMPO = diz("confirmar.tempo_acabou_antes_conferir_valor_2", "O tempo acabou antes de conferir um valor usado nesta conta.")
+COINCIDEM = diz("confirmar.valor_desta_conta_numero_exato", "Um valor desta conta e um número exato coincidem em todos os algarismos conferidos, sem prova de igualdade.")
+VEM_DE_COINCIDEM = diz("confirmar.conta_usa_resposta_dois_valores", "Esta conta usa uma resposta em que dois valores coincidem em todos os algarismos conferidos, sem prova de igualdade.")
+VEM_DE_RESSALVA = diz("confirmar.conta_usa_moda_contada_sem", "Esta conta usa uma moda contada sem prova de igualdade.")
+VEM_DE_AVISO = diz("confirmar.conta_usa_valor_saiu_aviso", "Esta conta usa um valor que saiu com aviso. Veja a linha dele.")
 DEGRAUS = frozenset(("sign", "floor", "ceil", "round", "trunc", "mod", "div", "mround", "gcd", "lcm", "fact", "nCr", "nPr"))
 _linha = threading.local()
 
@@ -64,6 +65,8 @@ class _Folha:
         self.curtos, self.apoiados, self.nomes_apoiados, self.parametros_apoiados = {}, set(), set(), frozenset()  # curto.py
         self.nao_curtos = set()
         self.comeco = time.monotonic()  # quando a linha corrente começou
+        self.zero_provado = None
+        self.residuos = []  # só a última conferência completa da linha
         self.por_um_fio = False  # uma comparação desta região ficou a menos de 10⁻¹² do empate, sem prova: sem a conferência, não há resposta
         self.diferenca_exata = None  # (nó, valor) da última diferença lida da expressão exata: zero provado, racional, ou algarismos garantidos
         self.inteiros, self.usados_no_no = {}, {}  # os números que o motor provou inteiros, ou zero
@@ -73,13 +76,14 @@ class _Folha:
         self.sem_tempo = False  # o prazo desta região acabou antes da conferência
         self.ressalvas = set()  # o que mais a região precisa dizer do valor dela
         self.nao_conferidos = {}  # os nomes que guardam um valor com aviso, ou que dependem de um, e o que dizer de quem os usa
+        self.soltos = frozenset()  # os nomes que mudam de ponto em ponto dentro de uma sondagem: a variável dela, e os parâmetros que a recebem
         self.caminho = ()  # as chamadas de função da folha em que a conta está agora: floor(x) dentro de f(b) e de f(c) são dois lugares
         self.motivo = None  # por que a região não se confirma, se há o que dizer
         self.sem_memoria = False  # um degrau, neste nível, ao lado de um salto e sem a resposta do motor para aquele ponto
         self.zerar()
 
     def zerar(self):
-        self.argumentos, self.diferencas, self.calada, self.sondando, self.duvida = [], [], 0, 0, False
+        self.argumentos, self.diferencas, self.calada, self.sondando, self.duvida, self.soltos = [], [], 0, 0, False, frozenset()
 
 
 class _SemPrazo(Exception):
@@ -92,6 +96,36 @@ def folha() -> _Folha | None:
 
 def abrir() -> None:
     _linha.folha = _Folha()
+
+
+def abrir_como(outra: _Folha | None) -> None:
+    """Uma folha nova, nesta linha de execução, que sabe dos nomes o que a outra sabe."""
+    abrir()
+    if outra is not None:
+        f = folha()
+        f.nomes, f.nomes_apoiados, f.nao_conferidos, f.integrais, f.vivos = outra.nomes, set(outra.nomes_apoiados), dict(outra.nao_conferidos), dict(outra.integrais), list(outra.vivos)
+
+
+def fixa(no, amb, *, indice=False):
+    """Uma conta numérica fechada na conversão simbólica, com a mesma confirmação do =.
+
+    O conversor pode estar em outra thread, sem folha. Uma decisão fixa tem
+    memória própria e não pode herdar as sondagens de uma conta externa.
+    """
+    anterior, fim = folha(), getattr(_linha, "fim", None)
+    abrir_como(anterior)
+    try:
+        def avaliar():
+            return C._inteiro_de(no, amb, {}) if indice else C.avaliar_grandeza(no, amb)
+
+        with D.durante(D.nivel, None), D.durante(D.preservar, False):
+            inicial = C._conferir_finito(avaliar())
+            valor = regiao(no, amb, inicial, avaliar)
+            if folha().sem_tempo or folha().ressalvas:
+                raise C.DominioIncerto(diz("confirmar.nao_possivel_confirmar_valor_precisao", "Não foi possível confirmar o valor com precisão. Simplifique a expressão."))
+            return valor
+    finally:
+        _linha.folha, _linha.fim = anterior, fim
 
 
 def tempo_que_resta(orcamento: float) -> float:
@@ -206,13 +240,14 @@ def dentro_de(no, fazer, parametros=()):
         return fazer()
     from . import curto
     apoiados = frozenset(p for p, x in zip(parametros, no.args) if curto.apoiado(x))
-    antes, f.caminho = (f.caminho, f.parametros_apoiados), (*f.caminho, id(no))
+    antes, f.caminho = (f.caminho, f.parametros_apoiados, f.soltos), (*f.caminho, id(no))
     f.parametros_apoiados = apoiados
+    f.soltos = frozenset(p for p, x in zip(parametros, no.args) if f.soltos & _nomes_do_no(f, x))
     f.vivos.append(no)
     try:
         return fazer()
     finally:
-        f.caminho, f.parametros_apoiados = antes
+        f.caminho, f.parametros_apoiados, f.soltos = antes
 
 
 def _coordenadas(qs) -> tuple:
@@ -296,7 +331,7 @@ def comparacao(no, amb, locais, a, b, fazer):
     """A comparação de a com b."""
     from . import curto
     f = folha()
-    if f is None or f.sondando or not all(isinstance(x, U.Grandeza) for x in (a, b)):
+    if f is None or _sonda(f, no) or not all(isinstance(x, U.Grandeza) for x in (a, b)):
         return fazer()
     chave = _chave(f, no, locais)
     if D.nivel.get() is None:
@@ -326,7 +361,7 @@ def firme(no, locais, q) -> None:
     """Um divisor, ou um lado do atan2, achado por aproximação e quase zero: a resposta depende de ele não ser zero, e às vezes esconde isso (d/d dá 1 em
     todo nível). Ele próprio tem de coincidir em dois níveis; o que é só ruído não coincide."""
     f = folha()
-    if f is None or f.sondando or not isinstance(q, U.Grandeza) or not isinstance(q.valor, sp.Expr) or q.valor.free_symbols:
+    if f is None or _sonda(f, no) or not isinstance(q, U.Grandeza) or not isinstance(q.valor, sp.Expr) or q.valor.free_symbols:
         return
     chave = "firme", *_chave(f, no, locais)
     if D.nivel.get() is None:
@@ -377,7 +412,7 @@ def _mesma_formula(x, y, amb) -> bool:
 def verdade(no, locais, valor, fazer) -> bool:
     """Um número no lugar de uma condição: zero é não, o resto é sim."""
     f = folha()
-    if f is None or f.sondando:
+    if f is None or _sonda(f, no):
         return fazer().valor == sp.true
     chave = "verdade", *_chave(f, no, locais)
     if D.nivel.get() is None:
@@ -431,6 +466,12 @@ def _contando(estado: str, fazer):
         setattr(f, estado, getattr(f, estado) - 1)
 
 
+def _sonda(f, no) -> bool:
+    """Esta parte muda de ponto em ponto numa sondagem? A que não muda, floor(ln(8)/ln(2)) no ponto de um lim, se prova e se confere como fora dela: sem isso, os níveis
+    chegavam os dois a 2,999... e trocavam o 3 do motor por 2."""
+    return bool(f.sondando) and (no is None or bool(f.soltos & _nomes_do_no(f, no)))
+
+
 def sondagem(no, amb, locais, fazer):
     """A derivada, o limite e o resolver decidem em pontos que mudam com a precisão: não há como casar as decisões de um
     nível com as do outro, e o que se confere é o resultado. Eles já fazem a conta por dois caminhos; se o método não conclui
@@ -438,6 +479,14 @@ def sondagem(no, amb, locais, fazer):
     f = folha()
     if f is None:
         return fazer()
+    antes, f.soltos = f.soltos, f.soltos | (frozenset(C._nomes_em(no.args[1], set())) if len(no.args) > 1 else frozenset())
+    try:
+        return _sondar(f, no, amb, locais, fazer)
+    finally:
+        f.soltos = antes
+
+
+def _sondar(f, no, amb, locais, fazer):
     if D.nivel.get() is None:
         q = _contando("sondando", fazer)
         _anotar_integral(f, no, locais, q, None)
@@ -481,7 +530,7 @@ def _achar_integral(f, no, locais):
 # inteiro n, ou está de que lado dele? O motor responde com prova: a igualdade pela expressão exata, o lado por intervalos (lados.py). Sem prova, a resposta
 # sai com aviso. Dois níveis que concordam não provam nada: eles podem errar juntos.
 
-SALTO_SEM_PROVA = "Um argumento está em cima de um salto da função, ou perto demais dele, sem prova do lado. Confira à mão."
+SALTO_SEM_PROVA = diz("confirmar.argumento_cima_salto_funcao_perto", "Um argumento está em cima de um salto da função, ou perto demais dele, sem prova do lado. Confira à mão.")
 _DO_VALOR = ("floor", "ceil", "trunc", "gcd", "lcm", "fact", "nCr", "nPr")
 
 
@@ -545,8 +594,8 @@ def _inteiro_perto(t, casas: int):
 
 
 MAIS_LONGO = 20_000  # algarismos da parte inteira que ainda se provam
-GRANDE = "o argumento de {} é grande demais: faltam algarismos para provar a parte inteira dele"
-PRESO = "não dá para provar de que lado do salto de {0} está o argumento: ele não se distingue de {1}. Arredonde antes, como em {0}(round(x; 10))"
+GRANDE = Molde("confirmar.argumento_grande_demais_faltam_algarismos", "o argumento de {} é grande demais: faltam algarismos para provar a parte inteira dele", "valor")
+PRESO = Molde("confirmar.nao_provar_lado_salto_argumento", "não dá para provar de que lado do salto de {0} está o argumento: ele não se distingue de {1}. Arredonde antes, como em {0}(round(x; 10))", "valor", "valor1")
 
 
 def _algarismos_inteiros(t) -> int:
@@ -624,7 +673,9 @@ def _lugar(q) -> str:
 
 
 def _chave_do_inteiro(f, no, locais, k) -> tuple:
-    usados = _nomes_do_no(f, no) if locais else ()
+    # _nomes_do_no mantém o nó vivo enquanto o id dele for chave na folha,
+    # inclusive para uma expressão temporária sem variáveis locais.
+    usados = _nomes_do_no(f, no)
     return id(no), f.caminho, k, tuple(sorted((n, _lugar(v)) for n, v in (locais or {}).items() if n in usados))
 
 
@@ -776,23 +827,26 @@ def racional_provado(no, q, amb, locais, parcelas, soma=True):
 def degrau(oficial: str, args: list, fazer, reler=None, no=None):
     """Uma função de degrau, na parte `no` da fórmula. `reler()`: os argumentos sem arredondar, para a prova."""
     f = folha()
-    if f is None or f.sondando or oficial not in DEGRAUS:
+    if f is None or oficial not in DEGRAUS or _sonda(f, no):
         return fazer(args)
     p = D.nivel.get()
-    if p is None and _na_amostra() and _longe_do_salto(oficial, args):
+    # _sonda já excluiu as decisões que dependem da variável. O relógio
+    # da derivada também cobre o ponto fixo, que precisa guardar a prova.
+    amostra = _na_amostra() and not f.sondando
+    if p is None and amostra and _longe_do_salto(oficial, args):
         return fazer(args)  # quase todo ponto da quadratura e do gráfico cai aqui: longe dos saltos não há o que provar nem o que guardar
     chave = id(no), f.caminho, oficial
     if p is None:
-        return _degrau_do_motor(f, oficial, args, fazer, reler, None if _na_amostra() else chave, no)
+        return _degrau_do_motor(f, oficial, args, fazer, reler, None if amostra else chave, no)
     moles = [a.valor for a in args if not a.valor.is_Rational]
     if not moles:
         return fazer(args)
     ponto = _coordenadas(args)
-    guardado = None if _na_amostra() else _achar(f.saltos, chave, ponto)
+    guardado = None if amostra else _achar(f.saltos, chave, ponto)
     if guardado is None:  # o motor não passou por aqui, ou passou por dois pontos que não se distinguem
         if not f.calada:
             f.argumentos += moles
-        if not _na_amostra() and any(_perto_do_salto(t, False) is not None for _k, t, _v in _posicoes(oficial, [a.valor for a in args])):
+        if not amostra and any(_perto_do_salto(t, False) is not None for _k, t, _v in _posicoes(oficial, [a.valor for a in args])):
             f.sem_memoria = True  # o lado que o ruído deste nível escolher não vale contra o motor
             f.ressalvas.add(SALTO_SEM_PROVA)
         _tem_casas(f, oficial, [a.valor for a in args], p, no)
@@ -808,7 +862,7 @@ def degrau(oficial: str, args: list, fazer, reler=None, no=None):
             f.argumentos += moles
         return fazer(args)
     if oficial == "sign" and not provado:  # o zero sem prova é recusado, como em ==
-        raise C.DominioIncerto("Não foi possível confirmar o sinal do valor. Simplifique a expressão.")
+        raise C.DominioIncerto(diz("confirmar.nao_possivel_confirmar_sinal_valor", "Não foi possível confirmar o sinal do valor. Simplifique a expressão."))
     if provado:  # e o nível fala do mesmo ponto?
         return q if all(abs(sp.N(d, 15)) < sp.Float("1e-6") * max(sp.S.One, abs(sp.N(t, 15))) for d, t in distancias) else fazer(args)
     if not f.calada:
@@ -870,7 +924,7 @@ def _degrau_do_motor(f, oficial, args, fazer, reler, chave, no):
     Ao lado dele, com o lado provado, é aplicada a um ponto daquele lado."""
     vals = [a.valor for a in args]
     em_cima, provado, novos, divisor, exatos, resto = {}, True, list(args), None, None, None
-    na_amostra = _na_amostra()
+    na_amostra = chave is None
     posicoes = _posicoes(oficial, vals)
     nome = getattr(no, "nome", oficial)
     redondo = any(sp.sympify(v).has(sp.Float) for v in vals)  # num valor já cortado, o que parece exato em t pode ser só o que sobrou do corte: −0,5 + √x + 1/2
@@ -897,9 +951,9 @@ def _degrau_do_motor(f, oficial, args, fazer, reler, chave, no):
             if oficial != "sign" and _algarismos_inteiros(t) >= C.PRECISAO - 5:
                 raise C.ErroDeCalculo(GRANDE.format(nome))
             return fazer(args)  # um ponto da quadratura ou do gráfico, ao lado do salto, não vai para cima dele
-        if lado is None and oficial != "sign":
-            f.por_um_fio = True  # sem a conferência não há resposta
-            if exato_ is None and _algarismos_inteiros(t) >= C.PRECISAO - 5:
+        if lado is None:
+            f.por_um_fio = True  # sem a conferência não há resposta: o 0 do sign seria só o que não se provou
+            if oficial != "sign" and exato_ is None and _algarismos_inteiros(t) >= C.PRECISAO - 5:
                 continue  # não está perto: só não tem algarismos para dizer. Quem responde são os níveis
         em_cima[k] = n
         provado = provado and lado is not None
@@ -929,7 +983,7 @@ def _degrau_do_motor(f, oficial, args, fazer, reler, chave, no):
 def escolha(no, args: list, locais, fazer):
     """Uma função que devolve um dos dados (a moda): nos níveis, é o mesmo dado que o motor escolheu."""
     f = folha()
-    if f is None or f.sondando:
+    if f is None or _sonda(f, no):
         return fazer()
     dados = [e for a in args for e in (a.elementos() if isinstance(a, M.Matriz) else (a,))]
     chave = _chave(f, no, locais)
@@ -1002,15 +1056,19 @@ def _usa(no, nomes) -> bool:
     return False
 
 
-def ressalva(texto: str) -> None:
+def ressalva(texto: str, sempre: bool = False) -> None:
+    """`sempre`: também nos níveis. Se o motor acha a raiz do lado do chute e o nível só a do outro, o valor mostrado é o do nível, e ele não sai calado."""
     f = folha()
-    if f is not None and D.nivel.get() is None:
+    if f is not None and (sempre or D.nivel.get() is None):
         f.ressalvas.add(texto)
+
+
+DA_MODA = ("estatistica.moda*", "estatistica.nao_moda*")
 
 
 def _vem_de(texto: str) -> str:
     """O que dizer a quem usa um valor que saiu com este aviso."""
-    return {SEM_TEMPO: VEM_DE_SEM_TEMPO, COINCIDEM: VEM_DE_COINCIDEM}.get(texto) or (VEM_DE_RESSALVA if texto.startswith("moda") else VEM_DE_AVISO)
+    return {SEM_TEMPO: VEM_DE_SEM_TEMPO, COINCIDEM: VEM_DE_COINCIDEM}.get(texto) or (VEM_DE_RESSALVA if tem(texto, *DA_MODA) else VEM_DE_AVISO)
 
 
 def avisar(r, no) -> None:
@@ -1028,13 +1086,13 @@ def avisar(r, no) -> None:
             f.nao_conferidos[no.nome] = passa
     herdados -= set(map(_vem_de, proprios))
     if (proprios or herdados) and not r.erro and (r.valor is not None or r.grafico or r.tabela or r.valores_latex):
-        r.aviso = "; ".join([*filter(None, [r.aviso]), *sorted(proprios), *sorted(herdados)])
+        r.aviso = juntar("; ", [*filter(None, [r.aviso]), *sorted(proprios), *sorted(herdados)])
 
 
 # ---------- a conferência ----------
 
 PRAZO_DO_GRAFICO = 6.0  # segundos de conferência por gráfico: passou disto, o ponto que falta conferir fica vazio
-NAO_SE_CONFIRMA = "a integral não se confirma neste ponto"
+NAO_SE_CONFIRMA = diz("confirmar.nao_integral_confirma_neste_ponto", "a integral não se confirma neste ponto")
 
 
 def ponto(q, avaliar, fim: float):
@@ -1169,6 +1227,20 @@ def regiao(no, amb, q, avaliar):
         f.por_um_fio = False  # vale só para esta região
 
 
+def _oficiais_da_conta(no, amb, vistos: tuple = ()) -> set:
+    """As funções prontas da conta e das funções da folha que ela chama."""
+    saida = set()
+    for n in C._nos(no):
+        if not isinstance(n, L.Chamada):
+            continue
+        definida = amb.nomes.get(n.nome, (None, None))[1]
+        if definida is None:
+            saida.add(C.nome_oficial(n.nome))
+        elif isinstance(definida, C._Funcao) and n.nome not in vistos and len(vistos) < 20:
+            saida |= _oficiais_da_conta(definida.expr, definida.ambiente, (*vistos, n.nome))
+    return saida
+
+
 def _regiao(f, no, amb, q, avaliar):
     if not isinstance(q, (U.Grandeza, M.Matriz)) or _so_exata(no, amb):
         return q
@@ -1184,13 +1256,62 @@ def _regiao(f, no, amb, q, avaliar):
             confirmado = _confirmar(q, do_motor, avaliar)
     finally:
         _linha.fim, f.a_fundo = None, False
+    if confirmado is not None and confirmado is not q:
+        # A conferência pode completar algarismos, mas não escolher outro resultado para uma operação numérica: dois níveis podem cair juntos do lado errado de um salto. Vale também
+        # para o parcial. Sem salto na conta, o motor que difere é o que perdeu algarismos: em integral(...) - 0,3819660112501, o que sobra é menor que o erro dele.
+        diferentes = [a.v for a, b in zip(do_motor, _valores(confirmado)) if not _coincidem(a.v, b)]
+        chamadas = _oficiais_da_conta(no, amb) if diferentes else set()
+        if chamadas & {"lim", "derivada", "integral", "resolver", "sum", "prod"} and (
+                chamadas & (DEGRAUS | {"se", "if"}) or any(not v.has(sp.Float) for v in diferentes) or isinstance(no, L.Chamada) and C.nome_oficial(no.nome) == "resolver"):
+            confirmado = None
+    if isinstance(q, U.Grandeza) and q.sem_dimensao and (confirmado is None or confirmado.valor.is_zero):
+        from . import curto
+        diferenca = curto.residuo_exato(no, amb)
+        if diferenca is sp.S.Zero:
+            f.zero_provado = no
+            return dataclasses.replace(q, valor=sp.S.Zero, perda=0)
+        if confirmado is not None and diferenca is not None:
+            # O zero da primeira subtração pode esconder casas que só
+            # a primitiva exata distingue de um decimal longo.
+            return dataclasses.replace(q, valor=sp.N(diferenca, C.PRECISAO), perda=0)
     if confirmado is None:
-        raise C.DominioIncerto(f"{f.motivo[0].upper()}{f.motivo[1:]}." if f.motivo else "Não foi possível confirmar o valor com precisão. Simplifique a expressão.")
+        raise C.DominioIncerto(f"{f.motivo[0].upper()}{f.motivo[1:]}." if f.motivo else diz("confirmar.nao_possivel_confirmar_valor_precisao", "Não foi possível confirmar o valor com precisão. Simplifique a expressão."))
     return confirmado
+
+
+def casas_coincidentes(no):
+    """Só para mostrar uma diferença recusada. Nunca fornece um zero para outra conta."""
+    f = folha()
+    if (f is None or f.sem_tempo or f.ressalvas or not isinstance(no, L.Operacao) or no.op != "-"
+            or len(f.residuos) != len(NIVEIS) or len(NIVEIS) < 2):
+        return None
+    chamada = no.esq
+    if not isinstance(chamada, L.Chamada) or chamada.nome not in ("resolver", "integral", "derivada"):
+        return None
+    achada = _achar_integral(f, chamada, {})
+    if not achada or not isinstance(achada[0], U.Grandeza) or not achada[0].sem_dimensao:
+        return None
+    medida = _numero(achada[0].valor)
+    if not medida or not medida[0] or medida[1]:
+        return None
+    with mpmath.workdps(NIVEIS[-1] + 10):
+        anterior = None
+        for p, residual in zip(NIVEIS, f.residuos):
+            par = _numero(residual)
+            if not par or par[1] or not mpmath.isfinite(par[0]):
+                return None
+            distancia = abs(par[0] / medida[0])
+            # Mesma reserva de 15 algarismos de _some. Um patamar
+            # não nulo, mesmo minúsculo, não é evidência de coincidência.
+            if distancia > mpmath.mpf(10)**(15-p) or (anterior is not None and distancia and distancia >= anterior):
+                return None
+            anterior = distancia
+        return NIVEIS[-1] - 15
 
 
 def _confirmar(q, do_motor, avaliar):
     """Sobe os níveis até o valor e as decisões coincidirem. None: não coincidem."""
+    folha().residuos = []
     anterior = nivel_anterior = parcial = ultimo = None
     no_ruido = folha().por_um_fio  # no motor ou no último nível que terminou, uma decisão ficou dentro do ruído, sem prova de igualdade
     folha().niveis_dos_saltos, folha().sem_memoria = {}, False  # nada de uma região passa para a conferência da outra
@@ -1200,6 +1321,8 @@ def _confirmar(q, do_motor, avaliar):
             if agora is None or len(agora[0]) != len(do_motor):
                 anterior = None
                 continue
+            if folha().a_fundo and len(agora[0]) == 1 and not agora[3]:
+                folha().residuos.append(agora[0][0])
             ultimo, no_ruido = agora[0], any(not nula and _some(d, e, p) for nula, d, e in agora[2])
             decidido = not agora[1] and not agora[2]
             if anterior is not None and not decidido:

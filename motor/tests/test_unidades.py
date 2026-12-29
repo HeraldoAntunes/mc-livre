@@ -51,7 +51,7 @@ def test_contas_com_unidade(texto, valor, unidade):
     ("1 [m] - 1 [s] =", "unidades que não combinam: m − s"),
     ("sin(2 [m]) =", "sin pede número sem unidade"),
     ("ln(5 [V]) =", "ln pede número sem unidade"),
-    ("2^(3 [m]) =", "o expoente não pode ter unidade"),
+    ("2^(3 [m]) =", "o expoente não pode ter unidade. Use a seta → para sair do expoente antes de digitar a unidade"),
     ("3 [m] = [s]", "a unidade pedida (s) não combina com o resultado (m)"),
     ("1 [xyz] =", "unidade desconhecida: xyz"),
     ("se(1 [m] > 1 [s]; 1; 2) =", "comparação entre valores com unidades que não combinam"),

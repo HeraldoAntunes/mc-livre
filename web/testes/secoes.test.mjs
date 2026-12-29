@@ -193,7 +193,8 @@ test('arquivo: a seção e quem está dentro vão e voltam pela folha do arquivo
   assert.equal(sec.trancada, true);
   assert.equal(d.regioes.find((r) => r.id === v).secao, s);
   const g = arquivoParaFolha(d);
-  assert.deepEqual(reg(g, s), reg(f, s));
+  const { recuo: _, ...comoFoi } = reg(f, s); // o lugar de cada uma antes de fechar só vale com a folha aberta
+  assert.deepEqual(reg(g, s), comoFoi);
   assert.equal(reg(g, v).secao, s);
   assert.deepEqual([...escondidas(g)].sort(), [v, i].sort());
 });

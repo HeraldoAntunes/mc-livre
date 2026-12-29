@@ -81,3 +81,25 @@ def test_derivada_e_integral_uma_dentro_da_outra(linhas, certo):
 
 def test_o_polo_no_caminho_continua_recusado():
     assert ultima("derivada(integral(1/(t-2); t; 0; x); x; 3) =").valor is None
+
+
+@pytest.mark.parametrize("conta", ["derivada(derivada(exp(exp(x)); x; x); x; 50) =", "derivada(derivada(exp(exp(x)); x; x) - 1; x; 50) ="])
+def test_a_funcao_que_cresce_demais_nao_vira_zero(conta):
+    """O certo é exp(50)·exp(exp(50))·(1 + exp(50)), com perto de 2,25·10^21 algarismos. O ruído dos passos largos cobria o valor, e saía 0."""
+    r = ultima(conta)
+    assert r.valor is None and r.erro, (r.valor, r.selo)
+
+
+def test_a_mesma_funcao_mais_perto_da_origem_responde():
+    r = ultima("derivada(derivada(exp(exp(x)); x; x); x; 5) =")
+    certo = math.exp(math.exp(5)) * math.exp(5) * (1 + math.exp(5))
+    assert r.valor is not None and abs(r.numero - certo) < 1e-9 * certo, (r.valor, r.erro)
+
+
+def test_a_media_usa_o_ruido_dela_e_nao_o_do_passo_largo():
+    import mpmath
+
+    from mc_motor.calculo import _media_das_laterais
+    medias = [(mpmath.mpf("1e40"), mpmath.mpf("1e20")), (mpmath.mpf(8), mpmath.mpf("1e-20")), (mpmath.mpf("7.001"), mpmath.mpf("1e-20")), (mpmath.mpf(7), mpmath.mpf("1e-20"))]
+    m, incerteza, _ = _media_das_laterais(medias)
+    assert m == 7 and incerteza < 1

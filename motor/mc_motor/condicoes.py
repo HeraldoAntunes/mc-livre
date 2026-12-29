@@ -8,6 +8,7 @@ O que se guarda com a seta é a conta escrita, e não só a fórmula pronta: no 
 aparecer, ela é comparada com a conta direta, com os valores da folha ou, nas letras sem valor, com alguns sorteados; se não bate, a linha recusa."""
 from __future__ import annotations
 
+import itertools
 import random
 import time
 from contextvars import ContextVar
@@ -16,6 +17,7 @@ from dataclasses import dataclass, replace
 import mpmath
 import sympy as sp
 
+from .mensagens import DERIVADA_NAO_EXISTE, DIVISAO_POR_ZERO, INTEGRAL_NAO_EXISTE, Molde, codigos, diz, tem
 from . import calculo as C
 from . import dominio as D
 from . import linear as L
@@ -25,9 +27,9 @@ from . import unidades as U
 from .isolar import Condicao, _Escritor, _escrever_condicao, _falsa, _vale
 
 ESPECIAIS = {"integral", "sum", "prod", "lim"}  # contas em que o SymPy responde por casos
-CASOS = "a resposta depende do valor das letras, em casos que não cabem numa fórmula: defina os valores acima"
-DIFERENTE = "a fórmula em letras e a conta direta deram valores diferentes: defina os valores acima e use ="
-SO_REAIS = "{} vale um número complexo, e a fórmula só vale para letras reais"
+CASOS = diz("condicoes.resposta_depende_valor_letras_casos", "a resposta depende do valor das letras, em casos que não cabem numa fórmula: defina os valores acima")
+DIFERENTE = diz("condicoes.formula_letras_conta_direta_deram", "a fórmula em letras e a conta direta deram valores diferentes: defina os valores acima e use =")
+SO_REAIS = Molde("condicoes.vale_numero_complexo_formula_so", "{} vale um número complexo, e a fórmula só vale para letras reais", "valor")
 guardadas = ContextVar("mc_formas_guardadas", default=False)  # um nome guardado com a seta entra pela conta dele
 
 
@@ -245,18 +247,19 @@ def escrever(c, amb) -> tuple:
         e = _Escritor(amb)
         meio, x, de, ate = (e.no(p) for p in (c.meio, c.x, c.de, c.ate))
         lin, tex = expr_linear, _latex_do_resultado
-        return (f"{lin(meio)} {c.rel} 0 para {lin(x)} de {lin(de)} a {lin(ate)}",
+        return (diz("condicoes.para_intervalo", f"{lin(meio)} {c.rel} 0 para {lin(x)} de {lin(de)} a {lin(ate)}", conta=lin(meio), rel=c.rel, x=lin(x), de=lin(de), ate=lin(ate)),
                 f"{tex(meio)} { {'≠': '\\neq', '≥': '\\geq', '>': '>'}[c.rel]} 0\\text{{ para }}{tex(x)}\\text{{ de }}{tex(de)}\\text{{ a }}{tex(ate)}")
     if c.rel in ("real", "inteiro"):
         from .escrita import expr_latex
         no = _Escritor(amb).no(c.meio)
         from .escrita import expr_linear
-        return f"{expr_linear(no)} {c.rel}", f"{expr_latex(no)}\\text{{ {c.rel}}}"
+        letra = expr_linear(no)
+        return diz("condicoes.numero_inteiro", f"{letra} inteiro", letra=letra) if c.rel == "inteiro" else f"{letra} real", f"{expr_latex(no)}\\text{{ {c.rel}}}"
     return _escrever_condicao(c, _Escritor(amb))
 
 
 def _recusa(c, amb) -> C.ErroDeCalculo:
-    return C.ErroDeCalculo(SO_REAIS.format(c.de) if c.rel == "real" else f"com estes valores, não vale a condição {escrever(c, amb)[0]} da fórmula")
+    return C.ErroDeCalculo(SO_REAIS.format(c.de) if c.rel == "real" else diz("condicoes.estes_valores_vale_condicao_formula", f"com estes valores, não vale a condição {escrever(c, amb)[0]} da fórmula", amb=escrever(c, amb)[0]))
 
 
 def trocar(condicoes, valores: dict, amb) -> list:
@@ -327,16 +330,20 @@ def exigir(condicoes, amb, locais=None) -> None:
 
 # ---------- a fórmula contra a conta ----------
 
-def _perto(a, b, folga="1e-9") -> bool:
+def _perto(a, b, folga="1e-9", conferido=False) -> bool:
+    """`conferido`: b é a resposta confirmada do =, e a folga é só relativa. No sorteio, b pode trazer um resto de arredondamento, e abaixo de 1e-24 os dois contam como iguais."""
     if isinstance(a, T.Texto) or isinstance(b, T.Texto):
         return a == b
+    a, b = (C._num(next(iter(q.elementos()))) if isinstance(q, M.Matriz) and (q.m, q.n) == (1, 1) else q for q in (a, b))  # a seta mostra [3;] como 3
     if isinstance(a, M.Matriz) != isinstance(b, M.Matriz):
+        return False
+    if isinstance(a, M.Matriz) and (a.m, a.n) != (b.m, b.n):
         return False
     pares = zip(a.elementos(), b.elementos()) if isinstance(a, M.Matriz) else [(a, b)]
     for p, q in pares:
         p, q = C._num(p), C._num(q)
         u, v = sp.N(p.valor, 25), sp.N(q.valor, 25)
-        if abs(u - v) > sp.Float(folga) * max(abs(u), abs(v), sp.Float("1e-15")) or (p.dims != q.dims and v != 0):
+        if abs(u - v) > sp.Float(folga) * max(abs(u), abs(v), sp.Float(0 if conferido else "1e-15")) or (p.dims != q.dims and v != 0):
             return False
     return True
 
@@ -395,14 +402,111 @@ def valor(no, forma, condicoes, amb):
 
 
 _SORTEIO = [sp.Rational(*p) for p in ((-1, 2), (2, 1), (1, 2), (-2, 1), (3, 1), (-1, 3), (-5, 2), (1, 3), (-1, 1), (1, 1), (5, 2), (-3, 1), (4, 1), (-7, 1), (12, 1))]
+LONGE = [sp.Integer(-50), sp.Integer(-1000)]  # x + 1 só fica negativo longe do zero, e é ali que (x + 1)^(1/3) e a raiz real se separam
+NAO_CONFERIDA = diz("condicoes.seta_nao_conferida", "valor não conferido pela conta do =")
+TETO = 2.0  # segundos da conta direta que confere a seta
+# o = recusou por uma regra, e não por falta de tempo ou de método: a seta recusa também. Vetor onde o = só aceita número fica de fora: x!, abs(v) e derivada([x | x^2]; x; 1)
+# saem elemento a elemento, certos, com o aviso; e no limite de uma integral ou soma quem recusa é a própria seta
+DE_REGRA = (*DIVISAO_POR_ZERO, *INTEGRAL_NAO_EXISTE, *DERIVADA_NAO_EXISTE, "calculo.nao_aceita_*", "calculo.nao_resultado_numero_finito",
+            "calculo.nao_expressao_numero_real_num", "calculo.pede_argumento*", "calculo.pede_numero_sem_unidade*", "calculo.so_vale_como_limite_integral", "matrizes.pede_*", "isolar*", "condicoes.*", "calculo.fatorial_so_numero_inteiro_negativo", "calculo.nao_0_0_valor_definido",
+            "calculo.limites_somatorio_produtorio_numeros_inteiros")
+
+
+def _nomes_soltos(no, amb) -> bool:
+    """Sobra letra sem valor na resposta? O m de 3 [m] é unidade, e não letra."""
+    if isinstance(no, L.Unidade):
+        return False
+    if isinstance(no, L.Nome):
+        if no.nome in amb.nomes:
+            return isinstance(amb.nomes[no.nome][1], (C._Falhou, C._Funcao))
+        return no.nome not in C.CONSTANTES and no.nome != "∞" and U.constante(no.nome) is None
+    if isinstance(no, tuple):
+        return any(_nomes_soltos(x, amb) for x in no)
+    return hasattr(no, "__dataclass_fields__") and any(_nomes_soltos(getattr(no, c), amb) for c in no.__dataclass_fields__)
+
+
+def _pela_escala(forma, amb, certo) -> bool | None:
+    """A fórmula com unidade dentro de logaritmo, comparada por inteiro: com o metro, o segundo e as outras bases valendo 1 e depois outros números, ela tem de mudar como a
+    unidade do valor certo muda. None se não dá para comparar."""
+    from .simbolico import _Conversor, nome_da_unidade
+    if not isinstance(certo, U.Grandeza):
+        return None
+    try:
+        e = _Conversor("simbolico").expr(forma, amb, {})
+        unidades = {s: U.resolver(nome) for s in e.free_symbols if (nome := nome_da_unidade(s)) is not None and nome not in U.TEMPERATURAS}
+        for bases in ([1] * U.NUM_DIMS, [2, 3, 5, 7, 11, 13, 17, 19][:U.NUM_DIMS]):
+            troca = {s: fator * sp.Mul(*(sp.Integer(b) ** d for b, d in zip(bases, dims))) for s, (fator, dims) in unidades.items()}
+            escala = sp.Mul(*(sp.Integer(b) ** d for b, d in zip(bases, certo.dims)))
+            if not _perto(U.pura(e.subs(troca)), U.pura(certo.valor * escala)):
+                return False
+        return True
+    except (C.Aviso, C.ErroDeCalculo, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError, AttributeError):
+        return None
+
+
+def travar(no, forma, amb, *, para_selo=None) -> str | None:
+    """A resposta que é um número, grandeza ou matriz tem de ser a do =. Os dois diferentes, ou o = recusa a conta por uma regra (vetor num limite, °C numa conta): a seta
+    recusa também. O = só não conseguiu (prazo, convergência): a resposta sai, com o aviso de que não foi conferida."""
+    from . import confirmar
+    from .simbolico import com_prazo
+    da_folha = confirmar.folha()
+    validado = None
+
+    def conta():
+        nonlocal validado
+        orcamento, C.ORCAMENTO_NUMERICO = C.ORCAMENTO_NUMERICO, 1.0
+        try:
+            confirmar.abrir_como(da_folha)  # a resposta do = é a confirmada, e é com ela que se compara. A folha é desta linha de execução: nada passa para a de fora
+            with D.durante(guardadas):
+                certo = confirmar.regiao(no, amb, C._conferir_finito(C.avaliar_grandeza(no, amb)), lambda: C.avaliar_grandeza(no, amb))
+            if da_folha is not None and confirmar.COINCIDEM in confirmar.folha().ressalvas:
+                da_folha.ressalvas.add(confirmar.COINCIDEM)  # ceil(s), com s igual a 1 só até onde se conferiu: o aviso do = vale para a seta
+            try:
+                bateu = _perto(C._conferir_finito(C.avaliar_grandeza(forma, amb)), certo, conferido=True)
+                if bateu and para_selo is not None:
+                    local = confirmar.folha()
+                    if not local.ressalvas and not local.sem_tempo:
+                        validado = certo
+                return bateu
+            except (C.Aviso, C.ErroDeCalculo, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError, AttributeError):
+                return _pela_escala(forma, amb, certo)  # ln(2 [L]) - ln(1 [L]): a fórmula só vale inteira, e não termo a termo
+        finally:
+            C.ORCAMENTO_NUMERICO = orcamento
+
+    try:
+        iguais = com_prazo(conta, TETO)
+    except (U.ErroDeUnidade, T.ErroDeTexto):
+        raise
+    except (C.Aviso, C.ErroDeCalculo, ArithmeticError, ValueError, TypeError, AttributeError, RuntimeError) as e:  # RuntimeError: os autovalores do = que não convergem
+        if isinstance(e, C.Aviso) or any(n == L.Nome("∞") for n in C._nos(forma)):  # a - a é 0 com qualquer a; e ∞ não é número que se compare
+            return None
+        if isinstance(e, C.ForaDoDominio) or tem(e, *DE_REGRA):
+            raise
+        try:
+            return NAO_CONFERIDA if com_prazo(lambda: _provada(no, forma, amb), TETO) is None else None
+        except C.ErroDeCalculo:
+            return NAO_CONFERIDA
+    if iguais is None:
+        return NAO_CONFERIDA
+    if not iguais:
+        raise C.ErroDeCalculo(DIFERENTE)
+    # A entrega acontece na thread chamadora e só após a comparação.
+    # Um cálculo que estourou o prazo nunca escreve na lista da região.
+    if validado is not None:
+        para_selo.append(validado)
+    return None
+
+
 SORTEIOS = 8  # quantos pontos comparam a fórmula com a conta direta
 
 
-def conferir(no, forma, condicoes, amb, livres=()) -> str | None:
+def conferir(no, forma, condicoes, amb, livres=(), *, para_selo=None) -> str | None:
     """Devolve o aviso, se houver. Compara a fórmula com a conta direta: com os valores da folha, ou com três sorteios das letras sem valor. ErroDeCalculo se não bate. O
     que a conta direta não alcança (ou não alcança a tempo) fica sem conferência."""
     if so_em_letras(no, amb):
         return None
+    if not livres and not _nomes_soltos(forma, amb):
+        return travar(no, forma, amb, para_selo=para_selo)
     if not tem_especial(no, amb):
         usadas = [amb.nomes[n.nome][1] for n in C._nos(no) if isinstance(n, L.Chamada) and n.nome in amb.nomes]
         if any(isinstance(f, C._Funcao) and f.forma is not None for f in usadas):  # f(0) →, com x/x guardada: a fórmula 1 não sabe do 0/0
@@ -412,17 +516,18 @@ def conferir(no, forma, condicoes, amb, livres=()) -> str | None:
                 return None
             if not _perto(C.avaliar_grandeza(forma, amb), certo):
                 raise C.ErroDeCalculo(DIFERENTE)
-        return None
+            return None
     escrita = any(nome in ESPECIAIS for nome, _n in _oficiais(no, amb))
     letras = sorted({n.nome for n in C._nos(no) if isinstance(n, L.Nome) and (n.nome in livres or n.nome not in amb.nomes
                                                                              and n.nome not in C.CONSTANTES and n.nome != "∞" and U.constante(n.nome) is None)})
     indices = {n.args[0 if nome in ("sum", "prod") else 1].nome for nome, n in _oficiais(no, amb)
                if nome in ESPECIAIS | {"derivada", "resolver"} and len(n.args) > 1 and isinstance(n.args[0 if nome in ("sum", "prod") else 1], L.Nome)}
     letras = [n for n in letras if n not in indices]
-    fim, simbolos = time.monotonic() + 1.5, [sp.Symbol(n, real=True) for n in letras]
+    demorada = tem_especial(no, amb)  # integral, soma, derivada: longe do zero, cada ponto pode custar segundos
+    fim, simbolos = time.monotonic() + (1.5 if demorada else 0.5), [sp.Symbol(n, real=True) for n in letras]
     orcamento, C.ORCAMENTO_NUMERICO = C.ORCAMENTO_NUMERICO, 1.0  # a conferência não pode custar mais que a conta
     try:
-        for v in _sorteios(simbolos, condicoes, SORTEIOS) if letras else [{}]:
+        for v in itertools.chain(_sorteios(simbolos, condicoes, SORTEIOS if escrita else 3), () if demorada else _sorteios(simbolos, condicoes, 2, LONGE)) if letras else [{}]:
             if time.monotonic() > fim:
                 return None
             locais = {s.name: U.pura(x) for s, x in v.items()}
@@ -431,16 +536,16 @@ def conferir(no, forma, condicoes, amb, livres=()) -> str | None:
                 if letras and escrita and isinstance(q, U.Grandeza) and C.eh_complexo(q.valor):  # conta real, resposta complexa
                     raise C.ErroDeCalculo(CASOS)
             except (C.Aviso, C.ErroDeCalculo, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError, AttributeError) as e:
-                if str(e) == CASOS:
+                if tem(e, *codigos(CASOS)):
                     raise
                 continue
             try:
                 certo = direta(no, amb, locais)
             except C.ErroDeCalculo as e:
-                if letras and escrita and "divisão por zero" in str(e):  # a conta não existe ali, e a fórmula daria número
+                if letras and escrita and tem(e, *DIVISAO_POR_ZERO):  # a conta não existe ali, e a fórmula daria número
                     raise C.ErroDeCalculo(CASOS) from None
                 if not letras and not escrita:  # f(−0,5) →, com f guardada: o argumento caiu fora do que se sabe
-                    return f"a conta direta não confirma este valor: {e}"
+                    return diz("condicoes.nao_conta_direta_confirma_valor", f"a conta direta não confirma este valor: {e}", e=e)
                 continue
             except (C.Aviso, U.ErroDeUnidade, ArithmeticError, ValueError, TypeError, AttributeError):
                 continue

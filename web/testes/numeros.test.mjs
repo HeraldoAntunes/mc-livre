@@ -60,7 +60,7 @@ test('prévia: arredondamento meio para longe do zero e as quatro notações (FO
   assert.equal(P(1 / 3, null, 'automatica'), '0,3333333333');
   assert.equal(P(2.5, 2, 'fixa'), '2,50');
   assert.equal(P(2.5, null, 'fixa'), '2,50', 'fixa sem casas: 2');
-  assert.equal(P(1250, -2, 'fixa'), '1300');
+  assert.equal(P(1250, -2, 'fixa'), '1.300');
   assert.equal(P(12345.678, 2, 'cientifica'), '1,23e4');
   assert.equal(P(4700, null, 'engenharia'), '4,7 k');
   assert.equal(P(123456, 2, 'engenharia'), '123,46 k');
@@ -112,13 +112,13 @@ test('Ctrl+Shift+D liga e desliga o cálculo da região; o motor recebe desligad
 
 test('A prévia não inventa casas nos exemplos do quadro nem desloca um quase empate', () => {
   for (const [v, casas, esperado] of [
-    [4700, 6, '4700,000000'], [1234.5678, 6, '1234,567800'], [1234.5678, 15, '1234,567800000000000'],
+    [4700, 6, '4.700,000000'], [1234.5678, 6, '1.234,567800'], [1234.5678, 15, '1.234,567800000000000'],
     [1.005, 2, '1,01'], [1.00499999999, 2, '1,00'], [0.000047, 15, '0,000047000000000'],
   ]) {
     assert.equal(previa(v, { casas, notacao: 'fixa' }), esperado);
     assert.equal(previa(-v, { casas, notacao: 'fixa' }), '-' + esperado);
   }
-  assert.equal(previa(1234.5678, { casas: 15, notacao: 'automatica' }), '1234,5678');
+  assert.equal(previa(1234.5678, { casas: 15, notacao: 'automatica' }), '1.234,5678');
   assert.equal(previa(12345678901, { casas: null, notacao: 'automatica' }), '1,23456789e+10');
   assert.equal(arredondar(-1.005, 2), -1.01);
   assert.equal(arredondar(4700, 15), 4700);

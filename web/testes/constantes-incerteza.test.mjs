@@ -5,7 +5,7 @@
 // Auditoria, achado 20: o quadro de constantes mostra a incerteza das constantes medidas, sem janela.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import { numeroBr, textoDaIncerteza } from '../src/folha.ts';
 
 test('20: número do motor em pt-BR, com potência de 10', () => {

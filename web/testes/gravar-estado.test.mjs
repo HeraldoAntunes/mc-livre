@@ -4,8 +4,10 @@
 
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import { readFileSync } from './apoio/fonte.mjs';
 import {stripTypeScriptTypes} from 'node:module';
+// as funções da Folha.svelte rodam aqui sem a tela: não há campo aberto a confirmar (confirmar.ts)
+globalThis.confirmarEdicao = () => {};
 
 const fonte = readFileSync(new URL('../src/folha/Folha.svelte',import.meta.url),'utf8');
 function funcao(nome) {
@@ -22,7 +24,7 @@ function tela(escrever) {
   let espera,esperaRecuperacao,editId,selecao,ponto,pendente,filas={},continuar,arrasto,retangulo,edicaoFaixa,menuFaixa,absorverAte;
   const hist={reiniciar:x=>x}, respeitarQuebras=x=>x, novoDocId=()=>"B",
     rec={descartar:()=>{}},semResultadosVelhos=()=>{},soltarFoco=()=>{},agendarCalculo=()=>{},ABSORVER_MS=0;
-  const cancelado=()=>false,textoDoErro=e=>e.message,escolherParaSalvar=async()=>({});
+  const cancelado=()=>false,textoDoErro=e=>e.message,escolherParaSalvar=async()=>({}),recuperado=null,nomeParaSalvar=()=>'a.mcl';
   ${['trocarDocumento','salvarComo','salvar'].map(funcao).join('\n')}
   return {salvar,salvarComo,trocar:doc=>trocarDocumento({}, {nome:"B",alca:{},doc}),estado:()=>({erroSalvar,situacao})};
   `;

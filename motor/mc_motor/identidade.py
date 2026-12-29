@@ -155,20 +155,30 @@ class _Prova:
         for m, c in p.items():
             resto = tuple(t for t in m if t[0] != ZETA)
             grupos.setdefault(resto, {})[next((e for g, e in m if g == ZETA), Q(0))] = c
-        for g in grupos.values():
-            if len(g) == 1:
-                return False
-            n = 1
-            for e in g:
-                n = sp.ilcm(n, e.denominator)
+        return all(self.giros_nulos(g) for g in grupos.values())
+
+    def giros_nulos(self, g: dict) -> bool:
+        """Uma rotação comum não altera a anulação. Só as diferenças determinam a ordem."""
+        if len(g) == 1:
+            return False
+        origem = min(g)
+        n = 1
+        for e in g:
+            n = sp.ilcm(n, (e - origem).denominator)
             if 2 * n > MAX_ORDEM:
-                raise _Desisto
-            x = sp.Dummy()
-            self.gastar(int(n))
-            poli = sp.Poly({(int(e * n),): sp.Rational(c.numerator, c.denominator) for e, c in g.items()}, x, domain="QQ")
-            if not poli.rem(sp.Poly(sp.cyclotomic_poly(2 * int(n), x), x, domain="QQ")).is_zero:
-                return False
-        return True
+                # Ao separar os eixos aparecem também as fases conjugadas.
+                # Só aceitar se cada classe, sozinha, se anular exatamente.
+                classes = {}
+                for fase, c in g.items():
+                    classes.setdefault(fase * (MAX_ORDEM // 2) % 1, {})[fase] = c
+                if len(classes) == 1:
+                    raise _Desisto
+                return all(self.giros_nulos(grupo) for grupo in classes.values())
+        x = sp.Dummy()
+        self.gastar(int(n))
+        poli = sp.Poly({(int((e - origem) * n),): sp.Rational(c.numerator, c.denominator)
+                        for e, c in g.items()}, x, domain="QQ")
+        return poli.rem(sp.Poly(sp.cyclotomic_poly(2 * int(n), x), x, domain="QQ")).is_zero
 
     def raizes_em_giros(self, p: dict) -> dict:
         """sqrt(2) = ω + 1/ω, com ω a raiz oitava da unidade, e a soma de Gauss para os outros primos: assim cos(π/4) escrito com sqrt(2) e
@@ -507,6 +517,21 @@ def cabe(v) -> bool:
     """A expressão é pequena o bastante para se procurar uma prova? Conta os nós só até o limite: numa conta em cadeia eles crescem
     depressa, e até avaliar a expressão com 15 algarismos custa segundos."""
     return next(islice(sp.preorder_traversal(v), MAX_NOS, None), None) is None
+
+
+@lru_cache(maxsize=512)
+def soma_de_fases_nula(v) -> bool:
+    """Prova direta no numerador. Não usa as provas que exigem separação numérica prévia."""
+    if not v.is_Add or not v.has(sp.I) or not v.has(sp.exp) or not cabe(v):
+        return False
+    if v.free_symbols or v.has(sp.Float, sp.nan, sp.zoo, sp.oo, -sp.oo):
+        return False
+    try:
+        prova = _Prova()
+        numerador, _ = prova.ler(v)
+        return prova.nulo(numerador)
+    except (_Desisto, ArithmeticError, ValueError, TypeError, NotImplementedError, RecursionError, sp.PolynomialError):
+        return False
 
 
 @lru_cache(maxsize=2048)

@@ -100,8 +100,8 @@ test('unidade escrita no campo que já tem unidade: sem número, com o motivo, e
     assert.equal(r.motivo, 'escreva só o número; a unidade aqui é kg', t);
   }
   for (const t of ['3:=4', '3\\to']) assert.match(porNoCampo(partes('m:=2'), t).motivo, /só o valor/, t);
-  for (const t of ['250', '10^{2}', '50\\%', '\\frac{1}{2}', '-3', '2+3']) assert.deepEqual(porNoCampo(p, t), { conteudo: 'm:=' + t + KG, motivo: null }, t);
-  for (const [t, v] of [['6/2', '\\left(6/2\\right)'], ['6\\div 2', '\\left(6\\div 2\\right)'], ['\\left(6/2\\right)', '\\left(6/2\\right)'], ['\\frac{6/2}{3}', '\\frac{6/2}{3}']]) {
+  for (const t of ['250', '10^{2}', '50\\%', '\\frac{1}{2}', '-3']) assert.deepEqual(porNoCampo(p, t), { conteudo: 'm:=' + t + KG, motivo: null }, t);
+  for (const [t, v] of [['2+3', '\\left(2+3\\right)'], ['6/2', '\\left(6/2\\right)'], ['6\\div 2', '\\left(6\\div 2\\right)'], ['\\left(6/2\\right)', '\\left(6/2\\right)'], ['\\frac{6/2}{3}', '\\frac{6/2}{3}']]) {
     assert.equal(porNoCampo(p, t).conteudo, 'm:=' + v + KG, t); // 6/2 [kg] colado é 3 kg, e não 6/(2 kg)
   }
   assert.equal(porNoCampo(partes('m:=2'), '6/2').conteudo, 'm:=6/2');
@@ -135,4 +135,12 @@ test('Enter vai ao campo seguinte; os comandos parados existem no catálogo', ()
   assert.equal(campoSeguinte(f, ordemDeCalculo(f.regioes), m), z);
   assert.equal(campoSeguinte(f, ordemDeCalculo(f.regioes), z), null);
   for (const id of PARADOS_NA_TRAVA) assert.ok(CATALOGO[id] || id === 'inserir_grafico3d', id);
+});
+
+test('a conta no campo entra inteira antes da unidade', () => {
+  const por = (u, v) => porNoCampo(partes(`T:=1\\left\\lbrack ${u}\\right\\rbrack `), v).conteudo.slice(3).replace(/\\left\\lbrack.*/, '');
+  for (const v of ['2\\cdot 3', '2+3', '2\\left(3\\right)', '2a', '25\\pm1', '6/2']) assert.equal(por('°C', v), `\\left(${v}\\right)`, v); // 2·3 [°C] era 2 × 3 °C, 552,3 K
+  for (const v of ['2+3', '20-5', '25\\pm1', '6/2']) assert.equal(por('kg', v), `\\left(${v}\\right)`, v);
+  for (const v of ['5', '-5', '1{,}5', '\\frac{6}{2}', '-\\frac{1}{2}', '2^{3}', 'a', '\\left(2\\cdot 3\\right)']) assert.equal(por('°C', v), v, v);
+  for (const v of ['2\\cdot 3', '1{,}5e-1', '50\\%']) assert.equal(por('kg', v), v, v);
 });

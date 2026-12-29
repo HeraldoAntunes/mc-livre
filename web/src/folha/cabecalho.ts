@@ -8,6 +8,7 @@
 // desenho de cada faixa em HTML (tela, PDF e impressão, que imprimem a tela) e em SVG (imagem da página inteira). O
 // texto de cada parte usa a formatação (o Markdown pequeno de texto.ts). O autor começa vazio e o programa
 // nunca o preenche sozinho. Funções puras; testes em testes/cabecalho.test.mjs.
+import { t, tAgente } from '../textos.ts';
 import { lerTexto, corValida, fonteValida, esc, textoParaHtml, htmlParaTexto, escreverTexto, type Trecho } from './texto.ts';
 import { urlSegura } from './imagem.ts';
 import { larguraTexto } from './medidaTexto.ts';
@@ -28,14 +29,25 @@ export interface CabecalhoRodape {
 export const CAMPOS = ['titulo', 'arquivo', 'data', 'pagina', 'paginas', 'autor'] as const;
 export type Campo = (typeof CAMPOS)[number];
 export const ROTULO_CAMPO: Record<Campo, string> = {
-  titulo: 'Título', arquivo: 'Arquivo', data: 'Data', pagina: 'Página', paginas: 'Total de páginas', autor: 'Autor',
+  titulo: t('faixa.titulo'), arquivo: t('faixa.arquivo'), data: t('faixa.data'), pagina: t('faixa.pagina'), paginas: t('faixa.total_paginas'), autor: t('faixa.autor'),
 };
 export const MAX_PARTE = 300;
 export const MAX_AUTOR = 200;
 export const MAX_LOGO = 256 * 1024;
 
 const FABRICA_CAB: Partes = { esquerda: '{titulo}', centro: '', direita: '{data}' };
-const FABRICA_ROD: Partes = { esquerda: '', centro: 'página {pagina} de {paginas}', direita: '' };
+const FABRICA_ROD: Partes = { esquerda: '', centro: t('faixa.pagina_2'), direita: '' };
+
+/** O rodapé de fábrica no arquivo é o português, em qualquer idioma da tela: assim a folha feita em inglês abre em português com "página 1 de 2".
+ *  Só a parte igual à de fábrica muda; o que a pessoa escreveu fica. */
+const FABRICA_NO_ARQUIVO = tAgente('faixa.pagina_2');
+function trocarFabrica(cr: CabecalhoRodape, de: string, para: string): CabecalhoRodape {
+  if (de === para) return cr;
+  const p = (x: Partes) => Object.fromEntries(LUGARES.map((l) => [l, x[l] === de ? para : x[l]])) as unknown as Partes;
+  return { ...cr, cabecalho: p(cr.cabecalho), rodape: p(cr.rodape), primeira: { cabecalho: p(cr.primeira.cabecalho), rodape: p(cr.primeira.rodape) } };
+}
+export const faixasDoArquivo = (cr: CabecalhoRodape): CabecalhoRodape => trocarFabrica(cr, FABRICA_NO_ARQUIVO, FABRICA_ROD.centro);
+export const faixasParaArquivo = (cr: CabecalhoRodape): CabecalhoRodape => trocarFabrica(cr, FABRICA_ROD.centro, FABRICA_NO_ARQUIVO);
 
 /** O modelo de fábrica: título à esquerda e data à direita no cabeçalho; "página X de Y" no rodapé. */
 export function deFabrica(): CabecalhoRodape {
@@ -204,7 +216,6 @@ export function svgDasFaixas(fx: FaixasDaPagina, larguraMm: number, alturaMm: nu
 // ---- editar o cabeçalho e o rodapé na própria página (a tela fica em Folha.svelte e EdicaoFaixa.svelte) ----
 
 export type QualFaixa = 'cabecalho' | 'rodape';
-export const NOME_FAIXA: Record<QualFaixa, string> = { cabecalho: 'cabeçalho', rodape: 'rodapé' };
 
 /** Qual conjunto de partes a página usa: true é o da primeira página ("primeira página diferente" ligado). */
 export function usaPrimeira(cr: CabecalhoRodape, pagina: number): boolean {
@@ -255,18 +266,18 @@ export function ligarParaEditar(cr: CabecalhoRodape, faixa: QualFaixa): Cabecalh
 
 /** A dica da área vazia (só na tela; não sai no PDF nem na impressão). */
 export function dicaDaFaixa(faixa: QualFaixa): string {
-  return `clique duas vezes para pôr ${faixa === 'cabecalho' ? 'um cabeçalho' : 'um rodapé'}`;
+  return t(`faixa.dica_vazia.${faixa}`);
 }
 
 /** Os campos do botão "Inserir campo" da edição na página: [nome, rótulo, o que entra no texto]. O logo é à parte. */
 export const CAMPOS_DA_EDICAO: [string, string, string][] = [
-  ['titulo', 'Título', '{titulo}'], ['data', 'Data', '{data}'], ['pagina_de', 'Página X de Y', 'página {pagina} de {paginas}'],
-  ['autor', 'Autor', '{autor}'], ['arquivo', 'Arquivo', '{arquivo}'],
+  ['titulo', t('faixa.titulo'), '{titulo}'], ['data', t('faixa.data'), '{data}'], ['pagina_de', t('faixa.pagina_3'), t('faixa.pagina_2')],
+  ['autor', t('faixa.autor'), '{autor}'], ['arquivo', t('faixa.arquivo'), '{arquivo}'],
 ];
 
 /** O menu do botão direito na faixa: [ação, rótulo, desligado]. */
 export function menuDaFaixa(faixa: QualFaixa, vazia: boolean): [string, string, boolean][] {
-  return [['editar', 'Editar', false], ['remover', `Remover ${NOME_FAIXA[faixa]}`, vazia], ['configurar', 'Configurar página…', false]];
+  return [['editar', t('faixa.editar'), false], ['remover', t(`faixa.remover.${faixa}`), vazia], ['configurar', t('faixa.configurar_pagina'), false]];
 }
 
 /** Uma parte (marcação) -> HTML para editar no lugar. Os campos aparecem como estão escritos ({data}). */

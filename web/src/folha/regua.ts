@@ -9,6 +9,9 @@
 import type { Regiao } from './modelo';
 
 export const CHAVE_REGUA = 'mclivre.regua';
+/** Exibir → Grade: ligada de fábrica, e a escolha fica guardada. */
+export const CHAVE_GRADE = 'mclivre.grade';
+export const lerGrade = (texto: string | null): boolean => texto !== 'nao';
 /** Espessura da régua, mm (cabe no vão de 8 mm entre as páginas). */
 export const ESPESSURA_REGUA = 5;
 

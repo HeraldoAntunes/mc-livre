@@ -1,0 +1,17 @@
+[
+["2+*3=", [{"codigo": "latex.nao_esperava_aqui", "texto": "não esperava '*' aqui", "campos": {"texto": "'*'"}}, ". ", {"codigo": "dicas.falta_numero_antes_potencia_leva", "texto": "Falta um número antes do *. A potência leva ^: 2^3"}]],
+["(2+3=", [{"codigo": "linear.esperava", "texto": "esperava ')'", "campos": {"texto": "')'"}}, ". ", {"codigo": "dicas.falta_fechar_parentese", "texto": "Falta fechar um parêntese"}]],
+["2+3)=", [{"codigo": "latex.sobrou_fim_formula", "texto": "sobrou ')' no fim da fórmula", "campos": {"texto": "')'"}}, ". ", {"codigo": "dicas.ha_parentese_fechado", "texto": "Há um parêntese fechado a mais"}]],
+["12\\:50=", [{"codigo": "linear.ha_espaco_entre_dois_numeros_opcoes", "texto": "há um espaço entre dois números, 12 50. Escreva 1250 ou 12*50", "campos": {"a": "12", "b": "50"}}]],
+["1.500=", [{"codigo": "linear.ponto_duvidoso", "texto": "o ponto em 1.500 deixa dúvida. Escreva 1500 (com milhar) ou 1,500 (decimal)", "campos": {"t": "1.500", "milhar": "1500", "decimal": "1,500"}}]],
+["3 = 4", [{"codigo": "dicas.dar_valor_nome_use_como", "texto": "sobrou '4' no fim da fórmula. Para dar valor a um nome, use :=, como em a := 3", "campos": {"mensagem": {"partes": [{"codigo": "latex.sobrou_fim_formula", "texto": "sobrou '4' no fim da fórmula", "campos": {"texto": "'4'"}}]}}}]],
+["\\texttt{2 1/2 =}", [{"codigo": "linear.ha_espaco_entre_dois_numeros_opcoes", "texto": "há um espaço entre dois números, 2 1. Escreva 21 ou 2*1", "campos": {"a": "2", "b": "1"}}]],
+["5\\left\\lbrack m3\\right\\rbrack=", [{"codigo": "linear.sobrou_unidade", "texto": "sobrou '3' na unidade", "campos": {"pos": "'3'"}}, ". ", {"codigo": "dicas.expoente_leva_2", "texto": "O expoente leva ^: [m/s^2]"}]],
+["\\foo{2}=", [{"codigo": "escrita.simbolo", "texto": "Não reconheci um sinal da fórmula. Confira os símbolos e os parênteses."}]],
+["a:=2 b=", [{"codigo": "latex.sobrou_fim_formula", "texto": "sobrou '=' no fim da fórmula", "campos": {"texto": "'='"}}]],
+["2\\mathord{,}10^{3}=", [{"codigo": "linear.ponto_vezes", "texto": "o ponto em 2.10^3 deixa dúvida. Escreva 2*10^3 (vezes) ou 2,10^3 (decimal)", "campos": {"t": "2.10^3", "vezes": "2*10^3", "decimal": "2,10^3"}}]],
+["\\texttt{10 ⇥ 200 =}", [{"codigo": "linear.celulas_lado_a_lado", "texto": "há células lado a lado, como as de uma planilha. Cole uma de cada vez ou, para abrir a tabela, cole fora da fórmula"}]],
+["\\texttt{25/12/2031 =}", [{"codigo": "linear.parece_data", "texto": "25/12/2031 parece uma data, e data não entra na conta. Para dividir, escreva (25/12)/2031", "campos": {"data": "25/12/2031", "a": "25", "b": "12", "c": "2031"}}]],
+["\\texttt{6,02 x 10\\textasciicircum{}23 =}", [{"codigo": "linear.x_vezes", "texto": "o sinal de vezes é * ou ×, e não a letra x. Escreva 6,02*10^23", "campos": {"certo": "6,02*10^23"}}]],
+["1\\left\\lbrack h\\right\\rbrack\\:30\\left\\lbrack min\\right\\rbrack=", [{"codigo": "latex.medidas_lado_a_lado", "texto": "há duas medidas lado a lado, sem sinal. Para somar, escreva 1 [h] + 30 [min]; para multiplicar, 1 [h] * 30 [min]", "campos": {"a": "1 [h]", "b": "30 [min]"}}]]
+]

@@ -137,6 +137,8 @@ test('o ponto com três algarismos depois fica marcado, para o motor mostrar as 
   assert.equal(semPontoDigitado('1\\mathord{,}234\\mathord{,}'), '1\\mathord{,}234\\mathord{,}'); // ainda digitando
   for (const [t, quer] of [['12.5=', '12{,}5='], ['3.1416=', '3{,}1416='], ['1234.567=', '1234{,}567='], ['1.0005=', '1{,}0005='], ['1.=', '1{,}=']]) assert.equal(digitar(t), quer);
   assert.equal(semPontoDigitado('1{,}000='), '1{,}000='); // a vírgula digitada é vírgula
+  assert.equal(semPontoDigitado('2\\mathord{,}10^3'), '2\\mathord{,}10^3', '2·10³ ou 2,10³?');
+  assert.equal(semPontoDigitado('5\\mathord{,}10+1'), '5{,}10+1');
 });
 
 test('o _ abre o índice com as letras uma a uma (v_max não vira \\max)', () => {
@@ -280,4 +282,81 @@ test('x == 3 escrito com espaços guarda os dois iguais; o = digitado depois de 
   const igual = { key: '=', ctrlKey: false, metaKey: false, altKey: false, shiftKey: false };
   for (const antes of ['x\\:=', 'x\\:\\:=', 'se\\left(x\\:=', 'x=']) assert.equal(teclaNaFormula(campoFalso(antes), igual, { indice: false }).tipo, 'seguir', antes);
   for (const antes of ['x:=', 'x\\::=', 'x:= ']) assert.equal(teclaNaFormula(campoFalso(antes), igual, { indice: false }).tipo, 'tratada', antes);
+});
+
+import { lugarDaSegundaBarra } from '../src/teclasFormula.ts';
+
+/** Os átomos como o MathLive os liga: [tipo, { value, leftDelim, ramos }]; cada ramo começa por um `first`. */
+function atomos(ramo, lista, parent) {
+  const saida = [{ type: 'first', parent, parentBranch: ramo }];
+  for (const [type, { ramos = {}, ...resto } = {}] of lista) {
+    const a = { type, parent, parentBranch: ramo, leftSibling: saida.at(-1), ...resto }, filhos = {};
+    for (const [nome, l] of Object.entries(ramos)) filhos[nome] = atomos(nome, l, a);
+    a.branch = (nome) => filhos[nome];
+    saida.push(a);
+  }
+  return saida;
+}
+const letras = (t) => [...t].map((value) => ['mord', { value }]);
+const fracao = (above, below) => ['genfrac', { ramos: { above, below } }];
+const colchete = (...body) => ['leftright', { leftDelim: '\\lbrack', ramos: { body } }];
+const parenteses = (...body) => ['leftright', { leftDelim: '(', ramos: { body } }];
+const folha = (...lista) => atomos('body', lista, { type: 'root' });
+const CINCO = letras('5');
+
+test('segunda barra da unidade: J/kg/K continua o denominador', () => {
+  const baixo = { sair: 0, entrar: false };
+  const f = folha(...CINCO, colchete(fracao(letras('J'), letras('kg')))).at(-1).branch('body').at(-1);
+  assert.deepEqual(lugarDaSegundaBarra(f.branch('below').at(-1)), baixo);
+  assert.deepEqual(lugarDaSegundaBarra(f), { sair: 0, entrar: true }, 'saiu da fração com a seta');
+  assert.equal(lugarDaSegundaBarra(f.branch('below')[0]), null, 'começo do denominador');
+  assert.equal(lugarDaSegundaBarra(f.branch('above').at(-1)), null, 'no numerador');
+  const quadrado = folha(...CINCO, colchete(fracao(letras('m'), [...letras('s'), ['subsup', { ramos: { superscript: letras('2') } }]]))).at(-1).branch('body').at(-1).branch('below').at(-1);
+  assert.deepEqual(lugarDaSegundaBarra(quadrado.branch('superscript').at(-1)), { sair: 1, entrar: false }, 'm/s^2/K sai do expoente');
+  assert.equal(lugarDaSegundaBarra(quadrado.branch('superscript')[0]), null, 'expoente vazio');
+  // dentro de J/(kg/K), a barra do parêntese é a primeira dele
+  const p = folha(...CINCO, colchete(fracao(letras('J'), [parenteses(...letras('kg'))]))).at(-1).branch('body').at(-1).branch('below').at(-1);
+  assert.equal(lugarDaSegundaBarra(p.branch('body').at(-1)), null);
+  assert.deepEqual(lugarDaSegundaBarra(p), baixo, 'J/(kg*K)/s');
+});
+
+test('segunda barra: número, variável, matriz e índice seguem como sempre', () => {
+  const daBarra = (lista) => { const acha = (l) => l.flatMap((a) => (a.type === 'genfrac' ? [a] : ['body', 'subscript'].flatMap((r) => acha(a.branch?.(r) ?? [])))); return acha(folha(...lista))[0].branch('below').at(-1); };
+  const ab = fracao(letras('a'), letras('b')), n84 = fracao(letras('8'), letras('4'));
+  assert.deepEqual(lugarDaSegundaBarra(daBarra([['mrel', { value: ':=' }], colchete(ab)])), { sair: 0, entrar: false }, 'unidade sem número antes');
+  for (const [nome, lista] of Object.entries({
+    'a/b': [ab], '(a/b)': [parenteses(ab)], '[8/4': [colchete(n84)], '[1;a/b': [colchete(...letras('1'), ['mpunct', { value: ';' }], ab)],
+    '[1|a/b': [colchete(...letras('1'), ['mrel', { value: '∣' }], ab)], 'f([a/b': [parenteses(colchete(ab))], 'v[a/b': [['subsup', { ramos: { subscript: [colchete(ab)] } }]],
+    'V/□': [colchete(fracao(letras('V'), [['placeholder']]))], 'J/kg*': [colchete(fracao(letras('J'), [...letras('kg'), ['mbin', { value: '⋅' }]]))],
+  })) assert.equal(lugarDaSegundaBarra(daBarra(lista)), null, nome);
+});
+
+test('a tecla / na unidade escreve o ponto de multiplicar, e fora dela é do editor', () => {
+  const rodar = (lugar, extra = {}, e = {}) => {
+    const feitos = [];
+    const fim = teclaNaFormula({ executeCommand: (c) => feitos.push(c), antes: () => '', depois: () => '', segundaBarra: () => lugar, ...extra }, { key: '/', ...e }, { indice: false });
+    return [fim.tipo, ...feitos];
+  };
+  assert.deepEqual(rodar({ sair: 0, entrar: false }), ['tratada', ['insert', '\\cdot ']]);
+  assert.deepEqual(rodar({ sair: 1, entrar: false }), ['tratada', 'moveAfterParent', ['insert', '\\cdot ']]);
+  assert.deepEqual(rodar({ sair: 0, entrar: true }), ['tratada', 'moveToPreviousChar', ['insert', '\\cdot ']]);
+  assert.deepEqual(rodar(null), ['seguir']);
+  assert.deepEqual(rodar({ sair: 0, entrar: false }, { noTexto: () => true }), ['seguir'], 'no texto');
+  assert.deepEqual(rodar({ sair: 0, entrar: false }, {}, { ctrlKey: true }), ['seguir'], 'Ctrl+/');
+});
+
+test('o ] do índice sai do colchete e do subscrito; o da unidade, o da matriz e o do meio do índice seguem como antes', () => {
+  const com = (volta) => { const cs = [], ed = { executeCommand: (c) => cs.push(c), antes: () => 'u_{\\left\\lbrack1', depois: () => '', abertoEmVolta: () => volta }; return [teclaNaFormula(ed, { key: ']' }, { indice: false }).tipo, cs]; };
+  assert.deepEqual(com({ delimitador: '[', grupos: 0, indice: true }), ['tratada', ['moveAfterParent', 'moveAfterParent']]);
+  assert.deepEqual(com({ delimitador: '[', grupos: 1, indice: true })[1].length, 3, 'v[i^2]: sai também do expoente');
+  assert.deepEqual(com({ delimitador: '[', grupos: 0 }), ['seguir', []]); assert.deepEqual(com({ delimitador: '(', grupos: 0, indice: true }), ['seguir', []]);
+});
+
+test('&& não são duas integrais: a segunda tecla desfaz a primeira e deixa && para a mensagem ensinar o e', async () => {
+  const { teclaNaFormula } = await import('../src/teclasFormula.ts');
+  const feitos = [], campo = { executeCommand: (c) => { feitos.push(Array.isArray(c) ? `${c[0]} ${c[1]}` : c); }, antes: () => 'x>2', depois: () => '' }, estado = { indice: false };
+  const aperta = (key) => teclaNaFormula(campo, { key }, estado);
+  aperta('&'); assert.match(feitos.join(), /\\int/); feitos.length = 0;
+  aperta('Shift'); aperta('&'); assert.deepEqual(feitos, ['undo', 'insert \\&\\&']); feitos.length = 0;
+  aperta('&'); aperta('x'); aperta('&'); assert.equal(feitos.filter((f) => /int/.test(f)).length, 2); // com algo entre elas, são duas integrais
 });
