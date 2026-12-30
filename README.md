@@ -322,10 +322,17 @@ ou de obras.
 
 Se usar o MC Livre num trabalho, artigo ou material didático, cite a versão usada. Os dados estão em
 [CITATION.cff](CITATION.cff); no GitHub, o botão **Cite this repository** gera a referência pronta (APA ou BibTeX).
-O DOI [10.5281/zenodo.25613766](https://doi.org/10.5281/zenodo.25613766) leva sempre à versão mais nova; o da 1.0.0 é
+O DOI [10.5281/zenodo.25613766](https://doi.org/10.5281/zenodo.25613766) leva sempre à versão mais nova; o da 1.1.0 é
+[10.5281/zenodo.25735449](https://doi.org/10.5281/zenodo.25735449), e o da 1.0.0,
 [10.5281/zenodo.25613767](https://doi.org/10.5281/zenodo.25613767).
 
 > Antunes, H. (2026). *MC Livre: memória de cálculo livre* (v1.1.0) [Software]. https://github.com/HeraldoAntunes/mc-livre
+
+## Registro no INPI
+
+Programa de computador registrado no INPI (Instituto Nacional da Propriedade Industrial) sob o nº
+**BR 51 2026 013511-7** (registro feito sobre a versão 1.0.0), com o certificado publicado na Revista da Propriedade
+Industrial nº 2921, de 29/12/2026. O registro prova a autoria e a data; o programa continua livre, sob a licença MIT.
 
 ## Licença e créditos
 

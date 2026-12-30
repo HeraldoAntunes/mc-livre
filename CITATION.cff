@@ -23,6 +23,12 @@ identifiers:
   - type: doi
     value: "10.5281/zenodo.25613767"
     description: "DOI da versão 1.0.0"
+  - type: doi
+    value: "10.5281/zenodo.25735449"
+    description: "DOI da versão 1.1.0"
+  - type: other
+    value: "BR 51 2026 013511-7"
+    description: "Registro de programa de computador no INPI (versão 1.0.0)"
 license: MIT
 repository-code: "https://github.com/HeraldoAntunes/mc-livre"
 url: "https://github.com/HeraldoAntunes/mc-livre/releases"

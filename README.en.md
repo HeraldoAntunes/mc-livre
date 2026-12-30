@@ -339,9 +339,17 @@ data from clients or construction projects.
 If you use MC Livre in a paper, article or teaching material, cite the version you used. The data is in
 [CITATION.cff](CITATION.cff); on GitHub, the **Cite this repository** button generates the reference (APA or BibTeX).
 The DOI [10.5281/zenodo.25613766](https://doi.org/10.5281/zenodo.25613766) always leads to the newest version; the one
-for 1.0.0 is [10.5281/zenodo.25613767](https://doi.org/10.5281/zenodo.25613767).
+for 1.1.0 is [10.5281/zenodo.25735449](https://doi.org/10.5281/zenodo.25735449), and the one for 1.0.0 is
+[10.5281/zenodo.25613767](https://doi.org/10.5281/zenodo.25613767).
 
 > Antunes, H. (2026). *MC Livre: memória de cálculo livre* (v1.1.0) [Software]. https://github.com/HeraldoAntunes/mc-livre
+
+## Registration in Brazil
+
+Computer program registered with INPI, the Brazilian National Institute of Industrial Property, under no.
+**BR 51 2026 013511-7** (registration based on version 1.0.0). The certificate was published in the Industrial Property
+Journal no. 2921, of December 29, 2026. The registration proves authorship and date; the program remains free, under the
+MIT license.
 
 ## License and credits
 

@@ -283,10 +283,16 @@ MC Livre 并删除 `.mc-livre` 文件夹（如有需要，也可删除 `lixeira`
 
 如果在论文、文章或教学材料中使用了 MC Livre，请引用所用的版本。相关数据在 [CITATION.cff](CITATION.cff) 中；在 GitHub 上，
 **Cite this repository** 按钮可以生成现成的引用（APA 或 BibTeX）。
-DOI [10.5281/zenodo.25613766](https://doi.org/10.5281/zenodo.25613766) 始终指向最新版本；1.0.0 版的 DOI 是
+DOI [10.5281/zenodo.25613766](https://doi.org/10.5281/zenodo.25613766) 始终指向最新版本；1.1.0 版的 DOI 是
+[10.5281/zenodo.25735449](https://doi.org/10.5281/zenodo.25735449)，1.0.0 版的 DOI 是
 [10.5281/zenodo.25613767](https://doi.org/10.5281/zenodo.25613767)。
 
 > Antunes, H. (2026). *MC Livre: memória de cálculo livre* (v1.1.0) [Software]. https://github.com/HeraldoAntunes/mc-livre
+
+## 在巴西的登记
+
+本程序已在巴西国家工业产权局（INPI）登记，编号 **BR 51 2026 013511-7**（依据 1.0.0 版登记）。证书公布于 2026 年 12 月 29 日第 2921 期
+《工业产权公报》。登记用于证明作者身份和日期；程序仍是自由软件，采用 MIT 许可证。
 
 ## 许可证与致谢
 
