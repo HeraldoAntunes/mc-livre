@@ -28,11 +28,11 @@ tauri-build = { version = "=2.7.6", features = [] }
 # Como no Giz na Tela: sem "compression" (brotli; um alerta no VirusTotal na) e com
 # "custom-protocol" (modo de produção; sem ele o exe grava a pasta do projeto).
 tauri = { version = "=2.12.7", default-features = false, features = ["wry", "common-controls-v6", "dynamic-acl", "custom-protocol"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 # PrintToPdf do WebView2. As mesmas versões que o Tauri 2.12.7 já usa (nada novo no pacote).
 webview2-com = "=0.39.1"
 # Caixas de abrir e salvar do Windows (dialogo.rs; prova no PC): só ligam partes do mesmo pacote.
-windows = { version = "=0.62.2", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
+windows = { version = "=0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common"] }
 # Cópia como imagem pela janela (prova no PC): ler o PNG para montar também o DIB. A mesma versão que o
 # Tauri já traz (nada novo no pacote).
 png = "=0.18.1"
